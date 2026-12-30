@@ -51,6 +51,11 @@ export {
 } from "./food-listing";
 export { ListFoodsUseCase } from "./list-foods-use-case";
 export {
+  ListPlaceableNutritionUseCase,
+  type ListPlaceableNutritionResult,
+  type PlaceableRecipeEntry,
+} from "./list-placeable-nutrition-use-case";
+export {
   ListRecipesUseCase,
   type ListRecipesResult,
 } from "./list-recipes-use-case";

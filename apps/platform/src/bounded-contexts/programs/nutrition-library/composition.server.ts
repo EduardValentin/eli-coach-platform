@@ -1,4 +1,5 @@
 import type { DatabaseClient } from "~/shared/database";
+import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   CreateFoodUseCase,
   CreateRecipeUseCase,
@@ -10,11 +11,13 @@ import {
   FindFoodUseCase,
   FindRecipeUseCase,
   ListFoodsUseCase,
+  ListPlaceableNutritionUseCase,
   ListRecipesUseCase,
   ListSwapGroupsUseCase,
   OpenRecipePhotoUseCase,
   RECIPE_PHOTO_RENDITION,
   RecipePhotoSaving,
+  RecordNutritionUsageUseCase,
   StartRecipeUseCase,
   type RecipePhotoRenditionsPort,
   type RecipePhotoStorePort,
@@ -32,16 +35,28 @@ import { PostgresRecipeLibraryRepository } from "~/bounded-contexts/programs/nut
 import { PostgresSwapGroupLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/swap-groups/postgres-swap-group-library-repository.server";
 import { RandomSwapGroupIdsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/swap-groups/random-swap-group-ids-adapter.server";
 import { PostgresNutritionTagsRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/tags/postgres-nutrition-tags-repository.server";
+import { PostgresNutritionUsageRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/usages/postgres-nutrition-usage-repository.server";
 import type { NutritionLibraryFeature } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import { NutritionLibraryIncidentsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/logging/nutrition-library-incidents-adapter.server";
 import { createRecipePhotoRenditionsAdapter } from "./adapters/outbound/persistence/create-recipe-photo-renditions-adapter.server";
 import { createRecipePhotoStoreAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/create-recipe-photo-store-adapter.server";
 import type { RecipePhotosConfig } from "~/bounded-contexts/programs/nutrition-library/config.server";
+import { NutritionUsageFacadeAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/facades/nutrition-usage-facade-adapter.server";
+import { PlaceableNutritionFacadeAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/facades/placeable-nutrition-facade-adapter.server";
+import type { NutritionUsageFacade } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-usage-facade";
+import type { PlaceableNutritionFacade } from "~/bounded-contexts/programs/nutrition-library/public/placeable-nutrition-facade";
 
 type RecipePhotoFiles = {
   recipePhotoRenditionsPort: RecipePhotoRenditionsPort;
   recipePhotoStorePort: RecipePhotoStorePort;
+};
+
+type NutritionLibraryFacadesComposition = {
+  handles: {
+    placeableNutritionFacade: PlaceableNutritionFacade;
+    nutritionUsageFacade: NutritionUsageFacade;
+  };
 };
 
 type NutritionLibraryFeatureHandles = RecipePhotoFiles & {
@@ -145,6 +160,45 @@ export function composeNutritionLibraryFeature(
         nutritionLibraryIncidentsPort: nutritionLibraryIncidentsAdapter,
       }),
     }),
+  };
+}
+
+export function composeNutritionLibraryFacades(handles: {
+  database: DatabaseClient;
+}): NutritionLibraryFacadesComposition {
+  const postgresFoodLibraryRepository = new PostgresFoodLibraryRepository(
+    handles.database,
+  );
+  const postgresRecipeLibraryRepository = new PostgresRecipeLibraryRepository(
+    handles.database,
+  );
+  const unitOfWork = createUnitOfWork(handles.database);
+
+  return {
+    handles: {
+      placeableNutritionFacade: new PlaceableNutritionFacadeAdapter({
+        listPlaceableNutritionUseCase: new ListPlaceableNutritionUseCase({
+          recipeLibraryPort: postgresRecipeLibraryRepository,
+          foodLibraryPort: postgresFoodLibraryRepository,
+          nutritionTagsPort: new PostgresNutritionTagsRepository(
+            handles.database,
+          ),
+        }),
+        foodLibraryPort: postgresFoodLibraryRepository,
+        recipeLibraryPort: postgresRecipeLibraryRepository,
+        unitOfWork,
+      }),
+      nutritionUsageFacade: new NutritionUsageFacadeAdapter({
+        recordNutritionUsageUseCase: new RecordNutritionUsageUseCase({
+          foodLibraryPort: postgresFoodLibraryRepository,
+          recipeLibraryPort: postgresRecipeLibraryRepository,
+          nutritionUsagePort: new PostgresNutritionUsageRepository(
+            handles.database,
+          ),
+        }),
+        unitOfWork,
+      }),
+    },
   };
 }
 

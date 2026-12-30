@@ -25,9 +25,11 @@ export {
   RECIPE_CALORIE_BANDS,
   RECIPE_FILTER_TAG_FAMILIES,
   RECIPE_SORT_DEFAULT_DIRECTIONS,
+  RecipeMacros,
   RecipeSelection,
   sortRecipes,
   type RecipeCalorieBand,
+  type RecipeMacrosSnapshot,
   type RecipeSortKey,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 

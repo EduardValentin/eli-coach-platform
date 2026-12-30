@@ -4,7 +4,10 @@ import type { SessionAccount } from "~/bounded-contexts/access/public/session";
 
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
-import { composeNutritionLibraryFeature } from "./composition.server";
+import {
+  composeNutritionLibraryFacades,
+  composeNutritionLibraryFeature,
+} from "./composition.server";
 
 const COACH: SessionAccount = {
   authSubjectId: "user_coach",
@@ -15,6 +18,7 @@ const COACH: SessionAccount = {
 const FOOD_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const RECIPE_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const PHOTO_ID = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+const PROGRAM_ID = "8a7f6e5d-4c3b-4a2f-9e1d-0c9b8a7f6e5d";
 
 const OATS_REQUEST = {
   name: "Oats",
@@ -217,6 +221,57 @@ describe("composeNutritionLibraryFeature", () => {
   });
 });
 
+describe("composeNutritionLibraryFacades", () => {
+  it("lists what the coach can place from the library's tables inside a unit of work", async () => {
+    // arrange
+    const { database } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({ database });
+
+    // act
+    const listing = handles.placeableNutritionFacade.listPlaceable(COACH.id);
+
+    // assert
+    await expect(listing).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("asks the foods table which of the named foods are hers inside a unit of work", async () => {
+    // arrange
+    const { database } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({ database });
+
+    // act
+    const answer = handles.placeableNutritionFacade.ownsAll({
+      coachAccountId: COACH.id,
+      foodIds: [FOOD_ID],
+      recipeIds: [RECIPE_ID],
+    });
+
+    // assert
+    await expect(answer).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("asks the foods table which of the placed foods are hers inside a unit of work before recording a version's usage", async () => {
+    // arrange
+    const { database } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({ database });
+
+    // act
+    const recording = handles.nutritionUsageFacade.recordVersionUsage({
+      coachAccountId: COACH.id,
+      programId: PROGRAM_ID,
+      versionNumber: 1,
+      foodIds: [FOOD_ID],
+      recipeIds: [RECIPE_ID],
+    });
+
+    // assert
+    await expect(recording).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+});
+
 function createHandles() {
   return {
     clockPort: { now: () => new Date("2026-10-14T09:00:00.000Z") },
@@ -227,12 +282,19 @@ function createHandles() {
   };
 }
 
-function createUnreachableDatabase(): DatabaseClient {
-  return {
+function createUnreachableDatabase() {
+  const database = {
     select: () => {
       throw new Error("database down");
     },
-  } as unknown as DatabaseClient;
+    transaction: vi.fn((work: (transaction: unknown) => Promise<unknown>) =>
+      work(database),
+    ),
+  };
+
+  return database as unknown as DatabaseClient & {
+    transaction: typeof database.transaction;
+  };
 }
 
 function jsonRequest(
