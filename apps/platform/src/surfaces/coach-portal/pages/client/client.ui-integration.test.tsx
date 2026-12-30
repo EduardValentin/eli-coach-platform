@@ -137,6 +137,7 @@ const PROFILE: ClientProfileView = {
     activityLevel: "Lightly active",
     cycleMode: "adapted",
     dietaryRestrictions: "Vegetarian",
+    allergens: null,
   },
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },
   startingWeightKg: 64.5,

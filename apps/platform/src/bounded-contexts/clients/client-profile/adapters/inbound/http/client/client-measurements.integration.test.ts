@@ -748,6 +748,7 @@ async function coachingFactsOf(
     activityLevel: row.activityLevel,
     cycleMode: row.cycleMode,
     dietaryRestrictions: row.dietaryRestrictions,
+    allergens: null,
   };
 }
 

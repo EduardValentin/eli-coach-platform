@@ -85,6 +85,7 @@ const SEEDED_COACHING = {
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
   dietaryRestrictions: "None",
+  allergens: ["Milk", "kiwi"],
 };
 
 const SHARED_FACTS = {
@@ -127,7 +128,7 @@ describe("client profile integration", () => {
   });
 
   describe("the coach's edit of her coaching facts", () => {
-    it("saves her coaching facts and the coach's private notes once her answers are approved, leaving her recorded allergens alone", async () => {
+    it("saves her coaching facts and the coach's private notes once her answers are approved", async () => {
       // arrange
       const clientId = await approvedClient();
       await rig.holdClock(EDITED_AT);
@@ -160,6 +161,101 @@ describe("client profile integration", () => {
           allergens: ["milk"],
           allergensInOwnWords: ["kiwi"],
           updatedAt: EDITED_AT,
+        }),
+      );
+    });
+
+    it("saves the allergens the coach names, listed ones apart from own words", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(
+        COACH_SESSION,
+        coachProfileApi(clientId),
+        {
+          coaching: {
+            ...SEEDED_COACHING,
+            allergens: ["Sesame", "  PEANUTS ", "Kiwi"],
+          },
+          coachNotes: null,
+        },
+      );
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          allergens: ["peanuts", "sesame"],
+          allergensInOwnWords: ["Kiwi"],
+        }),
+      );
+    });
+
+    it("records that she has no allergies", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(
+        COACH_SESSION,
+        coachProfileApi(clientId),
+        { coaching: { ...SEEDED_COACHING, allergens: [] }, coachNotes: null },
+      );
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({ allergens: [], allergensInOwnWords: [] }),
+      );
+    });
+
+    it("returns her allergens to not asked", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(
+        COACH_SESSION,
+        coachProfileApi(clientId),
+        { coaching: { ...SEEDED_COACHING, allergens: null }, coachNotes: null },
+      );
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({ allergens: null, allergensInOwnWords: null }),
+      );
+    });
+
+    it("refuses blank allergen names and a missing allergens key and writes nothing", async () => {
+      // arrange
+      const clientId = await approvedClient();
+      const { allergens: _allergens, ...withoutAllergens } = SEEDED_COACHING;
+
+      // act
+      const blank = await profiles.putJson(
+        COACH_SESSION,
+        coachProfileApi(clientId),
+        {
+          coaching: { ...SEEDED_COACHING, allergens: ["  "] },
+          coachNotes: null,
+        },
+      );
+      const missing = await profiles.putJson(
+        COACH_SESSION,
+        coachProfileApi(clientId),
+        { coaching: withoutAllergens, coachNotes: "No allergens sent." },
+      );
+
+      // assert
+      expect(blank.status).toBe(400);
+      expect(missing.status).toBe(400);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
+          coachNotes: null,
         }),
       );
     });
@@ -228,14 +324,42 @@ describe("client profile integration", () => {
 
       // act
       const refused = await profiles.putJson(OWNER, coachProfileApi(clientId), {
-        coaching: SEEDED_COACHING,
+        coaching: { ...SEEDED_COACHING, allergens: [] },
         coachNotes: "My own note.",
       });
 
       // assert
       expect(refused.status).toBe(403);
       expect(await onboarding.profileRowOf(clientId)).toEqual(
-        expect.objectContaining({ coachNotes: null }),
+        expect.objectContaining({
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
+          coachNotes: null,
+        }),
+      );
+    });
+
+    it("keeps a signed-out visitor off the coach's edit", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const refused = await profiles.putJsonAnonymously(
+        coachProfileApi(clientId),
+        {
+          coaching: { ...SEEDED_COACHING, allergens: [] },
+          coachNotes: "Nobody's note.",
+        },
+      );
+
+      // assert
+      expect(refused.status).toBe(401);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
+          coachNotes: null,
+        }),
       );
     });
   });
@@ -269,6 +393,46 @@ describe("client profile integration", () => {
           level: "advanced",
           coachNotes: "Coach only.",
           updatedAt: EDITED_AT,
+        }),
+      );
+    });
+
+    it("leaves her recorded allergens alone when she saves her shared facts", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(OWNER, OWN_PROFILE_API, {
+        facts: SHARED_FACTS,
+      });
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          heightCm: "166.5",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
+        }),
+      );
+    });
+
+    it("ignores allergens she sends with her shared facts", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(OWNER, OWN_PROFILE_API, {
+        facts: { ...SHARED_FACTS, allergens: [] },
+      });
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          heightCm: "166.5",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
         }),
       );
     });

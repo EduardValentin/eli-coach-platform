@@ -557,9 +557,9 @@ describe("ApproveOnboardingAnswersUseCase", () => {
           activityLevel: null,
           cycleMode: "general",
           dietaryRestrictions: "None",
+          allergens: null,
         },
         preferences: { preferredCheckInWeekday: null, preferredChannel: null },
-        allergens: null,
       },
     });
     expect(

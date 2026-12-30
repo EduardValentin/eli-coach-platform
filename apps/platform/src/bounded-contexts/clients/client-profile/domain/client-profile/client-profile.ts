@@ -1,3 +1,4 @@
+import { clientAllergensNamed } from "./allergens";
 import {
   CoachingFacts,
   type ClientEquipment,
@@ -21,7 +22,9 @@ export type ClientProfileSnapshot = {
 };
 
 export type CoachProfileEdit = {
-  coaching: CoachingFactsEntry;
+  coaching: Omit<CoachingFactsEntry, "allergens"> & {
+    allergens: string[] | null;
+  };
   coachNotes: string | null;
 };
 
@@ -88,8 +91,13 @@ export class ClientProfile {
       return { status: "not-seeded" };
     }
 
+    const { allergens } = edit.coaching;
+
     return this.editedWith({
-      factsResult: CoachingFacts.of(edit.coaching),
+      factsResult: CoachingFacts.of({
+        ...edit.coaching,
+        allergens: allergens && clientAllergensNamed(allergens),
+      }),
       coachNotes: edit.coachNotes?.trim() || null,
       now,
     });
@@ -105,7 +113,7 @@ export class ClientProfile {
       return { status: "not-seeded" };
     }
 
-    if (this.holdsEquipment(coaching.equipment, equipment)) {
+    if (this.holdsSameEntries(coaching.equipment, equipment)) {
       return { status: "unchanged" };
     }
 
@@ -120,24 +128,45 @@ export class ClientProfile {
     return this.snapshot.progressPhotosConsentedAt !== null;
   }
 
+  holdsSameAllergensAs(other: ClientProfile): boolean {
+    const held = this.snapshot.coaching?.allergens ?? null;
+    const others = other.snapshot.coaching?.allergens ?? null;
+
+    if (held === null || others === null) {
+      return held === others;
+    }
+
+    return (
+      this.holdsSameEntries(held.known, others.known) &&
+      this.holdsSameEntries(held.inOwnWords, others.inOwnWords)
+    );
+  }
+
   toSnapshot(): ClientProfileSnapshot {
     const { coaching } = this.snapshot;
 
     return {
       ...this.snapshot,
-      coaching: coaching && { ...coaching, equipment: [...coaching.equipment] },
+      coaching: coaching && {
+        ...coaching,
+        equipment: [...coaching.equipment],
+        allergens: coaching.allergens && {
+          known: [...coaching.allergens.known],
+          inOwnWords: [...coaching.allergens.inOwnWords],
+        },
+      },
     };
   }
 
-  private holdsEquipment(
-    held: readonly ClientEquipment[],
-    equipment: readonly ClientEquipment[],
+  private holdsSameEntries<Entry>(
+    held: readonly Entry[],
+    entries: readonly Entry[],
   ): boolean {
-    const chosen = new Set(equipment);
+    const given = new Set(entries);
 
     return (
-      chosen.size === new Set(held).size &&
-      held.every((item) => chosen.has(item))
+      given.size === new Set(held).size &&
+      held.every((entry) => given.has(entry))
     );
   }
 

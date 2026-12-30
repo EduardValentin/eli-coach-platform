@@ -2,6 +2,7 @@ import { CLIENT_GENDERS } from "~/bounded-contexts/clients/client-profile/domain
 import { WEEKDAYS } from "~/bounded-contexts/clients/client-profile/domain/client-settings";
 import {
   ACTIVITY_LEVELS,
+  ALLERGENS,
   CLIENT_EQUIPMENT,
   CLIENT_LEVELS,
   CYCLE_MODES,
@@ -17,6 +18,8 @@ import { PREFERRED_CHANNELS } from "~/bounded-contexts/clients/client-profile/do
 import { z } from "zod";
 
 const TEXT_MAX_LENGTH = 2000;
+
+const ALLERGEN_NAME_MAX_LENGTH = 200;
 
 const trainingDaysSchema = z.union(
   TRAINING_DAY_OPTIONS.map((days) => z.literal(days)),
@@ -42,6 +45,12 @@ export const coachingFactsSchema = sharedCoachingFactsSchema.extend({
   activityLevel: z.enum(ACTIVITY_LEVELS).nullable(),
   cycleMode: z.enum(CYCLE_MODES),
   dietaryRestrictions: z.string().max(TEXT_MAX_LENGTH),
+  allergens: z
+    .object({
+      known: z.array(z.enum(ALLERGENS)),
+      inOwnWords: z.array(z.string()),
+    })
+    .nullable(),
 }) satisfies z.ZodType<CoachingFactsSnapshot>;
 
 export const clientPreferencesSchema = z.object({
@@ -74,6 +83,9 @@ export type ClientProfileView = z.infer<typeof clientProfileSchema>;
 export const coachProfileRequestSchema = z.object({
   coaching: coachingFactsSchema.extend({
     primaryGoal: z.string().max(TEXT_MAX_LENGTH).nullable(),
+    allergens: z
+      .array(z.string().trim().min(1).max(ALLERGEN_NAME_MAX_LENGTH))
+      .nullable(),
   }),
   coachNotes: z.string().max(TEXT_MAX_LENGTH).nullable(),
 });

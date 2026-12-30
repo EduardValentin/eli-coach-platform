@@ -58,6 +58,16 @@ export class ClientProfileJourney {
     });
   }
 
+  async putJsonAnonymously(path: string, body: unknown): Promise<Response> {
+    return this.rig.suite.request(
+      new Request(this.rig.suite.url(path), {
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+        method: "PUT",
+      }),
+    );
+  }
+
   async uploadAvatar(
     session: AccountSession,
     path: string,

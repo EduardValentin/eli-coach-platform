@@ -19,6 +19,10 @@ import {
   CLIENT_LEVEL_LABELS,
   CYCLE_MODE_LABELS,
 } from "~/bounded-contexts/clients/client-profile/ui/shared/profile/profile-fields";
+import {
+  allergenNamesOf,
+  clientAllergensText,
+} from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/client-allergens-text";
 
 type CoachFactsSectionProps = {
   profile: OwnClientProfileView & {
@@ -83,6 +87,12 @@ export function CoachFactsSection({
             className="sm:col-span-2"
             label="Dietary restrictions"
             value={coaching.dietaryRestrictions}
+          />
+          <Reading
+            as="dl-item"
+            className="sm:col-span-2 break-words"
+            label="Food allergens"
+            value={clientAllergensText(allergenNamesOf(coaching.allergens))}
           />
         </dl>
       </SettingsBody>

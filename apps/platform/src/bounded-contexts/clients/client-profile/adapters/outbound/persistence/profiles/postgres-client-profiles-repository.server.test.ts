@@ -5,7 +5,9 @@ import {
   type CoachingFactsSnapshot,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import { and, eq } from "drizzle-orm";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
+import { createDatabaseRefusing } from "~test-support/refusing-database";
 
 import { clientProfilesTable } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/schema.server";
 
@@ -30,6 +32,7 @@ const COACHING: CoachingFactsSnapshot = {
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
   dietaryRestrictions: "Vegetarian",
+  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 
 const SEEDED: ClientProfileSnapshot = {
@@ -56,6 +59,8 @@ const SEEDED_ROW = {
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
   dietaryRestrictions: "Vegetarian",
+  allergens: ["milk"],
+  allergensInOwnWords: ["kiwi"],
   coachNotes: "Prefers mornings.",
   coachingSeededAt: SEEDED_AT,
   progressPhotosConsentedAt: CONSENTED_AT,
@@ -77,6 +82,8 @@ const OPENED_ROW = {
   activityLevel: null,
   cycleMode: null,
   dietaryRestrictions: null,
+  allergens: null,
+  allergensInOwnWords: null,
   coachNotes: null,
   coachingSeededAt: null,
   progressPhotosConsentedAt: null,
@@ -97,6 +104,37 @@ describe("PostgresClientProfilesRepository#findByClientId", () => {
 
     // assert
     expect(profile?.toSnapshot()).toEqual(SEEDED);
+  });
+
+  it.each([
+    [
+      "recorded allergens",
+      { allergens: ["milk"], allergensInOwnWords: ["kiwi"] },
+      { known: ["milk"], inOwnWords: ["kiwi"] },
+    ],
+    [
+      "no allergens",
+      { allergens: [], allergensInOwnWords: [] },
+      { known: [], inOwnWords: [] },
+    ],
+    [
+      "allergens never recorded",
+      { allergens: null, allergensInOwnWords: null },
+      null,
+    ],
+  ])("tells %s apart", async (_label, columns, allergens) => {
+    // arrange
+    const postgresClientProfilesRepository =
+      new PostgresClientProfilesRepository(
+        createDatabaseAnswering([{ ...SEEDED_ROW, ...columns }]),
+      );
+
+    // act
+    const profile =
+      await postgresClientProfilesRepository.findByClientId(CLIENT_ID);
+
+    // assert
+    expect(profile?.toSnapshot().coaching?.allergens).toEqual(allergens);
   });
 
   it("rebuilds an opened profile with no coaching facts before her answers are approved", async () => {
@@ -176,6 +214,24 @@ describe("PostgresClientProfilesRepository#saveSharedFacts", () => {
     ]);
   });
 
+  it("leaves both allergen columns out of a save of her shared facts", async () => {
+    // arrange
+    const database = createDatabaseRecordingUpdates([{ clientId: CLIENT_ID }]);
+    const postgresClientProfilesRepository =
+      new PostgresClientProfilesRepository(database.client);
+
+    // act
+    await postgresClientProfilesRepository.saveSharedFacts({
+      profile: ClientProfile.reconstitute({ ...SEEDED, updatedAt: SAVED_AT }),
+      expectedUpdatedAt: SEEDED_AT,
+    });
+
+    // assert
+    expect(database.updates).toHaveLength(1);
+    expect(database.updates[0]?.set).not.toHaveProperty("allergens");
+    expect(database.updates[0]?.set).not.toHaveProperty("allergensInOwnWords");
+  });
+
   it("answers changed-meanwhile when no row matched the moment it was read", async () => {
     // arrange
     const database = createDatabaseRecordingUpdates([]);
@@ -248,6 +304,8 @@ describe("PostgresClientProfilesRepository#saveCoachFacts", () => {
           activityLevel: "Mostly sitting",
           cycleMode: "adapted",
           dietaryRestrictions: "Vegetarian",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
           coachNotes: null,
           updatedAt: SAVED_AT,
         },
@@ -257,6 +315,66 @@ describe("PostgresClientProfilesRepository#saveCoachFacts", () => {
         ),
       },
     ]);
+  });
+
+  it.each([
+    [
+      "the recorded allergens",
+      { known: ["milk" as const], inOwnWords: ["kiwi"] },
+      { allergens: ["milk"], allergensInOwnWords: ["kiwi"] },
+    ],
+    [
+      "no allergens",
+      { known: [], inOwnWords: [] },
+      { allergens: [], allergensInOwnWords: [] },
+    ],
+    [
+      "allergens never recorded",
+      null,
+      { allergens: null, allergensInOwnWords: null },
+    ],
+  ])(
+    "writes both allergen columns with the coach's facts for %s",
+    async (_label, allergens, columns) => {
+      // arrange
+      const database = createDatabaseRecordingUpdates([
+        { clientId: CLIENT_ID },
+      ]);
+      const postgresClientProfilesRepository =
+        new PostgresClientProfilesRepository(database.client);
+
+      // act
+      await postgresClientProfilesRepository.saveCoachFacts({
+        profile: ClientProfile.reconstitute({
+          ...SEEDED,
+          coaching: { ...COACHING, allergens },
+        }),
+        expectedUpdatedAt: SEEDED_AT,
+      });
+
+      // assert
+      expect(database.updates[0]?.set).toMatchObject(columns);
+    },
+  );
+
+  it("keeps written values out of the error when a save fails", async () => {
+    // arrange
+    const postgresClientProfilesRepository =
+      new PostgresClientProfilesRepository(createDatabaseRefusing("kiwi"));
+
+    // act
+    const thrown = await postgresClientProfilesRepository
+      .saveCoachFacts({
+        profile: ClientProfile.reconstitute(SEEDED),
+        expectedUpdatedAt: SEEDED_AT,
+      })
+      .catch((error: unknown) => error);
+
+    // assert
+    expect(thrown).toMatchObject({ message: "The database query failed." });
+    expect(thrown).not.toHaveProperty("params");
+    expect(thrown).not.toHaveProperty("query");
+    expect(inspect(thrown)).not.toContain("kiwi");
   });
 });
 
@@ -312,7 +430,7 @@ function onlySelected(
 }
 
 function createDatabaseRecordingUpdates(returned: readonly unknown[]) {
-  const updates: unknown[] = [];
+  const updates: { table: unknown; set: unknown; filter: unknown }[] = [];
   const client = {
     update: (table: unknown) => ({
       set: (set: unknown) => ({

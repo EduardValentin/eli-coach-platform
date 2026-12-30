@@ -78,6 +78,7 @@ export type CoachingFactsSnapshot = {
   activityLevel: ActivityLevel | null;
   cycleMode: CycleMode;
   dietaryRestrictions: string;
+  allergens: ClientAllergens | null;
 };
 
 export type SharedCoachingFacts = Pick<
@@ -97,7 +98,6 @@ export type CoachingFactsEntry = Omit<CoachingFactsSnapshot, "primaryGoal"> & {
 export type CoachingSeed = {
   coaching: CoachingFactsSnapshot;
   preferences: ClientPreferences;
-  allergens: ClientAllergens | null;
 };
 
 export type CoachingFactsProblems = {
@@ -138,7 +138,16 @@ export class CoachingFacts {
   }
 
   toSnapshot(): CoachingFactsSnapshot {
-    return { ...this.snapshot, equipment: [...this.snapshot.equipment] };
+    const { equipment, allergens } = this.snapshot;
+
+    return {
+      ...this.snapshot,
+      equipment: [...equipment],
+      allergens: allergens && {
+        known: [...allergens.known],
+        inOwnWords: [...allergens.inOwnWords],
+      },
+    };
   }
 
   private normalized(): CoachingFacts {

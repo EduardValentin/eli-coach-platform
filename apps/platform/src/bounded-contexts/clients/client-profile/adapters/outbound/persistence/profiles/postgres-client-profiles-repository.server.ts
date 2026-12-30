@@ -1,11 +1,15 @@
 import type { DatabaseClient } from "~/shared/database";
-import { executorOf } from "~/shared/database/index.server";
+import {
+  executorOf,
+  withoutQueryParameters,
+} from "~/shared/database/index.server";
 import {
   ClientProfile,
   SESSION_MINUTE_OPTIONS,
   TRAINING_DAY_OPTIONS,
   type ClientProfileSave,
   type ClientProfileSaveOutcome,
+  type ClientAllergens,
   type ClientProfilesPort,
   type CoachingFactsSnapshot,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
@@ -43,6 +47,8 @@ export class PostgresClientProfilesRepository implements ClientProfilesPort {
     activityLevel: clientProfilesTable.activityLevel,
     cycleMode: clientProfilesTable.cycleMode,
     dietaryRestrictions: clientProfilesTable.dietaryRestrictions,
+    allergens: clientProfilesTable.allergens,
+    allergensInOwnWords: clientProfilesTable.allergensInOwnWords,
   };
 
   constructor(private readonly database: DatabaseClient) {}
@@ -116,16 +122,18 @@ export class PostgresClientProfilesRepository implements ClientProfilesPort {
     columns: ProfileColumns,
   ): Promise<ClientProfileSaveOutcome> {
     const { clientId, updatedAt } = save.profile.toSnapshot();
-    const updated = await this.executor
-      .update(clientProfilesTable)
-      .set({ ...columns, updatedAt })
-      .where(
-        and(
-          eq(clientProfilesTable.clientId, clientId),
-          eq(clientProfilesTable.updatedAt, save.expectedUpdatedAt),
-        ),
-      )
-      .returning({ clientId: clientProfilesTable.clientId });
+    const updated = await withoutQueryParameters(
+      this.executor
+        .update(clientProfilesTable)
+        .set({ ...columns, updatedAt })
+        .where(
+          and(
+            eq(clientProfilesTable.clientId, clientId),
+            eq(clientProfilesTable.updatedAt, save.expectedUpdatedAt),
+          ),
+        )
+        .returning({ clientId: clientProfilesTable.clientId }),
+    );
 
     return updated.length > 0 ? "saved" : "changed-meanwhile";
   }
@@ -176,7 +184,14 @@ export class PostgresClientProfilesRepository implements ClientProfilesPort {
       activityLevel: row.activityLevel,
       cycleMode,
       dietaryRestrictions,
+      allergens: this.allergensOf(row),
     };
+  }
+
+  private allergensOf(row: CoachingColumns): ClientAllergens | null {
+    const { allergens: known, allergensInOwnWords: inOwnWords } = row;
+
+    return known === null || inOwnWords === null ? null : { known, inOwnWords };
   }
 
   private editedCoachingOf(

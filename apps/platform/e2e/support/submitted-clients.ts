@@ -442,7 +442,7 @@ async function recordCoachingSeeded(
   clientId: string,
   seed: CoachingSeed,
 ): Promise<void> {
-  const { allergens, coaching, preferences } = seed;
+  const { coaching, preferences } = seed;
   const seededAt = new Date();
 
   await connection.query(SEED_COACHING, [
@@ -459,8 +459,8 @@ async function recordCoachingSeeded(
     coaching.activityLevel,
     coaching.cycleMode,
     coaching.dietaryRestrictions,
-    allergens?.known ?? null,
-    allergens?.inOwnWords ?? null,
+    coaching.allergens?.known ?? null,
+    coaching.allergens?.inOwnWords ?? null,
     seededAt,
   ]);
   await connection.query(SEED_PREFERENCES, [
@@ -633,6 +633,7 @@ function approvedCoachingFor(gender: VisitorGender): CoachingSeed {
     activityLevel: "Mostly sitting",
     cycleMode: gender === "female" ? "adapted" : "general",
     dietaryRestrictions: "None",
+    allergens: clientAllergensNamed(SUBMITTED_ALLERGENS),
   });
 
   return {
@@ -641,7 +642,6 @@ function approvedCoachingFor(gender: VisitorGender): CoachingSeed {
       preferredCheckInWeekday: "monday",
       preferredChannel: "email",
     },
-    allergens: clientAllergensNamed(SUBMITTED_ALLERGENS),
   };
 }
 
