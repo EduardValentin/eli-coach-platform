@@ -520,6 +520,32 @@ describe("her food allergens on the coach's profile page", () => {
     expect(allergensField()).not.toHaveAccessibleDescription();
   });
 
+  it("saves a man's allergens and keeps his stored cycle mode", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: {
+        ...APPROVED,
+        identity: { ...APPROVED.identity, gender: "male" },
+      },
+    });
+
+    // act
+    await user.click(noAllergies());
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves).toEqual([
+      expect.objectContaining({
+        coaching: expect.objectContaining({
+          allergens: [],
+          cycleMode: "adapted",
+        }),
+      }),
+    ]);
+  });
+
   it("reads not asked yet, and says where an earlier answer is", async () => {
     // arrange, act
     await renderProfilePage({ profile: APPROVED });

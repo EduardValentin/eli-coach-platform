@@ -110,9 +110,14 @@ const COACHING_ADORNMENTS = {
   ),
 };
 
+function showsCycleMode(profile: ClientProfileView): boolean {
+  return profile.identity.gender !== "male";
+}
+
 function factFieldsFor(profile: ClientProfileView): CoachingField[] {
-  const cycleFields =
-    profile.identity.gender === "male" ? [] : [COACHING_FIELDS.cycleMode];
+  const cycleFields = showsCycleMode(profile)
+    ? [COACHING_FIELDS.cycleMode]
+    : [];
 
   return [
     ...SHARED_FACT_FIELDS,
@@ -140,6 +145,15 @@ function coachingValues(
     allergens: allergenNamesOf(coaching.allergens),
     allergenText: "",
   };
+}
+
+function withStoredCycleMode(
+  values: CoachingValues,
+  profile: CoachingFormProps["profile"],
+): CoachingValues {
+  return showsCycleMode(profile)
+    ? values
+    : { ...values, cycleMode: profile.coaching.cycleMode };
 }
 
 function coachingOf(values: CoachingValues, units: MeasureUnits) {
@@ -216,7 +230,8 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
   });
   const possessive = possessivePronoun(profile.identity.gender);
 
-  const submit = form.handleSubmit((values) => {
+  const submit = form.handleSubmit((entered) => {
+    const values = withStoredCycleMode(entered, profile);
     const request = coachProfileRequestSchema.safeParse(
       coachingOf(values, units),
     );
