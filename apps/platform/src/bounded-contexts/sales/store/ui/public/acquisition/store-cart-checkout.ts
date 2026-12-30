@@ -11,6 +11,7 @@ import {
   useBotDetectionSubmission,
   type BotDetectionConfig,
 } from "~/shared/submission-checks/bot-detection";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
 
 import {
@@ -111,6 +112,12 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
         break;
       case "reconcile-products":
         reconcileProducts(effect.availableProductSlugs);
+        break;
+      case "report-free-request":
+        sendVisitorEvent({
+          name: "Free resources requested",
+          data: { products: [...productSlugs].sort().join(",") },
+        });
         break;
       case "reset-form":
         reset({ ...EMPTY_CHECKOUT_DETAILS, email: getValues("email") });

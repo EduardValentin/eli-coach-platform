@@ -16,13 +16,22 @@ import { STORE_MARKETING_CONSENT } from "~/bounded-contexts/legal/public";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { useState } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import {
   RECORDING_BLOCK,
   RECORDING_MASK,
 } from "~/shared/visitor-analytics/recording-marks";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
 import { requiredName } from "~test-support/index";
@@ -42,6 +51,10 @@ import {
   storeCatalogApiUrl,
 } from "../api-client";
 
+vi.mock("~/shared/visitor-analytics/visitor-events", () => ({
+  sendVisitorEvent: vi.fn(),
+}));
+
 const server = setupServer();
 
 beforeAll(() => {
@@ -59,6 +72,7 @@ afterEach(() => {
   cleanup();
   delete window.turnstile;
   localStorage.clear();
+  vi.mocked(sendVisitorEvent).mockClear();
   server.resetHandlers();
 });
 
@@ -536,6 +550,63 @@ describe("StoreCartDrawer", () => {
     );
     await waitFor(() => {
       expect(readStoredProductSlugs()).toEqual([]);
+    });
+  });
+
+  it("reports one free request with the requested products once a declined send is accepted", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let answer: "declined" | "accepted" = "declined";
+    seedCart(["sleep-guide", "hormone-harmony"]);
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products: [
+            createProduct(),
+            { ...createProduct(), slug: "sleep-guide", title: "Sleep guide" },
+          ],
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+      http.post(storeAcquisitionsApiUrl(), () =>
+        answer === "accepted"
+          ? HttpResponse.json({ success: true }, { status: 201 })
+          : HttpResponse.json(
+              {
+                error: { code: "server_error", message: "Not delivered." },
+                success: false,
+              },
+              { status: 500 },
+            ),
+      ),
+    );
+    renderCart();
+    await user.click(
+      await screen.findByRole("button", { name: "Cart, 2 items" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    await continueToAcquisitionDetails(dialog, user);
+    await user.type(emailField(dialog), "woman@example.com");
+    await user.click(termsCheckbox(dialog));
+    const send = within(dialog).getByRole("button", {
+      name: "Send my resources",
+    });
+
+    // act
+    await user.click(send);
+    await within(dialog).findByRole("alert");
+    const eventsAfterDecline = vi.mocked(sendVisitorEvent).mock.calls.length;
+    answer = "accepted";
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    await within(dialog).findByRole("heading", { name: "Check your inbox" });
+
+    // assert
+    expect(eventsAfterDecline).toBe(0);
+    expect(sendVisitorEvent).toHaveBeenCalledExactlyOnceWith({
+      name: "Free resources requested",
+      data: { products: "hormone-harmony,sleep-guide" },
     });
   });
 
