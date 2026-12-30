@@ -45,6 +45,31 @@ describe("ListingToolbar", () => {
     ).toHaveClass("grid gap-3 sm:grid-flow-col sm:auto-cols-fr");
   });
 
+  it.each([
+    ["three", ["Type", "Tags", "Equipment"]],
+    ["four", ["Type", "Tags", "Equipment", "Status"]],
+  ])("keeps %s filters in the order they are given", (_count, names) => {
+    // arrange, act
+    render(
+      <ListingToolbar
+        filters={
+          <>
+            {names.map((name) => (
+              <button key={name} type="button">
+                {name}
+              </button>
+            ))}
+          </>
+        }
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getAllByRole("button").map((filter) => filter.textContent),
+    ).toEqual(names);
+  });
+
   it("renders no filters row and no search column when neither is given", () => {
     // arrange, act
     const { container } = render(

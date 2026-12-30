@@ -84,6 +84,7 @@ export {
   TableCell,
   TableHead,
   TableHeader,
+  TableMessage,
   TableRow,
   type TableSort,
 } from "./table";

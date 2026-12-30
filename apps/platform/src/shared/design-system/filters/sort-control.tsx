@@ -1,6 +1,8 @@
 import {
+  ArrowDown01,
   ArrowDownAZ,
   ArrowDownWideNarrow,
+  ArrowUp10,
   ArrowUpNarrowWide,
   ArrowUpZA,
   type LucideIcon,
@@ -17,7 +19,7 @@ import {
   SelectValue,
 } from "../primitives/select";
 
-type SortOrder = "chronological" | "alphabetical";
+type SortOrder = "chronological" | "alphabetical" | "numeric";
 
 export type SortOption<Key extends string> = {
   defaultDirection: SortDirection;
@@ -40,6 +42,7 @@ type SortControlProps<Key extends string> = {
 const DIRECTION_ICONS: Record<SortOrder, Record<SortDirection, LucideIcon>> = {
   alphabetical: { asc: ArrowDownAZ, desc: ArrowUpZA },
   chronological: { asc: ArrowUpNarrowWide, desc: ArrowDownWideNarrow },
+  numeric: { asc: ArrowDown01, desc: ArrowUp10 },
 };
 
 function reversed(direction: SortDirection): SortDirection {

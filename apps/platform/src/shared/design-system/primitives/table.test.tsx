@@ -12,6 +12,7 @@ import {
   TableCell,
   TableHead,
   TableHeader,
+  TableMessage,
   TableRow,
   type TableSort,
   type TableStackArea,
@@ -192,6 +193,53 @@ describe("Table", () => {
 
     // assert
     expect(screen.getByText("Client")).not.toHaveClass("text-primary");
+  });
+
+  it("gives a message one cell across every column", () => {
+    // arrange, act
+    render(
+      <Table>
+        <TableBody>
+          <TableMessage colSpan={9}>No foods match</TableMessage>
+        </TableBody>
+      </Table>,
+    );
+
+    // assert
+    expect(screen.getAllByRole("row")).toHaveLength(1);
+    expect(
+      screen.getByRole("cell", { name: "No foods match" }),
+    ).toHaveAttribute("colspan", "9");
+  });
+
+  it("narrows the side padding of a compact column and still announces its sort", () => {
+    // arrange, act
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead onSort={vi.fn()} sort="ascending" spacing="compact">
+              Protein
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell spacing="compact">31 g</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    // assert
+    const head = screen.getByRole("columnheader", { name: "Protein" });
+    const cell = screen.getByRole("cell", { name: "31 g" });
+    expect(head).toHaveAttribute("aria-sort", "ascending");
+    [head, cell].forEach((part) => {
+      expect(part).toHaveClass("px-3");
+      expect(part).not.toHaveClass("px-6");
+      expect(part).not.toHaveAttribute("spacing");
+    });
   });
 
   it("keeps the default table free of roles and stack hooks", () => {
