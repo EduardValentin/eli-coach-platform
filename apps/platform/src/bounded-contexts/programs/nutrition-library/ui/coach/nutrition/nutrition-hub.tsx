@@ -1,4 +1,3 @@
-import { ListingToolbar } from "~/shared/design-system/filters";
 import { useSearchParamsWriter } from "~/shared/design-system/lib";
 import { PortalPageHeader } from "~/shared/design-system/portal";
 import { Button, buttonVariants } from "~/shared/design-system/primitives";
@@ -27,7 +26,7 @@ import {
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import { FoodListing } from "~/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-listing";
-import { RecipeGrid } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-grid";
+import { RecipeListing } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-listing";
 import { SwapGroupsDialog } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-groups-dialog";
 
 import { NUTRITION_LISTING_PARAMS } from "./nutrition-listing-params";
@@ -148,8 +147,11 @@ export function NutritionHub({
           />
         </TabsContent>
         <TabsContent value="recipes">
-          <ListingToolbar view={tabsIn("recipes")} />
-          <RecipeGrid recipes={recipes} tags={tags} />
+          <RecipeListing
+            recipes={recipes}
+            tags={tags}
+            view={tabsIn("recipes")}
+          />
         </TabsContent>
       </Tabs>
 

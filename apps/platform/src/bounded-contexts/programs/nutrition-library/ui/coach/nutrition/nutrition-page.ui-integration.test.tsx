@@ -54,6 +54,7 @@ const TAGS: NutritionTagView[] = [
   { id: "cp-luteal", family: "cycle-phase", label: "Luteal" },
   { id: "nu-omega3", family: "nutrient", label: "Omega-3" },
   { id: "di-vegetarian", family: "dietary", label: "Vegetarian" },
+  { id: "di-vegan", family: "dietary", label: "Vegan" },
 ];
 
 const CHICKEN: FoodView = {
@@ -133,6 +134,80 @@ const SALMON_BOWL: RecipeCardView = {
   macros: { kcal: 0, protein: 0, carb: 0, fat: 0 },
   tagIds: [],
 };
+
+const TWELVE_RECIPES: RecipeCardView[] = [
+  recipeNamed("Lamb stew", {
+    kcal: 800,
+    minutes: 90,
+    tagIds: ["cp-luteal"],
+  }),
+  recipeNamed("Kefir bowl", {
+    kcal: 620,
+    minutes: 7,
+    tagIds: ["mt-breakfast", "di-vegetarian"],
+  }),
+  recipeNamed("Jacket potato", {
+    kcal: 600,
+    minutes: 60,
+    tagIds: ["mt-lunch", "di-vegan"],
+  }),
+  recipeNamed("Iced berries", { kcal: 90, minutes: 2, tagIds: ["di-vegan"] }),
+  recipeNamed("Halloumi salad", {
+    kcal: 510,
+    minutes: 15,
+    tagIds: ["mt-lunch", "di-vegetarian"],
+  }),
+  recipeNamed("Green smoothie", {
+    kcal: 150,
+    minutes: 3,
+    tagIds: ["mt-breakfast", "cp-luteal", "nu-omega3", "di-vegan"],
+  }),
+  recipeNamed("Falafel", {
+    kcal: 500,
+    minutes: 20,
+    tagIds: ["mt-lunch", "di-vegan"],
+  }),
+  recipeNamed("Egg muffins", {
+    kcal: 180,
+    minutes: 25,
+    tagIds: ["mt-breakfast", "cp-luteal", "di-vegetarian"],
+  }),
+  recipeNamed("Dal", {
+    kcal: 350,
+    minutes: 40,
+    tagIds: ["mt-lunch", "di-vegan"],
+  }),
+  recipeNamed("Chicken wrap", {
+    kcal: 480,
+    minutes: 20,
+    tagIds: ["mt-lunch"],
+  }),
+  recipeNamed("Banana toast", {
+    kcal: 201,
+    minutes: 5,
+    tagIds: ["mt-breakfast", "di-vegetarian"],
+  }),
+  recipeNamed("Apple oats", {
+    kcal: 200,
+    minutes: 10,
+    tagIds: ["mt-breakfast", "di-vegan"],
+  }),
+];
+
+const FIRST_TEN_RECIPES_BY_NAME = [
+  "Apple oats",
+  "Banana toast",
+  "Chicken wrap",
+  "Dal",
+  "Egg muffins",
+  "Falafel",
+  "Green smoothie",
+  "Halloumi salad",
+  "Iced berries",
+  "Jacket potato",
+];
+
+const LAST_TWO_RECIPES_BY_NAME = ["Kefir bowl", "Lamb stew"];
 
 const BOWL_PHOTO_PATH = recipePhotoPath(
   SALMON_BOWL.id,
@@ -349,7 +424,7 @@ describe("Foods tab listing", () => {
     await user.click(screen.getByRole("button", { name: "Category" }));
 
     // assert
-    expect(categoryOptions()).toEqual([
+    expect(optionsOf("Category")).toEqual([
       "Protein4",
       "Carb2",
       "Fat2",
@@ -364,7 +439,7 @@ describe("Foods tab listing", () => {
     await user.click(screen.getByRole("button", { name: "Category" }));
 
     // assert
-    expect(categoryOptions()).toEqual([
+    expect(optionsOf("Category")).toEqual([
       "Protein1",
       "Carb0",
       "Fat0",
@@ -911,6 +986,389 @@ describe("the Recipes tab", () => {
   });
 });
 
+describe("Recipes tab listing", () => {
+  it("lists only the recipes carrying every chosen tag, across families, and counts each option beside the other choices", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+
+    // act
+    await toggleOptions(user, "Meal-time", /^Breakfast/);
+    await toggleOptions(user, "Dietary", /^Vegan/);
+
+    // assert
+    expect(shownRecipeNames()).toEqual(["Apple oats", "Green smoothie"]);
+    expect(addressOf(router)).toEqual({
+      tab: "recipes",
+      tags: "mt-breakfast,di-vegan",
+    });
+    expect(router.state.historyAction).toBe("REPLACE");
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Meal-time, 1 selected" }),
+    );
+
+    // assert
+    expect(optionsOf("Meal-time")).toEqual(["Breakfast2", "Lunch0"]);
+  });
+
+  it("offers each family's own tags in the vocabulary's order and no Nutrient / benefit filter", async () => {
+    // arrange
+    const { user } = await renderRecipes();
+
+    for (const [family, options] of [
+      ["Meal-time", ["Breakfast5", "Lunch5"]],
+      ["Cycle phase", ["Luteal3"]],
+      ["Dietary", ["Vegetarian4", "Vegan6"]],
+    ] as const) {
+      // act
+      await user.click(screen.getByRole("button", { name: family }));
+
+      // assert
+      expect(optionsOf(family)).toEqual(options);
+      await user.keyboard("{Escape}");
+    }
+    expect(screen.queryByRole("button", { name: /Nutrient/ })).toBeNull();
+  });
+
+  it("includes the limit in a calorie band and counts each band under the chosen tags", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+    expect(caloriesFilter()).toHaveTextContent("Any calories");
+
+    // act
+    await user.click(caloriesFilter());
+
+    // assert
+    expect(openOptions()).toEqual([
+      "Any calories 12",
+      "Up to 200 kcal 4",
+      "Up to 500 kcal 8",
+      "Up to 600 kcal 10",
+    ]);
+
+    // act
+    await user.click(screen.getByRole("option", { name: /^Up to 200 kcal/ }));
+
+    // assert
+    expect(shownRecipeNames()).toEqual([
+      "Apple oats",
+      "Egg muffins",
+      "Green smoothie",
+      "Iced berries",
+    ]);
+    expect(addressOf(router)).toEqual({ tab: "recipes", calories: "200" });
+
+    // act
+    await toggleOptions(user, "Meal-time", /^Breakfast/);
+    await user.click(caloriesFilter());
+
+    // assert
+    expect(openOptions()).toEqual([
+      "Any calories 5",
+      "Up to 200 kcal 3",
+      "Up to 500 kcal 4",
+      "Up to 600 kcal 4",
+    ]);
+  });
+
+  it("finds a recipe by part of its name in any case", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+    expect(recipeSearchBox()).toHaveAttribute("placeholder", "Search by name");
+
+    // act
+    await user.type(recipeSearchBox(), "SMOOTH");
+
+    // assert
+    expect(shownRecipeNames()).toEqual(["Green smoothie"]);
+    expect(addressOf(router)).toEqual({ tab: "recipes", q: "SMOOTH" });
+  });
+
+  it("sorts by calories lowest first and flips with the direction button", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+    expect(sortTrigger()).toHaveTextContent("Name: a to z");
+    expect(shownRecipeNames()).toEqual(FIRST_TEN_RECIPES_BY_NAME);
+
+    // act
+    await chooseSort(user, "Calories");
+
+    // assert
+    expect(sortTrigger()).toHaveTextContent("Calories: lowest first");
+    expect(addressOf(router)).toEqual({ tab: "recipes", sort: "calories" });
+    expect(shownRecipeNames().slice(0, 5)).toEqual([
+      "Iced berries",
+      "Green smoothie",
+      "Egg muffins",
+      "Apple oats",
+      "Banana toast",
+    ]);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Lowest first" }));
+
+    // assert
+    expect(sortTrigger()).toHaveTextContent("Calories: highest first");
+    expect(router.state.location.search).toContain("sort=calories&dir=desc");
+    expect(shownRecipeNames().slice(0, 3)).toEqual([
+      "Lamb stew",
+      "Kefir bowl",
+      "Jacket potato",
+    ]);
+  });
+
+  it("keeps recipes of equal total time A to Z in both directions", async () => {
+    // arrange
+    const { user } = await renderRecipes();
+
+    // act
+    await chooseSort(user, "Total time");
+
+    // assert
+    expect(sortTrigger()).toHaveTextContent("Total time: quickest first");
+    expect(shownRecipeNames()).toEqual([
+      "Iced berries",
+      "Green smoothie",
+      "Banana toast",
+      "Kefir bowl",
+      "Apple oats",
+      "Halloumi salad",
+      "Chicken wrap",
+      "Falafel",
+      "Egg muffins",
+      "Dal",
+    ]);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Quickest first" }));
+
+    // assert
+    expect(sortTrigger()).toHaveTextContent("Total time: longest first");
+    expect(shownRecipeNames()).toEqual([
+      "Lamb stew",
+      "Jacket potato",
+      "Dal",
+      "Egg muffins",
+      "Chicken wrap",
+      "Falafel",
+      "Halloumi salad",
+      "Apple oats",
+      "Kefir bowl",
+      "Banana toast",
+    ]);
+  });
+
+  it("shows ten recipes at a time and walks to the rest", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+    expect(shownRecipeNames()).toEqual(FIRST_TEN_RECIPES_BY_NAME);
+    expect(screen.getByText("Showing 1–10 of 12")).toBeInTheDocument();
+
+    // act
+    await user.click(screen.getByRole("link", { name: /page 2/i }));
+
+    // assert
+    expect(shownRecipeNames()).toEqual(LAST_TWO_RECIPES_BY_NAME);
+    expect(addressOf(router)).toEqual({ tab: "recipes", page: "2" });
+  });
+
+  it("leaves the pager out when the recipes fit on one page", async () => {
+    // arrange, act
+    await renderRecipes({ recipes: TWELVE_RECIPES.slice(0, 10) });
+
+    // assert
+    expect(shownRecipeNames()).toHaveLength(10);
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+  });
+
+  it.each<[string, (user: UserEvent) => Promise<void>, string]>([
+    ["picks a tag", (user) => toggleOptions(user, "Dietary", /^Vegan/), "tags"],
+    ["picks a calorie band", (user) => chooseCalories(user, /600/), "calories"],
+    ["searches", (user) => user.type(recipeSearchBox(), "a"), "q"],
+    ["sorts", (user) => chooseSort(user, "Calories"), "sort"],
+  ])(
+    "returns to the first page when she %s",
+    async (_change, change, param) => {
+      // arrange
+      const { router, user } = await renderRecipes({ search: "&page=2" });
+      expect(shownRecipeNames()).toEqual(LAST_TWO_RECIPES_BY_NAME);
+
+      // act
+      await change(user);
+
+      // assert
+      expect(Object.keys(addressOf(router))).toEqual(["tab", param]);
+    },
+  );
+
+  it("restores the view the address names", async () => {
+    // arrange, act
+    await renderRecipes({
+      search: "&tags=mt-lunch,di-vegan&calories=500&q=a&sort=time&dir=desc",
+    });
+
+    // assert
+    expect(shownRecipeNames()).toEqual(["Dal", "Falafel"]);
+    expect(recipeSearchBox()).toHaveValue("a");
+    expect(caloriesFilter()).toHaveTextContent("Up to 500 kcal");
+    expect(sortTrigger()).toHaveTextContent("Total time: longest first");
+    expect(
+      screen.getByRole("button", { name: "Meal-time, 1 selected" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Dietary, 1 selected" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the Foods tab's values", "&sort=kcal&category=protein"],
+    [
+      "tags and a calorie band it does not know",
+      "&tags=nu-omega3,made-up&calories=300",
+    ],
+  ])("shows the default list for %s", async (_case, search) => {
+    // arrange, act
+    await renderRecipes({ search });
+
+    // assert
+    expect(shownRecipeNames()).toEqual(FIRST_TEN_RECIPES_BY_NAME);
+    expect(screen.getByText("Showing 1–10 of 12")).toBeInTheDocument();
+    expect(sortTrigger()).toHaveTextContent("Name: a to z");
+    expect(caloriesFilter()).toHaveTextContent("Any calories");
+    for (const family of ["Meal-time", "Cycle phase", "Dietary"]) {
+      expect(screen.getByRole("button", { name: family })).toBeVisible();
+    }
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  it("says no recipe matches and Clear filters brings the list back, keeping the tab and the sort", async () => {
+    // arrange
+    const { router, user } = await renderRecipes({
+      search: "&tags=mt-lunch&calories=500&sort=calories&dir=desc",
+    });
+    await user.type(recipeSearchBox(), "zzz");
+    expect(screen.getByText("No recipes match")).toBeInTheDocument();
+    expect(
+      screen.getByText("Try another filter or search."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No recipes yet")).toBeNull();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    // assert
+    expect(shownRecipeNames()).toHaveLength(10);
+    expect(shownRecipeNames()[0]).toBe("Lamb stew");
+    expect(recipeSearchBox()).toHaveValue("");
+    expect(addressOf(router)).toEqual({
+      tab: "recipes",
+      sort: "calories",
+      dir: "desc",
+    });
+  });
+
+  it("offers nothing to clear when the library has no recipes, whatever the address names", async () => {
+    // arrange, act
+    await renderRecipes({ recipes: [], search: "&tags=mt-lunch&q=oats" });
+
+    // assert
+    expect(screen.getByText("No recipes yet")).toBeInTheDocument();
+    expect(screen.queryByText("No recipes match")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(recipeSearchBox()).toBeInTheDocument();
+  });
+
+  it("leaves the recipes' view behind when she moves to the Foods tab", async () => {
+    // arrange
+    const { router, user } = await renderRecipes({
+      search: "&tags=mt-lunch&calories=600&q=a&sort=calories&dir=desc&page=2",
+    });
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Foods" }));
+
+    // assert
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(addressOf(router)).toEqual({ tab: "foods" });
+  });
+
+  it("changes the listing without reading the library again", async () => {
+    // arrange
+    const { libraryReads, user } = await renderRecipes();
+
+    // act
+    await toggleOptions(user, "Meal-time", /^Lunch/);
+    await chooseCalories(user, /500/);
+    await user.type(recipeSearchBox(), "a");
+    await chooseSort(user, "Calories");
+
+    // assert
+    expect(shownRecipeNames()).toEqual(["Dal", "Chicken wrap", "Falafel"]);
+    expect(libraryReads()).toBe(1);
+  });
+});
+
+function recipeNamed(
+  name: string,
+  {
+    kcal,
+    minutes,
+    tagIds,
+  }: { kcal: number; minutes: number; tagIds: string[] },
+): RecipeCardView {
+  return {
+    ...SALMON_BOWL,
+    id: `recipe-${name}`,
+    macros: { ...SALMON_BOWL.macros, kcal },
+    name,
+    tagIds,
+    totalMinutes: minutes,
+  };
+}
+
+function renderRecipes({
+  recipes = TWELVE_RECIPES,
+  search = "",
+}: { recipes?: RecipeCardView[]; search?: string } = {}) {
+  return renderLibrary(
+    { foods: [], tags: TAGS, recipes },
+    `${COACH_RECIPES_PATH}${search}`,
+  );
+}
+
+function shownRecipeNames(): (string | null)[] {
+  return screen
+    .queryAllByRole("article")
+    .map((card) => card.getAttribute("aria-label"));
+}
+
+function recipeSearchBox(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "Search recipes" });
+}
+
+function caloriesFilter(): HTMLElement {
+  return screen.getByRole("combobox", { name: "Calories" });
+}
+
+function sortTrigger(): HTMLElement {
+  return screen.getByRole("combobox", { name: "Sort by" });
+}
+
+function openOptions(): (string | null)[] {
+  return screen.getAllByRole("option").map((option) => option.textContent);
+}
+
+async function chooseCalories(user: UserEvent, name: RegExp) {
+  await user.click(caloriesFilter());
+  await user.click(screen.getByRole("option", { name }));
+}
+
+async function chooseSort(user: UserEvent, name: string) {
+  await user.click(sortTrigger());
+  await user.click(screen.getByRole("option", { name }));
+}
+
 function foodNamed(name: string, values: Partial<FoodView>): FoodView {
   return { ...SALMON, id: `food-${name}`, name, ...values };
 }
@@ -926,14 +1384,24 @@ function searchBox(): HTMLElement {
   return screen.getByRole("searchbox", { name: "Search foods" });
 }
 
-function categoryOptions(): (string | null)[] {
-  return within(screen.getByRole("list", { name: "Category" }))
+function optionsOf(filter: string): (string | null)[] {
+  return within(screen.getByRole("list", { name: filter }))
     .getAllByRole("listitem")
     .map((option) => option.textContent);
 }
 
-async function toggleCategories(user: UserEvent, ...options: RegExp[]) {
-  await user.click(screen.getByRole("button", { name: /^Category/ }));
+function toggleCategories(user: UserEvent, ...options: RegExp[]) {
+  return toggleOptions(user, "Category", ...options);
+}
+
+async function toggleOptions(
+  user: UserEvent,
+  filter: string,
+  ...options: RegExp[]
+) {
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(`^${filter}`) }),
+  );
   for (const name of options) {
     await user.click(screen.getByRole("checkbox", { name }));
   }
