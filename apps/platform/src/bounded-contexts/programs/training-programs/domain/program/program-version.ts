@@ -1,5 +1,6 @@
 import { BlockFilling } from "./block-filling";
 import { BlockWeeks } from "./block-weeks";
+import { CyclePhaseTargeting } from "./cycle-phase-targets";
 import { DailyTargetsCalculation } from "./daily-targets";
 import { MealPlanEditing } from "./meal-plan";
 import {
@@ -189,11 +190,14 @@ export class ProgramVersion {
   private static isNutritionWellFormed({
     dailyTargets,
     mealPlan,
+    cyclePhases,
   }: Nutrition): boolean {
     return (
       (dailyTargets === undefined ||
         DailyTargetsCalculation.isWellFormed(dailyTargets)) &&
-      (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan))
+      (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan)) &&
+      (cyclePhases === undefined ||
+        CyclePhaseTargeting.isWellFormed(cyclePhases))
     );
   }
 

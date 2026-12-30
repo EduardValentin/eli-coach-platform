@@ -19,6 +19,15 @@ export {
   type CyclePhasePort,
 } from "./cycle-phase-port";
 export {
+  CyclePhaseTargeting,
+  NO_CALORIE_CHANGES,
+  type ClientCycle,
+  type CycleMode,
+  type CyclePhaseTargets,
+  type PhaseCalorieChanges,
+  type PublishedCycle,
+} from "./cycle-phase-targets";
+export {
   ACTIVITY_FACTORS,
   ACTIVITY_LEVELS,
   DailyTargetsCalculation,

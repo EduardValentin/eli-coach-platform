@@ -75,10 +75,10 @@ export function DailyTargetsPage({
     gender: client.gender,
   });
   const targets = calculation.shown(stored);
-  const warnings = TargetWarnings.of(facts, targets);
+  const warnings = TargetWarnings.of(facts, targets, null);
 
   function change(next: DailyTargets) {
-    const nextWarnings = TargetWarnings.of(facts, next);
+    const nextWarnings = TargetWarnings.of(facts, next, null);
     const appeared = warningsBeyond(warnings, nextWarnings);
 
     if (appeared.length > 0) {
