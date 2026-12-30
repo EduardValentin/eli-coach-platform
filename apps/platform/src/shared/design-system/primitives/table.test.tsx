@@ -212,6 +212,25 @@ describe("Table", () => {
     ).toHaveAttribute("colspan", "9");
   });
 
+  it("keeps a message in view at the width of the scrolling container", () => {
+    // arrange, act
+    render(
+      <Table>
+        <TableBody>
+          <TableMessage colSpan={9}>No foods match</TableMessage>
+        </TableBody>
+      </Table>,
+    );
+
+    // assert
+    const message = screen.getByText("No foods match");
+    expect(message).toHaveClass("sticky left-0 w-[100cqw]");
+    expect(message).toHaveAttribute("data-slot", "table-message");
+    expect(message.closest("[data-slot=table-container]")).toHaveClass(
+      "has-[[data-slot=table-message]]:@container",
+    );
+  });
+
   it("narrows the side padding of a compact column and still announces its sort", () => {
     // arrange, act
     render(

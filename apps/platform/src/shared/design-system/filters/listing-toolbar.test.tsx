@@ -70,6 +70,18 @@ describe("ListingToolbar", () => {
     ).toEqual(names);
   });
 
+  it("pairs four filters two to a row between the small and medium breakpoints", () => {
+    // arrange, act
+    render(<ListingToolbar filters={<button type="button">Type</button>} />);
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: "Type" }).parentElement,
+    ).toHaveClass(
+      "sm:max-md:has-[>*:nth-child(4)]:grid-flow-row sm:max-md:has-[>*:nth-child(4)]:grid-cols-2",
+    );
+  });
+
   it("renders no filters row and no search column when neither is given", () => {
     // arrange, act
     const { container } = render(
