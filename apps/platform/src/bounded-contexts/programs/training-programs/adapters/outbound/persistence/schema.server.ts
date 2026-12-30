@@ -1,6 +1,7 @@
 import { appSchema } from "~/shared/database";
 import {
   CLIENT_LEVELS,
+  MAX_OWN_FORMULA_NAME_LENGTH,
   PROGRAM_LANGUAGES,
   VERSION_STATUSES,
   type GuideTexts,
@@ -11,6 +12,7 @@ import {
   foreignKey,
   integer,
   jsonb,
+  numeric,
   primaryKey,
   text,
   timestamp,
@@ -20,7 +22,10 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import { accountsTable } from "~/bounded-contexts/access/accounts/adapters/outbound/persistence/schema.server";
 import { clientsTable } from "~/bounded-contexts/clients/clients/adapters/outbound/persistence/schema.server";
+
+const OWN_FORMULA_NUMBER = { precision: 7, scale: 2, mode: "number" } as const;
 
 export const programsConstraints = {
   programPerClient: "programs_client_id_unique",
@@ -118,6 +123,39 @@ export const whatChangedDismissalsTable = appSchema.table(
         programVersionsTable.number,
       ],
     }),
+  ],
+);
+
+export const ownFormulasConstraints = {
+  nameUnique: "own_formulas_owner_name_unique",
+} as const;
+
+export const ownFormulasTable = appSchema.table(
+  "own_formulas",
+  {
+    id: uuid("id").primaryKey(),
+    ownerAccountId: uuid("owner_account_id")
+      .notNull()
+      .references(() => accountsTable.id),
+    name: varchar("name", { length: MAX_OWN_FORMULA_NAME_LENGTH }).notNull(),
+    weightMultiplier: numeric(
+      "weight_multiplier",
+      OWN_FORMULA_NUMBER,
+    ).notNull(),
+    heightMultiplier: numeric(
+      "height_multiplier",
+      OWN_FORMULA_NUMBER,
+    ).notNull(),
+    ageMultiplier: numeric("age_multiplier", OWN_FORMULA_NUMBER).notNull(),
+    constant: numeric("constant", OWN_FORMULA_NUMBER).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex(ownFormulasConstraints.nameUnique).on(
+      table.ownerAccountId,
+      sql`lower(btrim(${table.name}))`,
+    ),
   ],
 );
 
