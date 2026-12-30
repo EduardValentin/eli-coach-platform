@@ -183,6 +183,22 @@ export class DailyTargetsCalculation {
     return missing;
   }
 
+  static ownRestingRateOf(
+    { weightKg, heightCm, ageYears }: TargetFacts,
+    numbers: OwnFormulaNumbers,
+  ): number | null {
+    if (weightKg === null || heightCm === null) {
+      return null;
+    }
+
+    return DailyTargetsCalculation.rounded(
+      numbers.weightMultiplier * weightKg +
+        numbers.heightMultiplier * heightCm +
+        numbers.ageMultiplier * ageYears +
+        numbers.constant,
+    );
+  }
+
   static allowsDailyCalories(kcal: number): boolean {
     return Number.isInteger(kcal) && kcal >= 1 && kcal <= MOST_DAILY_CALORIES;
   }
@@ -325,22 +341,6 @@ export class DailyTargetsCalculation {
     const kcal = DailyTargetsCalculation.ownRestingRateOf(facts, ownFormula);
 
     return kcal !== null && kcal > 0 ? kcal : null;
-  }
-
-  private static ownRestingRateOf(
-    { weightKg, heightCm, ageYears }: TargetFacts,
-    numbers: OwnFormulaNumbers,
-  ): number | null {
-    if (weightKg === null || heightCm === null) {
-      return null;
-    }
-
-    return DailyTargetsCalculation.rounded(
-      numbers.weightMultiplier * weightKg +
-        numbers.heightMultiplier * heightCm +
-        numbers.ageMultiplier * ageYears +
-        numbers.constant,
-    );
   }
 
   private static recommendedRestingRateOf(

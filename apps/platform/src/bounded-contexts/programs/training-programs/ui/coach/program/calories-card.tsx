@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { ABSENT_VALUE, cn } from "~/shared/design-system/lib";
 import {
@@ -20,6 +20,7 @@ import {
   type MissingFact,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { FormulaSelect } from "./formula-select";
 import { OptionSelect } from "./option-select";
 import { useRowTextField } from "./row-text-field";
 import {
@@ -31,14 +32,16 @@ import {
 } from "./target-figures";
 import { UnknownFigure } from "./unknown-figure";
 
-type CaloriesCardProps = {
+type TargetProps = {
   calculation: DailyTargetsCalculation;
-  gender: ProgramDraftView["client"]["gender"];
   targets: DailyTargets;
   onChange: (targets: DailyTargets) => void;
 };
 
-type TargetProps = Omit<CaloriesCardProps, "gender">;
+type CaloriesCardProps = TargetProps & {
+  gender: ProgramDraftView["client"]["gender"];
+  formulaChoice: Omit<ComponentProps<typeof FormulaSelect>, keyof TargetProps>;
+};
 
 type Direction = "below" | "above";
 
@@ -302,7 +305,11 @@ function DailyCaloriesBand({ calculation, targets, onChange }: TargetProps) {
 }
 
 /** Her daily calories, from the resting rate down to the number she eats by. */
-export function CaloriesCard({ gender, ...target }: CaloriesCardProps) {
+export function CaloriesCard({
+  gender,
+  formulaChoice,
+  ...target
+}: CaloriesCardProps) {
   const headingId = useId();
   const { targets } = target;
 
@@ -325,12 +332,11 @@ export function CaloriesCard({ gender, ...target }: CaloriesCardProps) {
           missing={DailyTargetsCalculation.missingFactsOf(targets.facts)}
         />
         <div className={ROW_CLASS}>
-          <span className={ROW_LABEL_CLASS}>Formula</span>
-          <span className="ml-auto text-right text-md text-text-primary">
-            Mifflin-St Jeor (recommended)
-          </span>
+          <FormulaSelect {...target} {...formulaChoice} />
         </div>
-        {gender === "prefer_not_to_say" && <FormulaVersionRow {...target} />}
+        {gender === "prefer_not_to_say" && !targets.ownFormula && (
+          <FormulaVersionRow {...target} />
+        )}
         <CaloriesRow kcal={targets.restingRateKcal} label="Resting rate" />
         <ActivityRow {...target} />
         <CaloriesRow kcal={targets.maintenanceKcal} label="Maintenance" />

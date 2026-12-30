@@ -121,6 +121,7 @@ function StructureSection({
         client={view.client}
         facts={view.nutritionFacts}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
+        ownFormulas={view.ownFormulas}
         stored={draft.content.nutrition?.dailyTargets}
       />
     );

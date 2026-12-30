@@ -1,3 +1,6 @@
+import { useRef, useState } from "react";
+
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   DailyTargetsCalculation,
   TargetWarnings,
@@ -16,8 +19,11 @@ type DailyTargetsPageProps = {
   client: DraftView["client"];
   facts: DraftView["nutritionFacts"];
   stored: DailyTargets | undefined;
+  ownFormulas: OwnFormulaView[];
   onChange: (targets: DailyTargets) => void;
 };
+
+type FormulaDialog = "none" | "new" | "manage";
 
 type Fact = { name: string; amount: number | null; unit: string };
 
@@ -67,8 +73,11 @@ export function DailyTargetsPage({
   client,
   facts,
   stored,
+  ownFormulas,
   onChange,
 }: DailyTargetsPageProps) {
+  const [, setFormulaDialog] = useState<FormulaDialog>("none");
+  const formulaSelectRef = useRef<HTMLButtonElement>(null);
   const announce = useEditorAnnouncer();
   const calculation = new DailyTargetsCalculation({
     ...facts,
@@ -105,6 +114,13 @@ export function DailyTargetsPage({
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <CaloriesCard
           calculation={calculation}
+          formulaChoice={{
+            clientName: `${client.firstName} ${client.lastName}`,
+            onManageFormulas: () => setFormulaDialog("manage"),
+            onNewFormula: () => setFormulaDialog("new"),
+            ownFormulas,
+            triggerRef: formulaSelectRef,
+          }}
           gender={client.gender}
           onChange={change}
           targets={targets}
