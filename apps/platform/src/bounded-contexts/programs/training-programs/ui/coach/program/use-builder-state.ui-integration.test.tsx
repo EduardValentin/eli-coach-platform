@@ -1,0 +1,286 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+
+import {
+  programBuilderPath,
+  programDraftSavePath,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  MealFilling,
+  MealPlanEditing,
+  type MealPlan,
+  type MealSlot,
+  type PlacedFood,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { EditorAnnouncerProvider } from "./editor-announcer";
+import {
+  useBuilderState,
+  type BuilderState,
+  type DraftView,
+} from "./use-builder-state";
+
+const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
+const OPENED_AT = "2026-11-23T09:00:00.000Z";
+const SAVED_AT = "2026-11-23T09:01:00.000Z";
+
+const APPLE: PlacedFood = {
+  id: "item-apple",
+  kind: "food",
+  foodId: "apple",
+  name: "Apple",
+  icon: "fruit",
+  grams: 100,
+  per100g: { kcal: 48, protein: 0, carb: 12, fat: 0 },
+};
+
+const LUNCH = { id: "lunch", name: "Lunch", time: "12:30" };
+const DINNER = { id: "dinner", name: "Dinner", time: "19:30" };
+const MONDAY_LUNCH: MealSlot = { day: "mon", mealId: LUNCH.id };
+
+function draftView(mealPlan?: MealPlan): DraftView {
+  return {
+    state: "draft",
+    client: {
+      clientId: CLIENT_ID,
+      firstName: "Jane",
+      lastName: "Doe",
+      gender: "female",
+    },
+    coachingEnded: false,
+    level: "beginner",
+    language: "en",
+    versionNumber: 1,
+    content: {
+      header: { title: "", focus: "", personalNote: "" },
+      plan: { blocks: [] },
+      nutritionNotes: "",
+      lifestyleNotes: "",
+      ...(mealPlan && { nutrition: { mealPlan } }),
+    },
+    guideTexts: {},
+    changeNote: "",
+    updatedAt: OPENED_AT,
+    startingBlockSetup: {
+      splitShape: "full-body",
+      trainingDays: 3,
+      sessionMinutes: 60,
+      dailySteps: 6000,
+      language: "en",
+    },
+    libraryExercises: [],
+    nutritionLibrary: {
+      foods: [],
+      recipes: [],
+      mealTimeTags: [{ id: "tag-lunch", label: "Lunch" }],
+    },
+    clientProfile: null,
+    nutritionFacts: {
+      ageYears: 34,
+      weightKg: null,
+      heightCm: null,
+      activityLevel: null,
+      healthFlags: {
+        chronicCondition: false,
+        chronicMedication: false,
+        pregnant: false,
+        postpartum: false,
+        breastfeeding: false,
+      },
+      mealHabits: null,
+    },
+    ownFormulas: [],
+    cycle: {
+      cycleMode: null,
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+      today: "2026-11-22",
+    },
+    libraryEquipment: [],
+    now: OPENED_AT,
+    publishOpensAt: null,
+    dayOne: null,
+    publishedPlan: null,
+  };
+}
+
+const server = setupServer();
+const savedMealPlans: (MealPlan | undefined)[] = [];
+let storedView = draftView();
+let opened: BuilderState | undefined;
+
+function Builder() {
+  opened = useBuilderState(useLoaderData<DraftView>());
+
+  return null;
+}
+
+function builder(): BuilderState {
+  if (!opened) throw new Error("The builder is not open");
+
+  return opened;
+}
+
+async function openBuilder(view: DraftView) {
+  opened = undefined;
+  storedView = view;
+  const router = createMemoryRouter(
+    [
+      {
+        Component: Builder,
+        loader: () => storedView,
+        path: programBuilderPath(CLIENT_ID),
+      },
+    ],
+    { initialEntries: [programBuilderPath(CLIENT_ID)] },
+  );
+  render(
+    <EditorAnnouncerProvider>
+      <RouterProvider router={router} />
+    </EditorAnnouncerProvider>,
+  );
+  await waitFor(() => expect(opened).toBeDefined());
+}
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+
+beforeEach(() => {
+  savedMealPlans.length = 0;
+  server.use(
+    http.put(`*${programDraftSavePath(CLIENT_ID)}`, async ({ request }) => {
+      const body = (await request.json()) as Pick<DraftView, "content">;
+      savedMealPlans.push(body.content.nutrition?.mealPlan);
+
+      return HttpResponse.json({ status: "saved", updatedAt: SAVED_AT });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+});
+
+afterAll(() => server.close());
+
+describe("the builder's meal plan", () => {
+  it("hands on what can be placed in a meal", async () => {
+    await openBuilder(draftView());
+
+    expect(builder().nutritionLibrary).toEqual(storedView.nutritionLibrary);
+  });
+
+  it("stores the suggested meals with the first item placed in them", async () => {
+    // arrange
+    await openBuilder(draftView());
+    const { meals } = builder().mealPlan;
+    const slot: MealSlot = { day: "mon", mealId: meals[1].id };
+
+    // act
+    act(() =>
+      builder().updateMealPlan((plan) =>
+        MealFilling.withItem(plan, slot, APPLE),
+      ),
+    );
+
+    // assert
+    await waitFor(
+      () =>
+        expect(savedMealPlans).toEqual([
+          { meals, filledMeals: [{ ...slot, items: [APPLE] }] },
+        ]),
+      { timeout: 3000 },
+    );
+    expect(meals.map((meal) => meal.name)).toEqual([
+      "Breakfast",
+      "Lunch",
+      "Dinner",
+    ]);
+  });
+});
+
+describe("the open meal", () => {
+  it("is the meal she opened until she closes it", async () => {
+    // arrange
+    await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
+    const atFirst = builder().openMeal;
+
+    // act
+    act(() => builder().openMealAt(MONDAY_LUNCH));
+    const whileOpen = builder().openMeal;
+    act(() => builder().closeMeal());
+
+    // assert
+    expect(atFirst).toBeNull();
+    expect(whileOpen).toEqual(MONDAY_LUNCH);
+    expect(builder().openMeal).toBeNull();
+  });
+
+  it("closes once its meal is removed and stays closed if the meal comes back", async () => {
+    // arrange
+    const mealPlan: MealPlan = { meals: [LUNCH, DINNER] };
+    await openBuilder(draftView(mealPlan));
+    act(() => builder().openMealAt(MONDAY_LUNCH));
+
+    // act
+    act(() =>
+      builder().updateMealPlan((plan) =>
+        MealPlanEditing.without(plan, LUNCH.id),
+      ),
+    );
+    const onceRemoved = builder().openMeal;
+    act(() => builder().updateMealPlan(() => mealPlan));
+
+    // assert
+    expect(onceRemoved).toBeNull();
+    expect(builder().openMeal).toBeNull();
+  });
+
+  it("stays open when another meal is removed", async () => {
+    // arrange
+    await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
+    act(() => builder().openMealAt(MONDAY_LUNCH));
+
+    // act
+    act(() =>
+      builder().updateMealPlan((plan) =>
+        MealPlanEditing.without(plan, DINNER.id),
+      ),
+    );
+
+    // assert
+    expect(builder().openMeal).toEqual(MONDAY_LUNCH);
+  });
+
+  it("closes when the draft changed elsewhere comes back without its meal", async () => {
+    // arrange
+    await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
+    act(() => builder().openMealAt(MONDAY_LUNCH));
+    act(() => builder().saving.markChangedElsewhere());
+    storedView = { ...draftView({ meals: [DINNER] }), updatedAt: SAVED_AT };
+
+    // act
+    act(() => builder().saving.reload());
+
+    // assert
+    await waitFor(() => expect(builder().mealPlan.meals).toEqual([DINNER]));
+    expect(builder().openMeal).toBeNull();
+  });
+});

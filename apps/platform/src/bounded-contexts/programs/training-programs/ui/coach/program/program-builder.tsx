@@ -39,6 +39,8 @@ import {
   type BlockType,
   type CalendarDay,
   type LibraryExercise,
+  type LibraryTarget,
+  type MealSlot,
   type PublishSchedule,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
@@ -301,16 +303,15 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const libraryShows = editsBlock && panel.visible && !sidePanel.open;
   const mealsShow =
     selected.kind === "meal-plan" && mealsOpen && !sidePanel.open;
+  const shownMeal =
+    selected.kind === "meal-plan" && !sidePanel.open ? builder.openMeal : null;
   const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
       block &&
       setOpenSessions((current) => ({ ...current, [block.id]: sessionId })),
-    onOpenLibrary: (target) => {
-      sidePanel.onClose();
-      panel.openFor(target);
-    },
+    onOpenLibrary: openLibraryFor,
     libraryTarget: panel.panelTarget?.target ?? null,
   };
 
@@ -326,7 +327,14 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     );
   }, [placeTitle, view.client, builder.mode]);
 
+  function openLibraryFor(target: LibraryTarget) {
+    sidePanel.onClose();
+    builder.closeMeal();
+    panel.openFor(target);
+  }
+
   function toggleLibrary() {
+    if (!libraryShows) builder.closeMeal();
     if (!sidePanel.open) {
       panel.toggle();
 
@@ -338,7 +346,15 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
 
   function toggleMeals() {
     if (sidePanel.open) sidePanel.onClose();
+    if (!mealsShow) builder.closeMeal();
     setMealsOpen(!mealsShow);
+  }
+
+  function openMealAt(slot: MealSlot) {
+    if (sidePanel.open) sidePanel.onClose();
+    setMealsOpen(false);
+    panel.close();
+    builder.openMealAt(slot);
   }
 
   function closeMeals() {
@@ -496,6 +512,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                     onToggle: toggleMeals,
                     button: mealsButton,
                   }}
+                  mealOpening={{ openMeal: shownMeal, onOpenMeal: openMealAt }}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
                   view={view}
