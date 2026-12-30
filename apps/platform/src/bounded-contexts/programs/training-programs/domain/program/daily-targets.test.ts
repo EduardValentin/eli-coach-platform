@@ -921,6 +921,96 @@ describe("DailyTargetsCalculation.withOwnFormula", () => {
   });
 });
 
+describe("DailyTargetsCalculation with an own formula that gives a high maintenance", () => {
+  const HIGH_FORMULAS: [number, OwnFormulaCopy][] = [
+    [
+      12406,
+      {
+        ...OWN_FORMULA,
+        weightMultiplier: 100,
+        heightMultiplier: 6,
+        constant: 0,
+      },
+    ],
+    [
+      175259,
+      {
+        ...OWN_FORMULA,
+        weightMultiplier: 10,
+        heightMultiplier: 625,
+        constant: 0,
+      },
+    ],
+  ];
+
+  it.each(HIGH_FORMULAS)(
+    "stays well formed against a maintenance of %d for every whole calorie from 1 to 9,999",
+    (maintenanceKcal, formula) => {
+      // arrange
+      const calculation = calculationFor();
+      const chosen = calculation.withOwnFormula(
+        calculation.shown(undefined),
+        formula,
+      );
+      const refused: number[] = [];
+
+      // act
+      for (let kcal = 1; kcal <= 9999; kcal += 1) {
+        const typed = calculation.withDailyCalories(chosen, kcal);
+
+        if (
+          typed.dailyCalories !== kcal ||
+          !DailyTargetsCalculation.isWellFormed(typed)
+        ) {
+          refused.push(kcal);
+        }
+      }
+
+      // assert
+      expect(chosen.maintenanceKcal).toBe(maintenanceKcal);
+      expect(refused).toEqual([]);
+    },
+  );
+
+  it.each(HIGH_FORMULAS)(
+    "stays well formed when a maintenance of %d replaces the one a target of 10 percent below was set on",
+    (_maintenanceKcal, formula) => {
+      // arrange
+      const calculation = calculationFor();
+      const set = calculation.withAdjustment(calculation.shown(undefined), -10);
+
+      // act
+      const targets = calculation.withOwnFormula(set, formula);
+
+      // assert
+      expect(targets.dailyCalories).toBe(2093);
+      expect(DailyTargetsCalculation.isWellFormed(targets)).toBe(true);
+    },
+  );
+
+  it("still refuses a percentage that the calories do not give", () => {
+    // arrange
+    const calculation = calculationFor();
+    const typed = calculation.withDailyCalories(
+      calculation.withOwnFormula(
+        calculation.shown(undefined),
+        HIGH_FORMULAS[0][1],
+      ),
+      1003,
+    );
+
+    // act
+    const wellFormed = DailyTargetsCalculation.isWellFormed({
+      ...typed,
+      adjustmentPercent: -91.9,
+    });
+
+    // assert
+    expect(typed.adjustmentPercent).toBe(-91.92);
+    expect(wellFormed).toBe(false);
+  });
+});
+
 describe("DailyTargetsCalculation.withRecommendedFormula", () => {
   it("removes the copy and works out the resting rate from the version chosen before", () => {
     // arrange

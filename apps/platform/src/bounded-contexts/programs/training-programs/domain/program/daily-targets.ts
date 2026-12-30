@@ -301,9 +301,9 @@ export class DailyTargetsCalculation {
     }
 
     return {
-      adjustmentPercent: DailyTargetsCalculation.rounded(
-        (dailyCalories / maintenanceKcal - 1) * 100,
-        2,
+      adjustmentPercent: DailyTargetsCalculation.percentAt(
+        maintenanceKcal,
+        dailyCalories,
       ),
       dailyCalories,
     };
@@ -378,6 +378,16 @@ export class DailyTargetsCalculation {
     );
   }
 
+  private static percentAt(
+    maintenanceKcal: number,
+    dailyCalories: number,
+  ): number {
+    return DailyTargetsCalculation.rounded(
+      (dailyCalories / maintenanceKcal - 1) * 100,
+      2,
+    );
+  }
+
   private static amountOf(targets: DailyTargets, macro: Macro): MacroAmount {
     const { dailyCalories, macroShares, facts } = targets;
 
@@ -398,6 +408,7 @@ export class DailyTargetsCalculation {
     };
   }
 
+  /** On a high maintenance a percentage of two decimals is too coarse to give typed calories back, so either may follow from the other. */
   private static percentFollows({
     maintenanceKcal,
     adjustmentPercent,
@@ -409,8 +420,13 @@ export class DailyTargetsCalculation {
 
     return (
       adjustmentPercent !== null &&
-      dailyCalories ===
-        DailyTargetsCalculation.caloriesAt(maintenanceKcal, adjustmentPercent)
+      (dailyCalories ===
+        DailyTargetsCalculation.caloriesAt(
+          maintenanceKcal,
+          adjustmentPercent,
+        ) ||
+        adjustmentPercent ===
+          DailyTargetsCalculation.percentAt(maintenanceKcal, dailyCalories))
     );
   }
 
