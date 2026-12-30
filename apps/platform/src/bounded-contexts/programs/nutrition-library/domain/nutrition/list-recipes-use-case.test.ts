@@ -5,6 +5,7 @@ import type { FoodsReference } from "./food-library-port";
 import { ListRecipesUseCase } from "./list-recipes-use-case";
 import type { NutritionTag } from "./nutrition-tags-port";
 import { Recipe } from "./recipe";
+import { RecipeLibraryReading } from "./recipe-library-reading";
 
 const AT = new Date("2026-10-14T09:00:00.000Z");
 const COACH_ACCOUNT_ID = "coach-account-1";
@@ -72,9 +73,11 @@ function createUseCase(stored: { recipes: Recipe[]; foods: Food[] }) {
   };
   const tags = { list: vi.fn(async () => TAGS) };
   const listRecipesUseCase = new ListRecipesUseCase({
-    recipeLibraryPort: recipes,
-    foodLibraryPort: foods,
-    nutritionTagsPort: tags,
+    recipeLibraryReading: new RecipeLibraryReading({
+      recipeLibraryPort: recipes,
+      foodLibraryPort: foods,
+      nutritionTagsPort: tags,
+    }),
   });
 
   return { listRecipesUseCase, recipes, foods };

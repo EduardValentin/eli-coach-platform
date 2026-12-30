@@ -14,8 +14,10 @@ import {
   ListPlaceableNutritionUseCase,
   ListRecipesUseCase,
   ListSwapGroupsUseCase,
+  NutritionOwnership,
   OpenRecipePhotoUseCase,
   RECIPE_PHOTO_RENDITION,
+  RecipeLibraryReading,
   RecipePhotoSaving,
   RecordNutritionUsageUseCase,
   StartRecipeUseCase,
@@ -121,7 +123,9 @@ export function composeNutritionLibraryFeature(
       }),
     }),
     recipeLibraryController: new RecipeLibraryController({
-      listRecipesUseCase: new ListRecipesUseCase(recipeReads),
+      listRecipesUseCase: new ListRecipesUseCase({
+        recipeLibraryReading: new RecipeLibraryReading(recipeReads),
+      }),
       startRecipeUseCase: new StartRecipeUseCase(recipeReads),
       findRecipeUseCase: new FindRecipeUseCase(recipeReads),
       createRecipeUseCase: new CreateRecipeUseCase({
@@ -172,26 +176,30 @@ export function composeNutritionLibraryFacades(handles: {
   const postgresRecipeLibraryRepository = new PostgresRecipeLibraryRepository(
     handles.database,
   );
+  const nutritionOwnership = new NutritionOwnership({
+    foodLibraryPort: postgresFoodLibraryRepository,
+    recipeLibraryPort: postgresRecipeLibraryRepository,
+  });
   const unitOfWork = createUnitOfWork(handles.database);
 
   return {
     handles: {
       placeableNutritionFacade: new PlaceableNutritionFacadeAdapter({
         listPlaceableNutritionUseCase: new ListPlaceableNutritionUseCase({
-          recipeLibraryPort: postgresRecipeLibraryRepository,
-          foodLibraryPort: postgresFoodLibraryRepository,
-          nutritionTagsPort: new PostgresNutritionTagsRepository(
-            handles.database,
-          ),
+          recipeLibraryReading: new RecipeLibraryReading({
+            recipeLibraryPort: postgresRecipeLibraryRepository,
+            foodLibraryPort: postgresFoodLibraryRepository,
+            nutritionTagsPort: new PostgresNutritionTagsRepository(
+              handles.database,
+            ),
+          }),
         }),
-        foodLibraryPort: postgresFoodLibraryRepository,
-        recipeLibraryPort: postgresRecipeLibraryRepository,
+        nutritionOwnership,
         unitOfWork,
       }),
       nutritionUsageFacade: new NutritionUsageFacadeAdapter({
         recordNutritionUsageUseCase: new RecordNutritionUsageUseCase({
-          foodLibraryPort: postgresFoodLibraryRepository,
-          recipeLibraryPort: postgresRecipeLibraryRepository,
+          nutritionOwnership,
           nutritionUsagePort: new PostgresNutritionUsageRepository(
             handles.database,
           ),

@@ -1,17 +1,15 @@
-import type { FoodLibraryPort } from "./food-library-port";
+import type { NutritionOwnership } from "./nutrition-ownership";
 import type {
   NutritionUsagePort,
   VersionNutritionUsage,
 } from "./nutrition-usage-port";
-import type { RecipeLibraryPort } from "./recipe-library-port";
 
 export type RecordNutritionUsageResult = {
   status: "recorded" | "unknown-item";
 };
 
 type RecordNutritionUsageUseCaseOptions = {
-  foodLibraryPort: Pick<FoodLibraryPort, "ownedIdsAmong">;
-  recipeLibraryPort: Pick<RecipeLibraryPort, "ownedIdsAmong">;
+  nutritionOwnership: NutritionOwnership;
   nutritionUsagePort: NutritionUsagePort;
 };
 
@@ -22,23 +20,16 @@ export class RecordNutritionUsageUseCase {
     ownerAccountId,
     ...usage
   }: VersionNutritionUsage): Promise<RecordNutritionUsageResult> {
-    const { foodLibraryPort, recipeLibraryPort, nutritionUsagePort } =
-      this.options;
+    const { nutritionOwnership, nutritionUsagePort } = this.options;
     const foodIds = [...new Set(usage.foodIds)];
     const recipeIds = [...new Set(usage.recipeIds)];
-    const ownedFoodIds = await foodLibraryPort.ownedIdsAmong(
+    const hers = await nutritionOwnership.ownsAll({
       ownerAccountId,
       foodIds,
-    );
-    const ownedRecipeIds = await recipeLibraryPort.ownedIdsAmong(
-      ownerAccountId,
       recipeIds,
-    );
+    });
 
-    if (
-      ownedFoodIds.length < foodIds.length ||
-      ownedRecipeIds.length < recipeIds.length
-    ) {
+    if (!hers) {
       return { status: "unknown-item" };
     }
 

@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   Food,
   Recipe,
-  type FoodLibraryPort,
   type ListPlaceableNutritionResult,
   type ListPlaceableNutritionUseCase,
-  type RecipeLibraryPort,
+  type NutritionOwnership,
+  type NutritionOwnershipQuestion,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
@@ -14,13 +14,9 @@ import { PlaceableNutritionFacadeAdapter } from "./placeable-nutrition-facade-ad
 
 const AT = new Date("2026-10-14T09:00:00.000Z");
 const COACH_ACCOUNT_ID = "c0000000-0000-4000-8000-000000000001";
-const OTHER_COACH_ACCOUNT_ID = "c0000000-0000-4000-8000-000000000002";
 const OATS_ID = "f0000000-0000-4000-8000-000000000001";
 const ARCHIVED_MILK_ID = "f0000000-0000-4000-8000-000000000002";
-const OTHER_COACHS_RICE_ID = "f0000000-0000-4000-8000-000000000003";
 const PORRIDGE_ID = "e0000000-0000-4000-8000-000000000001";
-const ARCHIVED_CURRY_ID = "e0000000-0000-4000-8000-000000000002";
-const OTHER_COACHS_STEW_ID = "e0000000-0000-4000-8000-000000000003";
 
 const OATS = Food.reconstitute({
   id: OATS_ID,
@@ -101,64 +97,32 @@ const NOTHING: ListPlaceableNutritionResult = {
   mealTimeTags: [],
 };
 
-const FOOD_OWNERS = new Map([
-  [OATS_ID, COACH_ACCOUNT_ID],
-  [ARCHIVED_MILK_ID, COACH_ACCOUNT_ID],
-  [OTHER_COACHS_RICE_ID, OTHER_COACH_ACCOUNT_ID],
-]);
+type Collaborators = {
+  listing: ListPlaceableNutritionResult;
+  hers: boolean;
+};
 
-const RECIPE_OWNERS = new Map([
-  [PORRIDGE_ID, COACH_ACCOUNT_ID],
-  [ARCHIVED_CURRY_ID, COACH_ACCOUNT_ID],
-  [OTHER_COACHS_STEW_ID, OTHER_COACH_ACCOUNT_ID],
-]);
-
-const STORED_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function ownedAmong(ownerOf: ReadonlyMap<string, string>) {
-  return async (ownerAccountId: string, ids: readonly string[]) => {
-    if (!ids.every((id) => STORED_ID.test(id))) {
-      throw new Error("invalid input syntax for type uuid");
-    }
-
-    return [...new Set(ids)].filter((id) => ownerOf.get(id) === ownerAccountId);
-  };
-}
-
-function placeableNutritionFacadeAdapterOver(
-  listing: ListPlaceableNutritionResult,
-) {
+function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
   const listedFor: string[] = [];
+  const questions: NutritionOwnershipQuestion[] = [];
   let unitsOfWorkOpened = 0;
   let unitsOfWorkOpenWhenAsked = 0;
-  const asked = () => {
-    unitsOfWorkOpenWhenAsked = unitsOfWorkOpened;
-  };
   const listPlaceableNutritionUseCase = {
     execute: async (ownerAccountId: string) => {
       listedFor.push(ownerAccountId);
-      asked();
+      unitsOfWorkOpenWhenAsked = unitsOfWorkOpened;
 
       return listing;
     },
   } as unknown as ListPlaceableNutritionUseCase;
-  const ownedFoodIds = ownedAmong(FOOD_OWNERS);
-  const ownedRecipeIds = ownedAmong(RECIPE_OWNERS);
-  const foodLibraryPort: Pick<FoodLibraryPort, "ownedIdsAmong"> = {
-    ownedIdsAmong: async (ownerAccountId, foodIds) => {
-      asked();
+  const nutritionOwnership = {
+    ownsAll: async (question: NutritionOwnershipQuestion) => {
+      questions.push(question);
+      unitsOfWorkOpenWhenAsked = unitsOfWorkOpened;
 
-      return ownedFoodIds(ownerAccountId, foodIds);
+      return hers;
     },
-  };
-  const recipeLibraryPort: Pick<RecipeLibraryPort, "ownedIdsAmong"> = {
-    ownedIdsAmong: async (ownerAccountId, recipeIds) => {
-      asked();
-
-      return ownedRecipeIds(ownerAccountId, recipeIds);
-    },
-  };
+  } as unknown as NutritionOwnership;
   const unitOfWork: UnitOfWork = async (work) => {
     unitsOfWorkOpened += 1;
 
@@ -168,11 +132,11 @@ function placeableNutritionFacadeAdapterOver(
   return {
     placeableNutritionFacadeAdapter: new PlaceableNutritionFacadeAdapter({
       listPlaceableNutritionUseCase,
-      foodLibraryPort,
-      recipeLibraryPort,
+      nutritionOwnership,
       unitOfWork,
     }),
     listedFor,
+    questions,
     unitsOfWorkOpened: () => unitsOfWorkOpened,
     unitsOfWorkOpenWhenAsked: () => unitsOfWorkOpenWhenAsked,
   };
@@ -183,7 +147,7 @@ describe("PlaceableNutritionFacadeAdapter", () => {
     it("answers the coach's foods, her recipes with each ingredient's name and values per 100 g, and the Meal-time tags", async () => {
       // arrange
       const { placeableNutritionFacadeAdapter, listedFor } =
-        placeableNutritionFacadeAdapterOver(LISTING);
+        placeableNutritionFacadeAdapterOver({ listing: LISTING, hers: true });
 
       // act
       const placeable =
@@ -251,7 +215,7 @@ describe("PlaceableNutritionFacadeAdapter", () => {
         placeableNutritionFacadeAdapter,
         unitsOfWorkOpened,
         unitsOfWorkOpenWhenAsked,
-      } = placeableNutritionFacadeAdapterOver(NOTHING);
+      } = placeableNutritionFacadeAdapterOver({ listing: NOTHING, hers: true });
 
       // act
       await placeableNutritionFacadeAdapter.listPlaceable(COACH_ACCOUNT_ID);
@@ -263,100 +227,31 @@ describe("PlaceableNutritionFacadeAdapter", () => {
   });
 
   describe("ownsAll", () => {
-    it("answers yes when every food and recipe is hers, archived ones included", async () => {
-      // arrange
-      const { placeableNutritionFacadeAdapter } =
-        placeableNutritionFacadeAdapterOver(NOTHING);
+    it.each([true, false])(
+      "asks whether the foods and recipes are the coach's as their owner and answers %s",
+      async (hers) => {
+        // arrange
+        const { placeableNutritionFacadeAdapter, questions } =
+          placeableNutritionFacadeAdapterOver({ listing: NOTHING, hers });
 
-      // act
-      const hers = await placeableNutritionFacadeAdapter.ownsAll({
-        coachAccountId: COACH_ACCOUNT_ID,
-        foodIds: [OATS_ID, ARCHIVED_MILK_ID],
-        recipeIds: [PORRIDGE_ID, ARCHIVED_CURRY_ID],
-      });
+        // act
+        const answer = await placeableNutritionFacadeAdapter.ownsAll({
+          coachAccountId: COACH_ACCOUNT_ID,
+          foodIds: [OATS_ID, ARCHIVED_MILK_ID],
+          recipeIds: [PORRIDGE_ID],
+        });
 
-      // assert
-      expect(hers).toBe(true);
-    });
-
-    it("answers yes for a food and a recipe named more than once", async () => {
-      // arrange
-      const { placeableNutritionFacadeAdapter } =
-        placeableNutritionFacadeAdapterOver(NOTHING);
-
-      // act
-      const hers = await placeableNutritionFacadeAdapter.ownsAll({
-        coachAccountId: COACH_ACCOUNT_ID,
-        foodIds: [OATS_ID, OATS_ID],
-        recipeIds: [PORRIDGE_ID, PORRIDGE_ID],
-      });
-
-      // assert
-      expect(hers).toBe(true);
-    });
-
-    it("answers yes when nothing is named", async () => {
-      // arrange
-      const { placeableNutritionFacadeAdapter } =
-        placeableNutritionFacadeAdapterOver(NOTHING);
-
-      // act
-      const hers = await placeableNutritionFacadeAdapter.ownsAll({
-        coachAccountId: COACH_ACCOUNT_ID,
-        foodIds: [],
-        recipeIds: [],
-      });
-
-      // assert
-      expect(hers).toBe(true);
-    });
-
-    it.each([
-      {
-        named: "one food is another coach's",
-        foodIds: [OATS_ID, OTHER_COACHS_RICE_ID],
-        recipeIds: [PORRIDGE_ID],
+        // assert
+        expect(answer).toBe(hers);
+        expect(questions).toEqual([
+          {
+            ownerAccountId: COACH_ACCOUNT_ID,
+            foodIds: [OATS_ID, ARCHIVED_MILK_ID],
+            recipeIds: [PORRIDGE_ID],
+          },
+        ]);
       },
-      {
-        named: "one recipe is another coach's",
-        foodIds: [OATS_ID],
-        recipeIds: [PORRIDGE_ID, OTHER_COACHS_STEW_ID],
-      },
-      {
-        named: "one food is in no library",
-        foodIds: ["f0000000-0000-4000-8000-000000000404"],
-        recipeIds: [],
-      },
-      {
-        named: "one recipe is in no library",
-        foodIds: [],
-        recipeIds: ["e0000000-0000-4000-8000-000000000404"],
-      },
-      {
-        named: "a food id is not an id a library could hold",
-        foodIds: [OATS_ID, "oats"],
-        recipeIds: [],
-      },
-      {
-        named: "a recipe id is not an id a library could hold",
-        foodIds: [],
-        recipeIds: [PORRIDGE_ID, ""],
-      },
-    ])("answers no when $named", async ({ foodIds, recipeIds }) => {
-      // arrange
-      const { placeableNutritionFacadeAdapter } =
-        placeableNutritionFacadeAdapterOver(NOTHING);
-
-      // act
-      const hers = await placeableNutritionFacadeAdapter.ownsAll({
-        coachAccountId: COACH_ACCOUNT_ID,
-        foodIds,
-        recipeIds,
-      });
-
-      // assert
-      expect(hers).toBe(false);
-    });
+    );
 
     it("asks inside a unit of work, so it joins the caller's", async () => {
       // arrange
@@ -364,7 +259,7 @@ describe("PlaceableNutritionFacadeAdapter", () => {
         placeableNutritionFacadeAdapter,
         unitsOfWorkOpened,
         unitsOfWorkOpenWhenAsked,
-      } = placeableNutritionFacadeAdapterOver(NOTHING);
+      } = placeableNutritionFacadeAdapterOver({ listing: NOTHING, hers: true });
 
       // act
       await placeableNutritionFacadeAdapter.ownsAll({

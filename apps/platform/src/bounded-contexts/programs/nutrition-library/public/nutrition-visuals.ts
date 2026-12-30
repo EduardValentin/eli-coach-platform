@@ -98,12 +98,29 @@ export const RECIPE_ICON_APPEARANCE: Readonly<
   meal: { label: "Meal", glyph: UtensilsCrossed },
 };
 
+const FOOD_GLYPHS = glyphsByIcon(FOOD_ICON_APPEARANCE);
+const RECIPE_GLYPHS = glyphsByIcon(RECIPE_ICON_APPEARANCE);
+const NEUTRAL_FOOD_GLYPH = Utensils;
 const NEUTRAL_RECIPE_GLYPH = UtensilsCrossed;
 
-export function recipeGlyphOf(icon: RecipeIcon | null): LucideIcon {
-  return icon === null
-    ? NEUTRAL_RECIPE_GLYPH
-    : RECIPE_ICON_APPEARANCE[icon].glyph;
+function glyphsByIcon(
+  appearances: Readonly<Record<string, IconAppearance>>,
+): ReadonlyMap<string, LucideIcon> {
+  return new Map(
+    Object.entries(appearances).map(([icon, { glyph }]) => [icon, glyph]),
+  );
+}
+
+// A placed copy keeps its icon as text and may outlive the icon in these sets.
+export function foodGlyphOf(icon: string): LucideIcon {
+  return FOOD_GLYPHS.get(icon) ?? NEUTRAL_FOOD_GLYPH;
+}
+
+export function recipeGlyphOf(icon: string | null): LucideIcon {
+  return (
+    (icon === null ? undefined : RECIPE_GLYPHS.get(icon)) ??
+    NEUTRAL_RECIPE_GLYPH
+  );
 }
 
 export const MACRO_TILE_TONE = {

@@ -5,6 +5,7 @@ import type { FoodLibraryPort } from "./food-library-port";
 import { ListPlaceableNutritionUseCase } from "./list-placeable-nutrition-use-case";
 import type { NutritionTag, NutritionTagsPort } from "./nutrition-tags-port";
 import { Recipe, type RecipeSnapshot } from "./recipe";
+import { RecipeLibraryReading } from "./recipe-library-reading";
 import type { RecipeLibraryPort } from "./recipe-library-port";
 
 const AT = new Date("2026-10-14T09:00:00.000Z");
@@ -119,9 +120,11 @@ function listPlaceableNutritionUseCaseOver({ foods, recipes }: Library) {
   };
 
   return new ListPlaceableNutritionUseCase({
-    foodLibraryPort,
-    recipeLibraryPort,
-    nutritionTagsPort,
+    recipeLibraryReading: new RecipeLibraryReading({
+      foodLibraryPort,
+      recipeLibraryPort,
+      nutritionTagsPort,
+    }),
   });
 }
 
@@ -199,7 +202,7 @@ describe("ListPlaceableNutritionUseCase", () => {
   it("reads the library of the coach it is asked for", async () => {
     // arrange
     const asked: string[] = [];
-    const listPlaceableNutritionUseCase = new ListPlaceableNutritionUseCase({
+    const recipeLibraryReading = new RecipeLibraryReading({
       foodLibraryPort: {
         list: async (ownerAccountId) => {
           asked.push(ownerAccountId);
@@ -220,6 +223,9 @@ describe("ListPlaceableNutritionUseCase", () => {
         },
       },
       nutritionTagsPort: { list: async () => VOCABULARY },
+    });
+    const listPlaceableNutritionUseCase = new ListPlaceableNutritionUseCase({
+      recipeLibraryReading,
     });
 
     // act

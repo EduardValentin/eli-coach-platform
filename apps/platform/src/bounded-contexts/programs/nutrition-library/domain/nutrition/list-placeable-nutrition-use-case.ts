@@ -1,10 +1,9 @@
 import type { Food } from "./food";
-import type { FoodLibraryPort } from "./food-library-port";
 import type { TagFamily } from "./nutrition";
-import type { NutritionTag, NutritionTagsPort } from "./nutrition-tags-port";
+import type { NutritionTag } from "./nutrition-tags-port";
 import type { Recipe } from "./recipe";
 import type { RecipeIngredientSnapshot } from "./recipe-draft";
-import type { RecipeLibraryPort } from "./recipe-library-port";
+import type { RecipeLibraryReading } from "./recipe-library-reading";
 
 type PlaceableIngredient = Omit<RecipeIngredientSnapshot, "foodId"> & {
   food: Food;
@@ -22,9 +21,7 @@ export type ListPlaceableNutritionResult = {
 };
 
 type ListPlaceableNutritionUseCaseOptions = {
-  recipeLibraryPort: Pick<RecipeLibraryPort, "list">;
-  foodLibraryPort: Pick<FoodLibraryPort, "list" | "referenced">;
-  nutritionTagsPort: Pick<NutritionTagsPort, "list">;
+  recipeLibraryReading: RecipeLibraryReading;
 };
 
 const MEAL_TIME: TagFamily = "meal-time";
@@ -33,24 +30,8 @@ export class ListPlaceableNutritionUseCase {
   constructor(private readonly options: ListPlaceableNutritionUseCaseOptions) {}
 
   async execute(ownerAccountId: string): Promise<ListPlaceableNutritionResult> {
-    const { recipeLibraryPort, foodLibraryPort, nutritionTagsPort } =
-      this.options;
-    const [recipes, activeFoods, vocabulary] = await Promise.all([
-      recipeLibraryPort.list(ownerAccountId),
-      foodLibraryPort.list(ownerAccountId),
-      nutritionTagsPort.list(),
-    ]);
-    const activeFoodIds = new Set(activeFoods.map(({ id }) => id));
-    const archivedFoodIds = [
-      ...new Set(recipes.flatMap((recipe) => recipe.ingredientFoodIds)),
-    ].filter((foodId) => !activeFoodIds.has(foodId));
-    const archivedFoods =
-      archivedFoodIds.length === 0
-        ? []
-        : await foodLibraryPort.referenced({
-            ownerAccountId,
-            foodIds: archivedFoodIds,
-          });
+    const { recipes, activeFoods, archivedFoods, tags } =
+      await this.options.recipeLibraryReading.of(ownerAccountId);
     const foodsById = new Map(
       [...activeFoods, ...archivedFoods].map((food) => [food.id, food]),
     );
@@ -58,7 +39,7 @@ export class ListPlaceableNutritionUseCase {
     return {
       foods: activeFoods,
       recipes: recipes.map((recipe) => this.entryOf(recipe, foodsById)),
-      mealTimeTags: vocabulary.filter(({ family }) => family === MEAL_TIME),
+      mealTimeTags: tags.filter(({ family }) => family === MEAL_TIME),
     };
   }
 

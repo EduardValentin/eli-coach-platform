@@ -86,6 +86,10 @@ export {
 } from "./nutrition";
 export { type NutritionLibraryIncidentsPort } from "./nutrition-library-incidents-port";
 export {
+  NutritionOwnership,
+  type NutritionOwnershipQuestion,
+} from "./nutrition-ownership";
+export {
   type NutritionTag,
   type NutritionTagsPort,
 } from "./nutrition-tags-port";
@@ -107,6 +111,7 @@ export {
   type RecipeSaveProblems,
 } from "./recipe-draft";
 export { type RecipeIdsPort } from "./recipe-ids-port";
+export { RecipeLibraryReading } from "./recipe-library-reading";
 export {
   type RecipeAddition,
   type RecipeLibraryPort,

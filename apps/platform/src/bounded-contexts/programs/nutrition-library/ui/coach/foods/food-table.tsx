@@ -32,7 +32,7 @@ import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
-import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
+import { foodGlyphOf } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
 import { CATEGORY_LABELS } from "./food-form";
@@ -139,7 +139,7 @@ function FoodRow({
     <TableRow>
       <TableCell>
         <ItemIdentity
-          icon={FOOD_ICON_APPEARANCE[food.icon].glyph}
+          icon={foodGlyphOf(food.icon)}
           summary={CATEGORY_LABELS[food.category]}
           title={food.name}
         />

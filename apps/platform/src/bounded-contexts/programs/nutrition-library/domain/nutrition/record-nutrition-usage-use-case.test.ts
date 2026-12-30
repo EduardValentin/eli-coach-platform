@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FoodLibraryPort } from "./food-library-port";
+import { NutritionOwnership } from "./nutrition-ownership";
 import type { NutritionUsagePort } from "./nutrition-usage-port";
 import type { RecipeLibraryPort } from "./recipe-library-port";
 import { RecordNutritionUsageUseCase } from "./record-nutrition-usage-use-case";
@@ -21,9 +22,17 @@ const VERSION = {
   versionNumber: 2,
 };
 
+const STORED_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 function ownedAmong(ownerOf: ReadonlyMap<string, string>) {
-  return async (ownerAccountId: string, ids: readonly string[]) =>
-    ids.filter((id) => ownerOf.get(id) === ownerAccountId);
+  return async (ownerAccountId: string, ids: readonly string[]) => {
+    if (!ids.every((id) => STORED_ID.test(id))) {
+      throw new Error("invalid input syntax for type uuid");
+    }
+
+    return ids.filter((id) => ownerOf.get(id) === ownerAccountId);
+  };
 }
 
 function createUseCase() {
@@ -32,7 +41,7 @@ function createUseCase() {
       async () => undefined,
     ),
   } satisfies NutritionUsagePort;
-  const recordNutritionUsageUseCase = new RecordNutritionUsageUseCase({
+  const nutritionOwnership = new NutritionOwnership({
     foodLibraryPort: {
       ownedIdsAmong: ownedAmong(
         new Map([
@@ -50,6 +59,9 @@ function createUseCase() {
         ]),
       ),
     } satisfies Pick<RecipeLibraryPort, "ownedIdsAmong">,
+  });
+  const recordNutritionUsageUseCase = new RecordNutritionUsageUseCase({
+    nutritionOwnership,
     nutritionUsagePort,
   });
 
@@ -133,6 +145,8 @@ describe("RecordNutritionUsageUseCase", () => {
       { recipeIds: [PORRIDGE_ID, OTHER_COACHS_CURRY_ID] },
     ],
     ["an unknown recipe", { recipeIds: [PORRIDGE_ID, UNKNOWN_ID] }],
+    ["a food id no library could hold", { foodIds: [OATS_ID, "oats"] }],
+    ["a recipe id no library could hold", { recipeIds: ["porridge"] }],
   ])("refuses %s and records nothing", async (_case, placed) => {
     // arrange
     const { recordNutritionUsageUseCase, nutritionUsagePort } = createUseCase();

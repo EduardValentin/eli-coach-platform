@@ -1,9 +1,8 @@
 import type {
   Food,
-  FoodLibraryPort,
   ListPlaceableNutritionUseCase,
+  NutritionOwnership,
   PlaceableRecipeEntry,
-  RecipeLibraryPort,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type {
   NutritionOwnershipQuestion,
@@ -13,14 +12,10 @@ import type {
   PlaceableRecipe,
 } from "~/bounded-contexts/programs/nutrition-library/public/placeable-nutrition-facade";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
-import { z } from "zod";
-
-const idSchema = z.guid();
 
 type PlaceableNutritionFacadeAdapterOptions = {
   listPlaceableNutritionUseCase: ListPlaceableNutritionUseCase;
-  foodLibraryPort: Pick<FoodLibraryPort, "ownedIdsAmong">;
-  recipeLibraryPort: Pick<RecipeLibraryPort, "ownedIdsAmong">;
+  nutritionOwnership: NutritionOwnership;
   unitOfWork: UnitOfWork;
 };
 
@@ -41,36 +36,16 @@ export class PlaceableNutritionFacadeAdapter implements PlaceableNutritionFacade
     };
   }
 
-  async ownsAll(question: NutritionOwnershipQuestion): Promise<boolean> {
-    const { foodLibraryPort, recipeLibraryPort, unitOfWork } = this.options;
-    const { coachAccountId } = question;
-    const foodIds = [...new Set(question.foodIds)];
-    const recipeIds = [...new Set(question.recipeIds)];
-
-    // The libraries key their rows by uuid and fail when asked for anything else.
-    if (![...foodIds, ...recipeIds].every((id) => this.isId(id))) {
-      return false;
-    }
-
-    return unitOfWork(async () => {
-      const ownedFoodIds = await foodLibraryPort.ownedIdsAmong(
-        coachAccountId,
-        foodIds,
-      );
-      const ownedRecipeIds = await recipeLibraryPort.ownedIdsAmong(
-        coachAccountId,
-        recipeIds,
-      );
-
-      return (
-        ownedFoodIds.length === foodIds.length &&
-        ownedRecipeIds.length === recipeIds.length
-      );
-    });
-  }
-
-  private isId(value: string): boolean {
-    return idSchema.safeParse(value).success;
+  async ownsAll({
+    coachAccountId,
+    ...named
+  }: NutritionOwnershipQuestion): Promise<boolean> {
+    return this.options.unitOfWork(() =>
+      this.options.nutritionOwnership.ownsAll({
+        ownerAccountId: coachAccountId,
+        ...named,
+      }),
+    );
   }
 
   private foodOf(food: Food): PlaceableFood {

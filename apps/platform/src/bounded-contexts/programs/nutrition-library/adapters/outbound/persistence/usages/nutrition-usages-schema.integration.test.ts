@@ -10,7 +10,10 @@ import {
 
 import { PostgresFoodLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/foods/postgres-food-library-repository.server";
 import { PostgresRecipeLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/recipes/postgres-recipe-library-repository.server";
-import { RecordNutritionUsageUseCase } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
+import {
+  NutritionOwnership,
+  RecordNutritionUsageUseCase,
+} from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 
 import { PostgresNutritionUsageRepository } from "./postgres-nutrition-usage-repository.server";
@@ -220,8 +223,10 @@ function recordUsage(placed: { foodIds: string[]; recipeIds: string[] }) {
   const database = suite.postgres.applicationDatabase();
 
   return new RecordNutritionUsageUseCase({
-    foodLibraryPort: new PostgresFoodLibraryRepository(database),
-    recipeLibraryPort: new PostgresRecipeLibraryRepository(database),
+    nutritionOwnership: new NutritionOwnership({
+      foodLibraryPort: new PostgresFoodLibraryRepository(database),
+      recipeLibraryPort: new PostgresRecipeLibraryRepository(database),
+    }),
     nutritionUsagePort: usages(),
   }).execute({
     ownerAccountId: COACH_ACCOUNT_ID,
