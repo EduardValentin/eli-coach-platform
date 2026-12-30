@@ -52,9 +52,9 @@ const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
 const PERCENT_PROBLEM =
   "Enter a percentage of 0 or more, with at most 2 decimals.";
 
-const ROW_CLASS =
+export const ROW_CLASS =
   "flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-default py-2.5";
-const ROW_LABEL_CLASS = "text-md text-text-primary";
+export const ROW_LABEL_CLASS = "text-md text-text-primary";
 
 const ACTIVITY_OPTIONS = ACTIVITY_LEVELS.map((level) => ({
   value: level,

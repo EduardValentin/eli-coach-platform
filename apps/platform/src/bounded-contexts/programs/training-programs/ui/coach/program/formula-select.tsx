@@ -25,7 +25,10 @@ import {
   type OwnFormulaCopy,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { formatCalories } from "./target-figures";
+import {
+  isRefusedRestingRate,
+  refusedRestingRateReason,
+} from "./formula-numbers";
 
 type FormulaSelectProps = {
   calculation: DailyTargetsCalculation;
@@ -80,12 +83,8 @@ function selectedValue(
   return standing === "current" ? copy.formulaId : COPY_ONLY;
 }
 
-function copyOf({ id, ...formula }: OwnFormulaView): OwnFormulaCopy {
+export function copyOf({ id, ...formula }: OwnFormulaView): OwnFormulaCopy {
   return { formulaId: id, ...formula };
-}
-
-function isRefused(kcal: number | null): kcal is number {
-  return kcal !== null && kcal <= 0;
 }
 
 /** The Formula row's label, select, note and reason. */
@@ -118,8 +117,10 @@ export function FormulaSelect({
   const refusedKcal = refused
     ? calculation.ownRestingRateFor(targets, refused)
     : null;
-  const problemKcal = isRefused(refusedKcal) ? refusedKcal : chosenKcal;
-  const hasProblem = isRefused(problemKcal);
+  const problemKcal = isRefusedRestingRate(refusedKcal)
+    ? refusedKcal
+    : chosenKcal;
+  const hasProblem = isRefusedRestingRate(problemKcal);
 
   function choose(next: string) {
     if (next === NEW_FORMULA || next === MANAGE_FORMULAS) {
@@ -139,7 +140,7 @@ export function FormulaSelect({
 
     const formula = ownFormulas.find((candidate) => candidate.id === next);
     if (!formula) return;
-    if (isRefused(calculation.ownRestingRateFor(targets, formula))) {
+    if (isRefusedRestingRate(calculation.ownRestingRateFor(targets, formula))) {
       setRefusedId(formula.id);
       return;
     }
@@ -183,7 +184,7 @@ export function FormulaSelect({
                 .filter(Boolean)
                 .join(" ") || undefined
             }
-            aria-invalid={isRefused(chosenKcal) || undefined}
+            aria-invalid={isRefusedRestingRate(chosenKcal) || undefined}
             id={id}
             ref={triggerRef}
           >
@@ -239,7 +240,7 @@ export function FormulaSelect({
       {hasProblem && (
         <div className="flex basis-full justify-end">
           <InlineProblem id={problemId} role="alert">
-            {`This formula gives ${formatCalories(problemKcal)} kcal for ${clientName}. A resting rate must be above zero.`}
+            {refusedRestingRateReason(problemKcal, clientName)}
           </InlineProblem>
         </div>
       )}

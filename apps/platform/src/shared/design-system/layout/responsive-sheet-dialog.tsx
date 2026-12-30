@@ -21,7 +21,7 @@ import { useIsMobileViewport } from "../lib/viewport";
 
 type DesktopPlacement = "centred" | "drawer";
 
-type SheetDialogWidth = "full" | "fit" | "media";
+type SheetDialogWidth = "full" | "fit" | "media" | "form";
 
 type ResponsiveSheetDialogProps = {
   children: ReactNode;
@@ -42,6 +42,7 @@ const DIALOG_WIDTH_CLASS: Record<SheetDialogWidth, string> = {
   full: "",
   fit: "sm:w-fit",
   media: "sm:max-w-4xl",
+  form: "sm:max-w-lg",
 };
 
 export function ResponsiveSheetDialog({

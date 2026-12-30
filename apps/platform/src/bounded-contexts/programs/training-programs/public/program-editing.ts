@@ -117,6 +117,8 @@ export {
   type MovementPattern,
   type Muscle,
   type OwnFormulaCopy,
+  type OwnFormulaDraftInput,
+  type OwnFormulaDraftProblems,
   type OwnFormulaNumberProblem,
   type OwnFormulaNumbers,
   type Placement,

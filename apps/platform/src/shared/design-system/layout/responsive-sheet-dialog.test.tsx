@@ -530,7 +530,7 @@ describe("ResponsiveSheetDialog with a shown header", () => {
 type MediaSheetOptions = {
   dismissal?: "allowed" | "locked";
   sheetClose?: "none" | "shown";
-  width?: "full" | "media";
+  width?: "full" | "media" | "form";
 };
 
 function renderMediaSheet(
@@ -566,6 +566,21 @@ describe("ResponsiveSheetDialog media width", () => {
       name: "Pick exercise",
     });
     expect(surface).toHaveClass("sm:max-w-4xl");
+    expect(surface).not.toHaveClass("sm:max-w-2xl");
+  });
+});
+
+describe("ResponsiveSheetDialog form width", () => {
+  it("narrows the dialog for a short form on a wide screen", async () => {
+    // arrange
+    // act
+    renderMediaSheet(DESKTOP_WIDTH, { width: "form" });
+
+    // assert
+    const surface = await screen.findByRole("dialog", {
+      name: "Pick exercise",
+    });
+    expect(surface).toHaveClass("sm:max-w-lg");
     expect(surface).not.toHaveClass("sm:max-w-2xl");
   });
 });

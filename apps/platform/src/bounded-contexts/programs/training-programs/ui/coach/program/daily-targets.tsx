@@ -11,7 +11,9 @@ import {
 
 import { CaloriesCard } from "./calories-card";
 import { useEditorAnnouncer } from "./editor-announcer";
+import { copyOf } from "./formula-select";
 import { MacrosCard } from "./macros-card";
+import { NewFormulaDialog } from "./new-formula-dialog";
 import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
 
@@ -76,7 +78,7 @@ export function DailyTargetsPage({
   ownFormulas,
   onChange,
 }: DailyTargetsPageProps) {
-  const [, setFormulaDialog] = useState<FormulaDialog>("none");
+  const [formulaDialog, setFormulaDialog] = useState<FormulaDialog>("none");
   const formulaSelectRef = useRef<HTMLButtonElement>(null);
   const announce = useEditorAnnouncer();
   const calculation = new DailyTargetsCalculation({
@@ -84,6 +86,7 @@ export function DailyTargetsPage({
     gender: client.gender,
   });
   const targets = calculation.shown(stored);
+  const clientName = `${client.firstName} ${client.lastName}`;
   const warnings = TargetWarnings.of(facts, targets);
 
   function change(next: DailyTargets) {
@@ -115,7 +118,7 @@ export function DailyTargetsPage({
         <CaloriesCard
           calculation={calculation}
           formulaChoice={{
-            clientName: `${client.firstName} ${client.lastName}`,
+            clientName,
             onManageFormulas: () => setFormulaDialog("manage"),
             onNewFormula: () => setFormulaDialog("new"),
             ownFormulas,
@@ -127,6 +130,16 @@ export function DailyTargetsPage({
         />
         <MacrosCard onChange={change} targets={targets} />
       </div>
+      <NewFormulaDialog
+        client={{ name: clientName }}
+        onClose={() => setFormulaDialog("none")}
+        onSavedAndUsed={(formula) =>
+          change(calculation.withOwnFormula(targets, copyOf(formula)))
+        }
+        open={formulaDialog === "new"}
+        previewOf={(numbers) => calculation.ownRestingRateFor(targets, numbers)}
+        returnFocusTo={formulaSelectRef}
+      />
     </div>
   );
 }

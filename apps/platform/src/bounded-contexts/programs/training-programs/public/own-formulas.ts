@@ -16,6 +16,8 @@ export const ownFormulaRequestSchema = z.object({
   constant: z.number(),
 }) satisfies z.ZodType<OwnFormulaDraftInput>;
 
+export type OwnFormulaRequest = z.infer<typeof ownFormulaRequestSchema>;
+
 export const ownFormulaSavedAnswerSchema = z.object({
   status: z.literal("saved"),
   formula: ownFormulaRequestSchema.extend({
