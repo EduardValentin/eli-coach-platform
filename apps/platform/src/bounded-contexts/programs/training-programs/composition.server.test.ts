@@ -256,6 +256,12 @@ function createHandles() {
     },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
+      cycleFactsOf: vi.fn().mockResolvedValue({
+        clientId: CLIENT_ID,
+        cycleMode: null,
+        lastPeriodStart: null,
+        cycleLengthDays: null,
+      }),
       nutritionFactsOf: vi.fn().mockResolvedValue({
         clientId: CLIENT_ID,
         weightKg: null,

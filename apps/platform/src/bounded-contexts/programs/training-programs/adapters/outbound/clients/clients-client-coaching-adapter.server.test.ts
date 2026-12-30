@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type {
   ClientCoachingDto,
   ClientCoachingFacade,
+  ClientCycleFactsDto,
   ClientEquipmentSaveDto,
   ClientEquipmentSaveOutcomeDto,
   ClientNutritionFactsDto,
@@ -48,6 +49,15 @@ class ClientCoachingFacadeDouble implements ClientCoachingFacade {
     this.asked.push(clientId);
 
     return this.coaching;
+  }
+
+  async cycleFactsOf(clientId: string): Promise<ClientCycleFactsDto> {
+    return {
+      clientId,
+      cycleMode: null,
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+    };
   }
 
   async nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto> {

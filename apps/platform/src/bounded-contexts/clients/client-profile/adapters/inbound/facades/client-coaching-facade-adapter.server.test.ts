@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ClientCoaching } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
   ReadClientCoachingUseCase,
+  ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
@@ -56,6 +57,13 @@ const NUTRITION_FACTS = {
   },
 };
 
+const CYCLE_FACTS = {
+  clientId: "client-1",
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-12-09",
+  cycleLengthDays: 29,
+};
+
 function clientCoachingFacadeAdapterOver(
   coaching: ClientCoaching,
   nutritionFacts: object = NUTRITION_FACTS,
@@ -75,6 +83,13 @@ function clientCoachingFacadeAdapterOver(
       readClientCoachingUseCase: {
         execute: async () => coaching,
       } as unknown as ReadClientCoachingUseCase,
+      readClientCycleFactsUseCase: {
+        execute: async (clientId: string) => {
+          steps.push(`cycle facts read for ${clientId}`);
+
+          return { ...CYCLE_FACTS, cycleRegularity: "Yes, and it's regular" };
+        },
+      } as unknown as ReadClientCycleFactsUseCase,
       readClientNutritionFactsUseCase: {
         execute: async (clientId: string) => {
           steps.push(`nutrition facts read for ${clientId}`);
@@ -217,6 +232,31 @@ describe("ClientCoachingFacadeAdapter.nutritionFactsOf", () => {
 
     // assert
     expect(dto.mealHabits).toBeNull();
+  });
+});
+
+describe("ClientCoachingFacadeAdapter.cycleFactsOf", () => {
+  it("answers only her cycle mode, last period and cycle length, inside one unit of work", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter, steps } =
+      clientCoachingFacadeAdapterOver(
+        ClientCoaching.of({
+          clientId: "client-1",
+          answersApprovedAt: SEEDED_AT,
+          profile: PROFILE,
+        }),
+      );
+
+    // act
+    const dto = await clientCoachingFacadeAdapter.cycleFactsOf("client-1");
+
+    // assert
+    expect(dto).toEqual(CYCLE_FACTS);
+    expect(steps).toEqual([
+      "unit of work opened",
+      "cycle facts read for client-1",
+      "unit of work closed",
+    ]);
   });
 });
 

@@ -46,6 +46,7 @@ import type {
 import type { ClockPort } from "~/bounded-contexts/clients/client-profile/domain/clock-port";
 import {
   ReadClientCoachingUseCase,
+  ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
@@ -490,6 +491,11 @@ export function composeClientCoaching(
       clientCoachingFacade: new ClientCoachingFacadeAdapter({
         readClientCoachingUseCase: new ReadClientCoachingUseCase({
           onboardingReviewsPort,
+          clientProfilesPort,
+        }),
+        readClientCycleFactsUseCase: new ReadClientCycleFactsUseCase({
+          onboardingReviewsPort,
+          clientOnboardingSourcePort: handles.clientOnboardingSourcePort,
           clientProfilesPort,
         }),
         readClientNutritionFactsUseCase: new ReadClientNutritionFactsUseCase({

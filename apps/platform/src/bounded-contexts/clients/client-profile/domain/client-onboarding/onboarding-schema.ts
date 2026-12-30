@@ -146,7 +146,7 @@ const WHAT_YOU_WANT_SECTION = "What you want";
 const PARQ_DECLARATION_LABEL =
   "I have read, understood and completed this questionnaire. My answers are true and complete to the best of my knowledge. If my health changes, I will let my coach know and complete this questionnaire again.";
 
-const REGULAR_PERIOD_VALUE = "Yes, and it's regular";
+export const REGULAR_PERIOD_VALUE = "Yes, and it's regular";
 const IRREGULAR_PERIOD_VALUE = "Yes, but it's irregular";
 const NO_PERIOD_VALUE = "No, or very rarely";
 export const PREGNANT_VALUE = "Pregnant";

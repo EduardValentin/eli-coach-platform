@@ -1,6 +1,10 @@
 export { ClientCoaching } from "./client-coaching";
 export { ReadClientCoachingUseCase } from "./read-client-coaching-use-case";
 export {
+  ReadClientCycleFactsUseCase,
+  type ClientCycleFacts,
+} from "./read-client-cycle-facts-use-case";
+export {
   ReadClientNutritionFactsUseCase,
   type ClientNutritionFacts,
 } from "./read-client-nutrition-facts-use-case";

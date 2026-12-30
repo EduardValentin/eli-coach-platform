@@ -17,6 +17,7 @@ import {
   PARQ_MAX_AGE,
   PARQ_MIN_AGE,
   PARQ_QUESTION_IDS,
+  reportedCycle,
   reportedHealthFlags,
   reportedMealHabits,
   screeningOutcome,
@@ -425,6 +426,61 @@ describe("reportedHealthFlags", () => {
 
     // assert
     expect(flags).toEqual({ ...NO_FLAGS, ...set });
+  });
+});
+
+describe("reportedCycle", () => {
+  const REGULAR_CYCLE = {
+    cycleRegularity: "Yes, and it's regular",
+    cycleLength: 29,
+    lastPeriodStart: "2026-12-09",
+  };
+
+  it.each([
+    [
+      "her last period and cycle length on a regular cycle",
+      REGULAR_CYCLE,
+      { lastPeriodStart: "2026-12-09", cycleLengthDays: 29 },
+    ],
+    [
+      "no cycle length on an irregular cycle, even with one left from before",
+      {
+        ...REGULAR_CYCLE,
+        cycleRegularity: "Yes, but it's irregular",
+        cycleLengthMin: 24,
+        cycleLengthMax: 40,
+      },
+      { lastPeriodStart: "2026-12-09", cycleLengthDays: null },
+    ],
+    [
+      "no cycle length when she is not sure of it",
+      { ...REGULAR_CYCLE, cycleLengthUnknown: true },
+      { lastPeriodStart: "2026-12-09", cycleLengthDays: null },
+    ],
+    [
+      "no last period when she does not remember it",
+      { ...REGULAR_CYCLE, lastPeriodUnknown: true },
+      { lastPeriodStart: null, cycleLengthDays: 29 },
+    ],
+    [
+      "neither when both answers are missing",
+      { cycleRegularity: "Yes, and it's regular" },
+      { lastPeriodStart: null, cycleLengthDays: null },
+    ],
+    [
+      "neither without cycle answers",
+      {},
+      { lastPeriodStart: null, cycleLengthDays: null },
+    ],
+  ])("reports %s", (_label, cycleAnswers, expected) => {
+    // arrange
+    const answers = answersWithCycle(cycleAnswers);
+
+    // act
+    const cycle = reportedCycle(answers);
+
+    // assert
+    expect(cycle).toEqual(expected);
   });
 });
 
