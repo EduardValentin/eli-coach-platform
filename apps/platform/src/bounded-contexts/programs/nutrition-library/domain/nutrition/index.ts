@@ -104,6 +104,17 @@ export {
   type RecipeReference,
   type RecipeReplacement,
 } from "./recipe-library-port";
+export {
+  DEFAULT_RECIPE_SORT_KEY,
+  RECIPE_CALORIE_BANDS,
+  RECIPE_FILTER_TAG_FAMILIES,
+  RECIPE_SORT_DEFAULT_DIRECTIONS,
+  RecipeSelection,
+  sortRecipes,
+  type RecipeCalorieBand,
+  type RecipeListingItem,
+  type RecipeSortKey,
+} from "./recipe-listing";
 export { RecipeMacros, type RecipeMacrosSnapshot } from "./recipe-macros";
 export {
   MAX_RECIPE_PHOTO_BYTES,
