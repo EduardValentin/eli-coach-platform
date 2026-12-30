@@ -1,5 +1,6 @@
-export type Meal = { id: string; name: string; time: string };
-export type MealPlan = { meals: Meal[] };
+import { MealFilling, type Meal, type MealPlan } from "./meal-filling";
+
+export type { Meal, MealPlan } from "./meal-filling";
 
 export const MOST_MEALS = 10;
 export const LONGEST_MEAL_NAME = 40;
@@ -67,14 +68,24 @@ export class MealPlanEditing {
   }
 
   static without(plan: MealPlan, mealId: string): MealPlan {
-    return { ...plan, meals: plan.meals.filter((meal) => meal.id !== mealId) };
+    return {
+      ...plan,
+      meals: plan.meals.filter((meal) => meal.id !== mealId),
+      ...(plan.filledMeals && {
+        filledMeals: plan.filledMeals.filter(
+          (filled) => filled.mealId !== mealId,
+        ),
+      }),
+    };
   }
 
   static mealAt(plan: MealPlan, time: string): Meal | undefined {
     return plan.meals.find((meal) => meal.time === time);
   }
 
-  static isWellFormed({ meals }: MealPlan): boolean {
+  static isWellFormed(plan: MealPlan): boolean {
+    const { meals } = plan;
+
     return (
       meals.length >= 1 &&
       meals.length <= MOST_MEALS &&
@@ -85,7 +96,8 @@ export class MealPlanEditing {
           index === 0 ||
           MealPlanEditing.minutesOf(meals[index - 1].time) <
             MealPlanEditing.minutesOf(meal.time),
-      )
+      ) &&
+      MealFilling.isWellFormed(plan)
     );
   }
 

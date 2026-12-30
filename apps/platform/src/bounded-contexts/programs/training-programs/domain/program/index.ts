@@ -132,6 +132,17 @@ export {
 } from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
+  MealFilling,
+  MOST_ITEMS_IN_A_MEAL,
+  type FilledMeal,
+  type FoodValuesPer100g,
+  type MealSlot,
+  type PlacedFood,
+  type PlacedIngredient,
+  type PlacedItem,
+  type PlacedRecipe,
+} from "./meal-filling";
+export {
   LONGEST_MEAL_NAME,
   MEAL_TIMES,
   MealPlanEditing,
@@ -166,6 +177,7 @@ export {
   type CardioLibraryTarget,
   type LibraryTarget,
 } from "./library-target";
+export { PlacedNutritionIds } from "./placed-nutrition-ids";
 export { PlanCalendar } from "./plan-calendar";
 export {
   PlanUnderWay,

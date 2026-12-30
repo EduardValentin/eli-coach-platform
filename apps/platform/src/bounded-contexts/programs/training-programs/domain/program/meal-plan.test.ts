@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { FilledMeal } from "./meal-filling";
 import {
   LONGEST_MEAL_NAME,
   MEAL_TIMES,
@@ -24,6 +25,24 @@ function mealsAt(times: string[]): MealPlan {
       name: `Meal ${index + 1}`,
       time,
     })),
+  };
+}
+
+function bananaIn(day: FilledMeal["day"], mealId: string): FilledMeal {
+  return {
+    day,
+    mealId,
+    items: [
+      {
+        id: `banana-${day}-${mealId}`,
+        kind: "food",
+        foodId: "food-banana",
+        name: "Banana",
+        icon: "banana",
+        grams: 120,
+        per100g: { kcal: 89, protein: 1.1, carb: 22.8, fat: 0.3 },
+      },
+    ],
   };
 }
 
@@ -101,7 +120,29 @@ describe("MealPlanEditing", () => {
     const without = MealPlanEditing.without(threeMeals(), "lunch");
 
     // assert
-    expect(without.meals).toEqual([BREAKFAST, DINNER]);
+    expect(without).toStrictEqual({ meals: [BREAKFAST, DINNER] });
+  });
+
+  it("removes the food of a removed meal on every day and keeps the other meals' food", () => {
+    // arrange
+    const plan: MealPlan = {
+      ...threeMeals(),
+      filledMeals: [
+        bananaIn("mon", "lunch"),
+        bananaIn("mon", "dinner"),
+        bananaIn("sat", "lunch"),
+        bananaIn("sun", "breakfast"),
+      ],
+    };
+
+    // act
+    const without = MealPlanEditing.without(plan, "lunch");
+
+    // assert
+    expect(without).toStrictEqual({
+      meals: [BREAKFAST, DINNER],
+      filledMeals: [bananaIn("mon", "dinner"), bananaIn("sun", "breakfast")],
+    });
   });
 
   it("changes no plan it is given", () => {
@@ -223,6 +264,10 @@ describe("MealPlanEditing", () => {
     ["a time past the day", { meals: [{ ...LUNCH, time: "24:00" }] }],
     ["an hour of one digit", { meals: [{ ...LUNCH, time: "8:00" }] }],
     ["a repeated id", { meals: [BREAKFAST, { ...LUNCH, id: "breakfast" }] }],
+    [
+      "food in a meal the day does not have",
+      { ...threeMeals(), filledMeals: [bananaIn("mon", "supper")] },
+    ],
     ["an empty id", { meals: [{ ...LUNCH, id: "" }] }],
   ])("is not well formed with %s", (_case, plan) => {
     // act

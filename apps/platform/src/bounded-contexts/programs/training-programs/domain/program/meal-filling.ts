@@ -1,0 +1,239 @@
+import { WEEKDAYS, type Weekday } from "./vocabulary";
+
+export type FoodValuesPer100g = {
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+};
+
+export type PlacedFood = {
+  id: string;
+  kind: "food";
+  foodId: string;
+  name: string;
+  icon: string;
+  grams: number;
+  per100g: FoodValuesPer100g;
+};
+
+export type PlacedIngredient = {
+  foodId: string;
+  name: string;
+  grams: number;
+  method: string;
+  per100g: FoodValuesPer100g;
+};
+
+export type PlacedRecipe = {
+  id: string;
+  kind: "recipe";
+  recipeId: string;
+  name: string;
+  icon: string | null;
+  prepMinutes: number;
+  cookMinutes: number;
+  instructions: string;
+  ingredients: PlacedIngredient[];
+};
+
+export type PlacedItem = PlacedRecipe | PlacedFood;
+export type MealSlot = { day: Weekday; mealId: string };
+export type FilledMeal = MealSlot & { items: PlacedItem[] };
+export type Meal = { id: string; name: string; time: string };
+export type MealPlan = { meals: Meal[]; filledMeals?: FilledMeal[] };
+
+export const MOST_ITEMS_IN_A_MEAL = 8;
+
+const LONGEST_PLACED_NAME = 80;
+const LONGEST_INSTRUCTIONS = 2_000;
+const MOST_GRAMS = 99_999;
+const MOST_MINUTES = 9_999;
+const MOST_PER_100G = 9_999.99;
+const COOKING_METHODS: readonly string[] = [
+  "raw",
+  "boiled",
+  "grilled",
+  "baked",
+  "pan-fried",
+  "steamed",
+];
+
+/** The food of the week: copies of the coach's recipes and foods, placed in a meal of one day. */
+export class MealFilling {
+  static itemsOf(plan: MealPlan, slot: MealSlot): PlacedItem[] {
+    return (
+      plan.filledMeals?.find((filled) => MealFilling.isSameSlot(filled, slot))
+        ?.items ?? []
+    );
+  }
+
+  static withItem(plan: MealPlan, slot: MealSlot, item: PlacedItem): MealPlan {
+    const items = MealFilling.itemsOf(plan, slot);
+    if (items.length >= MOST_ITEMS_IN_A_MEAL) return plan;
+
+    const { filledMeals = [] } = plan;
+    if (items.length === 0) {
+      const { day, mealId } = slot;
+
+      return {
+        ...plan,
+        filledMeals: [...filledMeals, { day, mealId, items: [item] }],
+      };
+    }
+
+    return {
+      ...plan,
+      filledMeals: filledMeals.map((filled) =>
+        MealFilling.isSameSlot(filled, slot)
+          ? { ...filled, items: [...items, item] }
+          : filled,
+      ),
+    };
+  }
+
+  static withoutItem(plan: MealPlan, itemId: string): MealPlan {
+    return MealFilling.withItemsChanged(plan, (items) =>
+      items.filter((item) => item.id !== itemId),
+    );
+  }
+
+  static withFoodGrams(
+    plan: MealPlan,
+    itemId: string,
+    grams: number,
+  ): MealPlan {
+    return MealFilling.withItemsChanged(plan, (items) =>
+      items.map((item) =>
+        item.kind === "food" && item.id === itemId ? { ...item, grams } : item,
+      ),
+    );
+  }
+
+  static daysHolding(plan: MealPlan, mealId: string): Weekday[] {
+    return WEEKDAYS.filter((day) =>
+      MealFilling.isFilled(plan, { day, mealId }),
+    );
+  }
+
+  static isFinished(plan: MealPlan, day: Weekday): boolean {
+    return plan.meals.every((meal) =>
+      MealFilling.isFilled(plan, { day, mealId: meal.id }),
+    );
+  }
+
+  static emptySlots(plan: MealPlan): MealSlot[] {
+    return MealFilling.slotsOf(plan).filter(
+      (slot) => !MealFilling.isFilled(plan, slot),
+    );
+  }
+
+  static nextEmptyAfter(plan: MealPlan, slot: MealSlot): MealSlot | undefined {
+    const slots = MealFilling.slotsOf(plan);
+    const place = slots.findIndex((other) =>
+      MealFilling.isSameSlot(other, slot),
+    );
+
+    return [
+      ...slots.slice(place + 1),
+      ...slots.slice(0, Math.max(place, 0)),
+    ].find((other) => !MealFilling.isFilled(plan, other));
+  }
+
+  static isWellFormed({ meals, filledMeals = [] }: MealPlan): boolean {
+    const mealIds = new Set(meals.map((meal) => meal.id));
+    const items = filledMeals.flatMap((filled) => filled.items);
+
+    return (
+      filledMeals.every(
+        (filled, index) =>
+          mealIds.has(filled.mealId) &&
+          filled.items.length >= 1 &&
+          filled.items.length <= MOST_ITEMS_IN_A_MEAL &&
+          filledMeals.findIndex((other) =>
+            MealFilling.isSameSlot(other, filled),
+          ) === index,
+      ) &&
+      new Set(items.map((item) => item.id)).size === items.length &&
+      items.every(MealFilling.isItemWellFormed)
+    );
+  }
+
+  private static slotsOf(plan: MealPlan): MealSlot[] {
+    return WEEKDAYS.flatMap((day) =>
+      plan.meals.map((meal) => ({ day, mealId: meal.id })),
+    );
+  }
+
+  private static isFilled(plan: MealPlan, slot: MealSlot): boolean {
+    return MealFilling.itemsOf(plan, slot).length > 0;
+  }
+
+  private static isSameSlot(one: MealSlot, other: MealSlot): boolean {
+    return one.day === other.day && one.mealId === other.mealId;
+  }
+
+  private static withItemsChanged(
+    plan: MealPlan,
+    change: (items: PlacedItem[]) => PlacedItem[],
+  ): MealPlan {
+    if (plan.filledMeals === undefined) return plan;
+
+    return {
+      ...plan,
+      filledMeals: plan.filledMeals
+        .map((filled) => ({ ...filled, items: change(filled.items) }))
+        .filter((filled) => filled.items.length > 0),
+    };
+  }
+
+  private static isItemWellFormed(item: PlacedItem): boolean {
+    if (item.id === "" || !MealFilling.isNameWellFormed(item.name)) {
+      return false;
+    }
+
+    return item.kind === "food"
+      ? MealFilling.isAmountWellFormed(item)
+      : MealFilling.isRecipeWellFormed(item);
+  }
+
+  private static isRecipeWellFormed(recipe: PlacedRecipe): boolean {
+    return (
+      MealFilling.isWholeWithin(recipe.prepMinutes, 0, MOST_MINUTES) &&
+      MealFilling.isWholeWithin(recipe.cookMinutes, 0, MOST_MINUTES) &&
+      recipe.instructions.length <= LONGEST_INSTRUCTIONS &&
+      recipe.ingredients.every(
+        (ingredient) =>
+          MealFilling.isNameWellFormed(ingredient.name) &&
+          COOKING_METHODS.includes(ingredient.method) &&
+          MealFilling.isAmountWellFormed(ingredient),
+      )
+    );
+  }
+
+  private static isAmountWellFormed({
+    grams,
+    per100g: { kcal, protein, carb, fat },
+  }: Pick<PlacedFood, "grams" | "per100g">): boolean {
+    return (
+      MealFilling.isWholeWithin(grams, 1, MOST_GRAMS) &&
+      [kcal, protein, carb, fat].every(
+        (value) => value >= 0 && value <= MOST_PER_100G,
+      )
+    );
+  }
+
+  private static isNameWellFormed(name: string): boolean {
+    return (
+      name !== "" && name === name.trim() && name.length <= LONGEST_PLACED_NAME
+    );
+  }
+
+  private static isWholeWithin(
+    value: number,
+    least: number,
+    most: number,
+  ): boolean {
+    return Number.isInteger(value) && value >= least && value <= most;
+  }
+}

@@ -9,6 +9,8 @@ import {
   type DailyTargets,
   type MealPlan,
   type OwnFormulaCopy,
+  type PlacedFood,
+  type PlacedRecipe,
   type ProgramContent,
 } from "./program-editing";
 
@@ -56,6 +58,45 @@ function threeMeals(): MealPlan {
       { id: "meal-2", name: "Lunch", time: "12:30" },
       { id: "meal-3", name: "Dinner", time: "19:30" },
     ],
+  };
+}
+
+const BANANA: PlacedFood = {
+  id: "item-1",
+  kind: "food",
+  foodId: "food-banana",
+  name: "Banana",
+  icon: "banana",
+  grams: 120,
+  per100g: { kcal: 89, protein: 1.1, carb: 22.8, fat: 0.3 },
+};
+
+const PORRIDGE: PlacedRecipe = {
+  id: "item-2",
+  kind: "recipe",
+  recipeId: "recipe-porridge",
+  name: "Porridge",
+  icon: null,
+  prepMinutes: 5,
+  cookMinutes: 10,
+  instructions: "Simmer the oats.",
+  ingredients: [
+    {
+      foodId: "food-oats",
+      name: "Oats",
+      grams: 60,
+      method: "boiled",
+      per100g: { kcal: 389, protein: 16.9, carb: 66.3, fat: 6.9 },
+    },
+  ],
+};
+
+function mondayBreakfastOf(...items: unknown[]) {
+  return {
+    mealPlan: {
+      ...threeMeals(),
+      filledMeals: [{ day: "mon", mealId: "meal-1", items }],
+    },
   };
 }
 
@@ -120,6 +161,17 @@ describe("programContentSchema", () => {
 
   it.each<[string, ProgramContent["nutrition"]]>([
     ["only the meals of the day", { mealPlan: threeMeals() }],
+    [
+      "a meal that holds a recipe and a food",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [
+            { day: "mon", mealId: "meal-1", items: [PORRIDGE, BANANA] },
+          ],
+        },
+      },
+    ],
     ["neither daily targets nor meals yet", {}],
     [
       "calories by cycle phase, a correction and published facts",
@@ -184,6 +236,52 @@ describe("programContentSchema", () => {
           meals: [{ id: "meal-1", name: "Lunch", time: "12:30", foods: [] }],
         },
       },
+    ],
+    [
+      "a filled meal on a day outside the week",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [{ day: "monday", mealId: "meal-1", items: [BANANA] }],
+        },
+      },
+    ],
+    [
+      "an unknown key in a filled meal",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [
+            { day: "mon", mealId: "meal-1", items: [BANANA], note: "" },
+          ],
+        },
+      },
+    ],
+    [
+      "a placed item of an unknown kind",
+      mondayBreakfastOf({ ...BANANA, kind: "drink" }),
+    ],
+    [
+      "an unknown key in a placed food",
+      mondayBreakfastOf({ ...BANANA, allergens: [] }),
+    ],
+    [
+      "an unknown key in a placed recipe",
+      mondayBreakfastOf({ ...PORRIDGE, servings: 1 }),
+    ],
+    [
+      "an unknown key in an ingredient",
+      mondayBreakfastOf({
+        ...PORRIDGE,
+        ingredients: [{ ...PORRIDGE.ingredients[0], locked: true }],
+      }),
+    ],
+    [
+      "a value per 100 g missing",
+      mondayBreakfastOf({
+        ...BANANA,
+        per100g: { kcal: 89, protein: 1.1, carb: 22.8 },
+      }),
     ],
     ["meals that are a list and not a meal plan", { mealPlan: [] }],
     [
