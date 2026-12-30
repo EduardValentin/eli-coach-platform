@@ -394,6 +394,7 @@ export class CoachProgramController {
           libraryExercises: reading.libraryExercises,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
+          cycle: reading.cycle,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,

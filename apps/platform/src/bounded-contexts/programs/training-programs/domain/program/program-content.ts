@@ -1,3 +1,4 @@
+import type { CyclePhaseTargets } from "./cycle-phase-targets";
 import type { DailyTargets } from "./daily-targets";
 import type { MealPlan } from "./meal-plan";
 import {
@@ -136,7 +137,11 @@ export type Block = {
   missedDayNote: string;
 };
 
-export type Nutrition = { dailyTargets?: DailyTargets; mealPlan?: MealPlan };
+export type Nutrition = {
+  dailyTargets?: DailyTargets;
+  mealPlan?: MealPlan;
+  cyclePhases?: CyclePhaseTargets;
+};
 
 export type ProgramContent = {
   header: { title: string; focus: string; personalNote: string };

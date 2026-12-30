@@ -38,10 +38,12 @@ export {
 } from "./onboarding-schema";
 export {
   clearsSafetyScreening,
+  reportedCycle,
   reportedHealthFlags,
   reportedMealHabits,
   type MealHabits,
   type OnboardingSubmission,
+  type ReportedCycle,
   type ReportedHealthFlags,
 } from "./onboarding-submission";
 export { fieldProblem } from "./onboarding-validation";

@@ -15,6 +15,7 @@ import type {
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
+import type { ClientCycle, CyclePhaseTargets } from "./cycle-phase-targets";
 import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import type { MealPlan } from "./meal-plan";
 import {
@@ -275,6 +276,18 @@ function targetsAtTenBelow(): DailyTargets {
 const FIRST_PUBLISH_DAY: PublishDay = {
   today: CalendarDay.of(2026, 11, 21),
   dayOne: null,
+};
+
+const ADAPTED_CYCLE: ClientCycle = {
+  gender: "female",
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-11-02",
+  cycleLengthDays: 29,
+};
+
+const CYCLE_PHASES: CyclePhaseTargets = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
+  correctedCycle: { lastPeriodStart: "2026-11-20", cycleLengthDays: 31 },
 };
 
 function threeMeals(): MealPlan {
@@ -701,7 +714,7 @@ describe("Program publish", () => {
     ]);
 
     // act
-    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
 
     // assert
     if (publishing.status !== "published") {
@@ -732,7 +745,7 @@ describe("Program publish", () => {
     );
 
     // act
-    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
 
     // assert
     if (publishing.status !== "published") {
@@ -741,11 +754,66 @@ describe("Program publish", () => {
     expect(publishing.program.toSnapshot().dayOne).toEqual(NOW);
   });
 
+  it("freezes the cycle in use beside what the coach entered in the draft's cycle phases", () => {
+    // arrange
+    const content: ProgramContent = {
+      ...publishableContent(),
+      nutrition: { mealPlan: threeMeals(), cyclePhases: CYCLE_PHASES },
+    };
+    const program = programWith([{ ...version(1, "draft"), content }]);
+
+    // act
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    expect(publishing.program.toSnapshot().versions[0].content).toEqual({
+      ...content,
+      nutrition: {
+        mealPlan: threeMeals(),
+        cyclePhases: {
+          ...CYCLE_PHASES,
+          publishedCycle: {
+            cycleMode: "adapted",
+            lastPeriodStart: "2026-11-20",
+            cycleLengthDays: 31,
+          },
+        },
+      },
+    });
+    expect(program.draft()?.content).toEqual(content);
+  });
+
+  it.each<[string, ProgramContent["nutrition"]]>([
+    ["no nutrition", undefined],
+    ["meals and no cycle phases", { mealPlan: threeMeals() }],
+  ])("publishes a draft with %s as it is", (_case, nutrition) => {
+    // arrange
+    const content: ProgramContent = {
+      ...publishableContent(),
+      ...(nutrition && { nutrition }),
+    };
+    const program = programWith([{ ...version(1, "draft"), content }]);
+
+    // act
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    expect(publishing.program.toSnapshot().versions[0].content).toStrictEqual(
+      content,
+    );
+  });
+
   it("answers not-a-draft for a second publish and for a save after publishing", () => {
     // arrange
     const publishing = programWith([
       { ...version(1, "draft"), content: publishableContent() },
-    ]).publish(LATER, FIRST_PUBLISH_DAY);
+    ]).publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
     if (publishing.status !== "published") {
       throw new Error("expected a published program");
     }
@@ -754,6 +822,7 @@ describe("Program publish", () => {
     const secondPublishing = publishing.program.publish(
       LATER,
       FIRST_PUBLISH_DAY,
+      ADAPTED_CYCLE,
     );
     const saving = publishing.program.saveDraft({
       content: publishableContent(),
@@ -783,7 +852,7 @@ describe("Program publish", () => {
     ]);
 
     // act
-    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
 
     // assert
     expect(publishing).toEqual({
@@ -801,7 +870,7 @@ describe("Program publish", () => {
     const program = programWith([version(1, "draft")]);
 
     // act
-    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY, ADAPTED_CYCLE);
 
     // assert
     expect(publishing).toEqual({
@@ -1366,6 +1435,38 @@ describe("Program startNextVersion", () => {
     );
   });
 
+  it("starts the next draft with the published calorie changes and correction, without the frozen cycle", () => {
+    // arrange
+    const published: ProgramVersionSnapshot = {
+      ...versionOnePublished(),
+      content: {
+        ...beginnerPlan(),
+        nutrition: {
+          cyclePhases: {
+            ...CYCLE_PHASES,
+            publishedCycle: {
+              cycleMode: "adapted",
+              lastPeriodStart: "2026-11-20",
+              cycleLengthDays: 31,
+            },
+          },
+        },
+      },
+    };
+    const program = programWith([published], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const [first, draft] = start.program.toSnapshot().versions;
+    expect(draft.content.nutrition).toStrictEqual({
+      cyclePhases: CYCLE_PHASES,
+    });
+    expect(first).toEqual(published);
+  });
+
   it("numbers the draft after the program's latest version", () => {
     // arrange
     const program = programWith(
@@ -1456,7 +1557,11 @@ describe("Program publish of a later version", () => {
     const at = new Date("2026-12-16T15:00:00.000Z");
 
     // act
-    const publishing = program.publish(at, publishDayOn(2026, 12, 16));
+    const publishing = program.publish(
+      at,
+      publishDayOn(2026, 12, 16),
+      ADAPTED_CYCLE,
+    );
 
     // assert
     if (publishing.status !== "published") {
@@ -1494,6 +1599,7 @@ describe("Program publish of a later version", () => {
     const publishing = program.publish(
       new Date("2027-01-04T12:00:00.000Z"),
       publishDayOn(2027, 1, 4),
+      ADAPTED_CYCLE,
     );
 
     // assert
@@ -1523,6 +1629,7 @@ describe("Program publish of a later version", () => {
     const publishing = program.publish(
       new Date("2027-01-04T12:00:00.000Z"),
       publishDayOn(2027, 1, 4),
+      ADAPTED_CYCLE,
     );
 
     // assert
@@ -1547,6 +1654,7 @@ describe("Program publish of a later version", () => {
     const publishing = program.publish(
       new Date("2026-12-18T12:00:00.000Z"),
       publishDayOn(2026, 12, 18),
+      ADAPTED_CYCLE,
     );
 
     // assert
@@ -1569,6 +1677,7 @@ describe("Program publish of a later version", () => {
     const publishing = program.publish(
       new Date("2026-12-16T15:00:00.000Z"),
       publishDayOn(2026, 12, 16),
+      ADAPTED_CYCLE,
     );
 
     // assert

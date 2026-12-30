@@ -24,7 +24,7 @@ function parseShare(text: string): number | null {
 function renderShareField(
   overrides: Pick<
     ComponentProps<typeof RowTextField<number>>,
-    "describedBy" | "disabled" | "problemRole"
+    "describedBy" | "disabled" | "problemRole" | "standingProblem"
   > = {},
 ) {
   const onCommit = vi.fn();
@@ -109,6 +109,34 @@ describe("a typed field with its unit inside", () => {
     // assert
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(field).toHaveValue("30");
+  });
+
+  it("marks a saved value that no longer fits, until a refused text brings its own problem", async () => {
+    // arrange
+    const standingProblem = "This share no longer fits.";
+    const { field, onCommit, user } = renderShareField({ standingProblem });
+
+    // assert
+    expect(field).toBeInvalid();
+    expect(field).toHaveValue("30");
+    expect(field).toHaveAccessibleDescription(`% ${standingProblem}`);
+
+    // act
+    await user.clear(field);
+    await user.type(field, "140");
+    await user.tab();
+
+    // assert
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(`% ${PROBLEM}`);
+    expect(screen.queryByText(standingProblem)).not.toBeInTheDocument();
+
+    // act
+    await user.type(field, "{Escape}");
+
+    // assert
+    expect(field).toHaveAccessibleDescription(`% ${standingProblem}`);
+    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it("takes no typing while disabled", async () => {

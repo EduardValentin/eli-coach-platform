@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import { CalendarDays } from "lucide-react";
 import * as React from "react";
 import type { Matcher } from "react-day-picker";
@@ -13,7 +14,7 @@ import { Calendar, type CalendarYearRange } from "./calendar";
 
 const ICON_SIZE = 16;
 
-const NOON_UTC = 12;
+const NOON = 12;
 
 const spelledOutDateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -27,8 +28,9 @@ type DateFieldProps = Omit<
   "defaultValue" | "onChange" | "value"
 > & {
   calendarLabel: string;
-  defaultMonth?: Date;
-  disabledDays?: Matcher | Matcher[];
+  disabledDays?: Matcher;
+  firstDay?: string;
+  lastDay?: string;
   onChange: (isoDate: string) => void;
   placeholder?: string;
   value: string;
@@ -40,8 +42,9 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
     {
       calendarLabel,
       className,
-      defaultMonth,
       disabledDays,
+      firstDay,
+      lastDay,
       onBlur,
       onChange,
       placeholder = "Pick a date",
@@ -53,7 +56,14 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
   ) => {
     const [open, setOpen] = React.useState(false);
     const timeZone = useDisplayTimeZone(null);
-    const selected = noonUtcOf(value);
+    const selected = noonOf(value, timeZone);
+    const first = noonOf(firstDay, timeZone);
+    const last = noonOf(lastDay, timeZone);
+    const unavailableDays = [
+      disabledDays,
+      first && { before: first },
+      last && { after: last },
+    ].filter((matcher) => matcher !== undefined);
 
     const leaveField = (event: React.FocusEvent<HTMLButtonElement>) => {
       if (open) {
@@ -91,7 +101,7 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
           >
             <span>
               {selected
-                ? spelledOutDateFormatter.format(selected)
+                ? spelledOutDateFormatter.format(noonOf(value, "UTC"))
                 : placeholder}
             </span>
           </FieldTrigger>
@@ -102,8 +112,8 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
         >
           <Calendar
             aria-label={calendarLabel}
-            defaultMonth={selected ?? defaultMonth}
-            disabled={disabledDays}
+            defaultMonth={selected ?? last}
+            disabled={unavailableDays}
             onSelect={choose}
             selected={selected}
             timeZone={timeZone}
@@ -117,14 +127,17 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
 
 DateField.displayName = "DateField";
 
-function noonUtcOf(isoDate: string): Date | undefined {
-  const [year, month, day] = isoDate.split("-").map(Number);
+function noonOf(
+  isoDate: string | undefined,
+  timeZone: string,
+): Date | undefined {
+  const [year, month, day] = (isoDate ?? "").split("-").map(Number);
 
   if (!year || !month || !day) {
     return undefined;
   }
 
-  return new Date(Date.UTC(year, month - 1, day, NOON_UTC));
+  return new Date(new TZDate(year, month - 1, day, NOON, timeZone).getTime());
 }
 
 function isoDateOf(date: Date, timeZone: string): string {
