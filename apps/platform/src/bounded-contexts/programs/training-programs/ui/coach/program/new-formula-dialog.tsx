@@ -7,17 +7,11 @@ import {
   type RefObject,
 } from "react";
 
-import type {
-  OwnFormulaRequest,
-  OwnFormulaView,
-} from "~/bounded-contexts/programs/training-programs/public/own-formulas";
-import type {
-  OwnFormulaDraftProblems,
-  OwnFormulaNumbers,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
+import type { OwnFormulaNumbers } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { FormulaForm } from "./formula-form";
-import { useFormulaRequest, type FormulaOutcome } from "./use-formula-request";
+import { useFormulaSave } from "./use-formula-request";
 
 type Dismissal = NonNullable<
   ComponentProps<typeof ResponsiveSheetDialog>["dismissal"]
@@ -38,7 +32,6 @@ type NewFormulaProps = Omit<NewFormulaDialogProps, "open" | "returnFocusTo"> & {
 };
 
 const TITLE = "New formula";
-const NO_PROBLEMS: OwnFormulaDraftProblems = {};
 
 function NewFormula({
   client,
@@ -48,21 +41,9 @@ function NewFormula({
   onSavedAndUsed,
   previewOf,
 }: NewFormulaProps) {
-  const [problems, setProblems] = useState(NO_PROBLEMS);
-  const [failure, setFailure] = useState<"none" | "failed">("none");
-
-  const { create, pending } = useFormulaRequest((outcome: FormulaOutcome) => {
-    if (outcome.status === "saved") {
-      onSavedAndUsed(outcome.formula);
-      onClose();
-    } else if (
-      outcome.status === "invalid" &&
-      Object.keys(outcome.problems).length > 0
-    ) {
-      setProblems(outcome.problems);
-    } else {
-      setFailure("failed");
-    }
+  const { create, failure, pending, problems } = useFormulaSave((formula) => {
+    onSavedAndUsed(formula);
+    onClose();
   });
 
   useEffect(() => {
@@ -70,12 +51,6 @@ function NewFormula({
 
     return () => onDismissalChange("allowed");
   }, [pending, onDismissalChange]);
-
-  function save(draft: OwnFormulaRequest) {
-    setProblems(NO_PROBLEMS);
-    setFailure("none");
-    create(draft);
-  }
 
   return (
     <FormulaForm
@@ -88,7 +63,7 @@ function NewFormula({
       previewOf={previewOf}
       problems={problems}
       refusal="for-this-client"
-      save={save}
+      save={create}
       submitLabel="Save and use"
       title={TITLE}
     />

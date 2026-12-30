@@ -1,4 +1,5 @@
 import { useSettledRequest } from "~/shared/design-system/lib";
+import { useState } from "react";
 
 import {
   ownFormulaDeletedAnswerSchema,
@@ -14,12 +15,16 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { OwnFormulaDraftProblems } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-export type FormulaOutcome =
+type FormulaOutcome =
   | { status: "saved"; formula: OwnFormulaView }
   | { status: "deleted" }
   | { status: "invalid"; problems: OwnFormulaDraftProblems }
   | { status: "not-found" }
   | { status: "failed" };
+
+type FormulaSaveFailure = "none" | "failed" | "not-found";
+
+const NO_PROBLEMS: OwnFormulaDraftProblems = {};
 
 function outcomeOf(answer: unknown): FormulaOutcome {
   const saved = ownFormulaSavedAnswerSchema.safeParse(answer);
@@ -64,5 +69,43 @@ export function useFormulaRequest(
       }),
     remove: (formulaId: string) =>
       send(null, { action: ownFormulaPath(formulaId), method: "delete" }),
+  };
+}
+
+/** Saves a formula and keeps why the last save did not go through. */
+export function useFormulaSave(onSaved: (formula: OwnFormulaView) => void) {
+  const [problems, setProblems] = useState(NO_PROBLEMS);
+  const [failure, setFailure] = useState<FormulaSaveFailure>("none");
+
+  const { create, edit, pending } = useFormulaRequest((outcome) => {
+    if (outcome.status === "saved") {
+      onSaved(outcome.formula);
+    } else if (
+      outcome.status === "invalid" &&
+      Object.keys(outcome.problems).length > 0
+    ) {
+      setProblems(outcome.problems);
+    } else {
+      setFailure(outcome.status === "not-found" ? "not-found" : "failed");
+    }
+  });
+
+  function forgetLastSave() {
+    setProblems(NO_PROBLEMS);
+    setFailure("none");
+  }
+
+  return {
+    failure,
+    pending,
+    problems,
+    create: (draft: OwnFormulaRequest) => {
+      forgetLastSave();
+      create(draft);
+    },
+    edit: (formulaId: string, draft: OwnFormulaRequest) => {
+      forgetLastSave();
+      edit(formulaId, draft);
+    },
   };
 }

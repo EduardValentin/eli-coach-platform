@@ -13,7 +13,11 @@ import { clientAction as ownFormulaAction } from "~/bounded-contexts/programs/tr
 import { clientAction as ownFormulasAction } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/own-formulas";
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import { TRAINING_PROGRAMS_API_PATHS } from "~/bounded-contexts/programs/training-programs/public/paths";
-import type { DailyTargets } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  DailyTargetsCalculation,
+  type DailyTargets,
+  type OwnFormulaCopy,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { DailyTargetsPage } from "~/bounded-contexts/programs/training-programs/ui/coach/program/daily-targets";
 import { EditorAnnouncerProvider } from "~/bounded-contexts/programs/training-programs/ui/coach/program/editor-announcer";
 import type { DraftView } from "~/bounded-contexts/programs/training-programs/ui/coach/program/use-builder-state";
@@ -22,7 +26,7 @@ import { frameworkModeAction } from "~/composition-root/test-support/framework-m
 type OwnFormulasPageArrangement = {
   storedFormulas: () => OwnFormulaView[];
   facts?: Partial<DraftView["nutritionFacts"]>;
-  stored?: DailyTargets;
+  chosen?: OwnFormulaCopy;
 };
 
 const MARA: DraftView["client"] = {
@@ -47,23 +51,36 @@ const FACTS: DraftView["nutritionFacts"] = {
   mealHabits: null,
 };
 
+function targetsWith(
+  facts: DraftView["nutritionFacts"],
+  formula: OwnFormulaCopy,
+): DailyTargets {
+  const calculation = new DailyTargetsCalculation({
+    ...facts,
+    gender: MARA.gender,
+  });
+
+  return calculation.withOwnFormula(calculation.shown(undefined), formula);
+}
+
 /** Daily targets with the formula routes around it; its loader answers what the server holds. */
 export async function renderOwnFormulasPage({
   storedFormulas,
-  facts = {},
-  stored: initial,
+  facts: knownFacts = {},
+  chosen,
 }: OwnFormulasPageArrangement) {
+  const facts = { ...FACTS, ...knownFacts };
   const onChange = vi.fn<(targets: DailyTargets) => void>();
 
   function Page() {
     const { ownFormulas } = useLoaderData<{ ownFormulas: OwnFormulaView[] }>();
-    const [stored, setStored] = useState(initial);
+    const [stored, setStored] = useState(chosen && targetsWith(facts, chosen));
 
     return (
       <EditorAnnouncerProvider>
         <DailyTargetsPage
           client={MARA}
-          facts={{ ...FACTS, ...facts }}
+          facts={facts}
           onChange={(targets) => {
             onChange(targets);
             setStored(targets);

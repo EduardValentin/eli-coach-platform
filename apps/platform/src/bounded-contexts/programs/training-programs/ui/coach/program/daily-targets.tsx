@@ -5,6 +5,7 @@ import {
   DailyTargetsCalculation,
   TargetWarnings,
   type DailyTargets,
+  type OwnFormulaNumbers,
   type TargetFacts,
   type TargetWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -13,6 +14,7 @@ import { CaloriesCard } from "./calories-card";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { copyOf } from "./formula-select";
 import { MacrosCard } from "./macros-card";
+import { ManageFormulasDialog } from "./manage-formulas-dialog";
 import { NewFormulaDialog } from "./new-formula-dialog";
 import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
@@ -88,6 +90,13 @@ export function DailyTargetsPage({
   const targets = calculation.shown(stored);
   const clientName = `${client.firstName} ${client.lastName}`;
   const warnings = TargetWarnings.of(facts, targets);
+  const formulaDialogProps = {
+    client: { name: clientName },
+    onClose: () => setFormulaDialog("none"),
+    previewOf: (numbers: OwnFormulaNumbers) =>
+      calculation.ownRestingRateFor(targets, numbers),
+    returnFocusTo: formulaSelectRef,
+  };
 
   function change(next: DailyTargets) {
     const nextWarnings = TargetWarnings.of(facts, next);
@@ -131,14 +140,16 @@ export function DailyTargetsPage({
         <MacrosCard onChange={change} targets={targets} />
       </div>
       <NewFormulaDialog
-        client={{ name: clientName }}
-        onClose={() => setFormulaDialog("none")}
+        {...formulaDialogProps}
         onSavedAndUsed={(formula) =>
           change(calculation.withOwnFormula(targets, copyOf(formula)))
         }
         open={formulaDialog === "new"}
-        previewOf={(numbers) => calculation.ownRestingRateFor(targets, numbers)}
-        returnFocusTo={formulaSelectRef}
+      />
+      <ManageFormulasDialog
+        {...formulaDialogProps}
+        open={formulaDialog === "manage"}
+        ownFormulas={ownFormulas}
       />
     </div>
   );
