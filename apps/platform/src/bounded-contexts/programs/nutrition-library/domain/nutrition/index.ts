@@ -112,7 +112,6 @@ export {
   RecipeSelection,
   sortRecipes,
   type RecipeCalorieBand,
-  type RecipeListingItem,
   type RecipeSortKey,
 } from "./recipe-listing";
 export { RecipeMacros, type RecipeMacrosSnapshot } from "./recipe-macros";

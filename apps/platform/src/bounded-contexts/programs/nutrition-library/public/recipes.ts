@@ -28,7 +28,6 @@ export {
   RecipeSelection,
   sortRecipes,
   type RecipeCalorieBand,
-  type RecipeListingItem,
   type RecipeSortKey,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 

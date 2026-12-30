@@ -13,7 +13,6 @@ export {
   FOOD_SORT_DEFAULT_DIRECTIONS,
   FoodSelection,
   sortFoods,
-  type FoodCategory,
   type FoodSortKey,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 
