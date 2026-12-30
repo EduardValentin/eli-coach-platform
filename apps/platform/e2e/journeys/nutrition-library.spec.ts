@@ -2489,3 +2489,116 @@ test(
     await swapGroups.close();
   },
 );
+
+test(
+  "the coach narrows, searches and sorts her foods and recipes and returns from each editor to the same view",
+  { tag: "@critical" },
+  async ({
+    coachDashboard,
+    foodEditor,
+    foodRequests,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    recipeBuilder,
+    recipeRequests,
+    scenarioTag,
+    signInAsCoach,
+  }) => {
+    // arrange
+    const oats = oatsNamed(`Brânză oats ${scenarioTag}`);
+    const yoghurt = yoghurtNamed(`Brânză yoghurt ${scenarioTag}`);
+    const soup = saladNamed(`Soup ${scenarioTag}`);
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodRequests.createAccepted(oats);
+    await foodRequests.createAccepted(yoghurt);
+    await recipeRequests.createAccepted(soup);
+    await nutritionLibrary.open();
+
+    // act
+    await nutritionLibrary.search("Foods", `branza`);
+    await nutritionLibrary.sortFoodsBy("kcal");
+
+    // assert
+    await nutritionLibrary.expectFoodNames([yoghurt.name, oats.name]);
+
+    // act
+    await nutritionLibrary.chooseOption("Category", "Carb");
+    await nutritionLibrary.expectFoodNames([oats.name]);
+    await nutritionLibrary.edit(oats.name);
+    await foodEditor.goBack();
+
+    // assert
+    await nutritionLibrary.expectSearch("Foods", "branza");
+    await nutritionLibrary.expectFoodNames([oats.name]);
+
+    // act
+    await nutritionLibrary.chooseTab("Recipes");
+    await nutritionLibrary.chooseOption("Meal-time", "Lunch");
+    await nutritionLibrary.chooseOption("Dietary", "Vegetarian");
+    await nutritionLibrary.chooseCalories("Up to 200 kcal");
+    await nutritionLibrary.search("Recipes", scenarioTag);
+    await nutritionLibrary.expectRecipeNames([soup.name]);
+    await nutritionLibrary.editRecipe(soup.name);
+    await recipeBuilder.cancel();
+
+    // assert
+    await nutritionLibrary.expectSearch("Recipes", scenarioTag);
+    await nutritionLibrary.expectRecipeNames([soup.name]);
+  },
+);
+
+test(
+  "the coach pages her foods, keeps the page over a reload and clears a search that matches nothing",
+  { tag: "@completeness" },
+  async ({
+    coachDashboard,
+    foodRequests,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+  }) => {
+    // arrange
+    const names = Array.from(
+      { length: 11 },
+      (_, index) => `Oats ${String(index + 1).padStart(2, "0")} ${scenarioTag}`,
+    );
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    for (const name of names) {
+      await foodRequests.createAccepted(oatsNamed(name));
+    }
+    await nutritionLibrary.open();
+    await nutritionLibrary.search("Foods", scenarioTag);
+    await nutritionLibrary.expectShowing("1–10 of 11");
+
+    // act
+    await nutritionLibrary.openPage(2);
+    await nutritionLibrary.expectShowing("11–11 of 11");
+    await page.reload();
+
+    // assert
+    await nutritionLibrary.expectShowing("11–11 of 11");
+    await nutritionLibrary.expectFoodNames(names.slice(10));
+
+    // act
+    await nutritionLibrary.search("Foods", `${scenarioTag} nothing`);
+
+    // assert
+    await nutritionLibrary.expectNoMatches("Foods");
+    await nutritionLibrary.expectNoPager();
+
+    // act
+    await nutritionLibrary.clearFilters();
+
+    // assert
+    await nutritionLibrary.expectSearch("Foods", "");
+  },
+);

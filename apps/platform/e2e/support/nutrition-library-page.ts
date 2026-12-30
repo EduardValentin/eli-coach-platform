@@ -360,4 +360,82 @@ export class NutritionLibraryPage {
   async edit(name: string): Promise<void> {
     await this.chooseEditFrom(this.actionsTriggerOf(name));
   }
+
+  async chooseOption(filter: string, option: string): Promise<void> {
+    const trigger = this.page.getByRole("button", {
+      name: new RegExp(`^${filter}`),
+    });
+    const choice = this.page.getByRole("checkbox", {
+      name: new RegExp(`^${option}`),
+    });
+
+    await expect(async () => {
+      await trigger.click();
+      await expect(choice).toBeVisible({ timeout: HYDRATION_RETRY_TIMEOUT_MS });
+    }).toPass();
+    await choice.click();
+    await expect(choice).toBeChecked();
+    await this.page.keyboard.press("Escape");
+  }
+
+  async chooseCalories(band: string): Promise<void> {
+    await this.page.getByRole("combobox", { name: "Calories" }).click();
+    await this.page
+      .getByRole("option", { name: new RegExp(`^${band}`) })
+      .click();
+  }
+
+  async search(tab: NutritionTab, typed: string): Promise<void> {
+    await this.page
+      .getByRole("searchbox", { name: `Search ${tab.toLowerCase()}` })
+      .fill(typed);
+  }
+
+  async sortFoodsBy(head: string): Promise<void> {
+    await this.page
+      .getByRole("table")
+      .getByRole("button", { name: head, exact: true })
+      .click();
+  }
+
+  async expectFoodNames(names: readonly string[]): Promise<void> {
+    await expect(this.foodNames).toHaveText([...names]);
+  }
+
+  async openPage(number: number): Promise<void> {
+    await this.page.getByRole("link", { name: `Go to page ${number}` }).click();
+  }
+
+  async expectShowing(range: string): Promise<void> {
+    await expect(
+      this.page.getByText(`Showing ${range}`, { exact: true }),
+    ).toBeVisible();
+  }
+
+  async expectNoPager(): Promise<void> {
+    await expect(this.page.getByText(/^Showing /)).toBeHidden();
+  }
+
+  async expectNoMatches(tab: NutritionTab): Promise<void> {
+    await expect(
+      this.page.getByText(`No ${tab.toLowerCase()} match`, { exact: true }),
+    ).toBeVisible();
+  }
+
+  async clearFilters(): Promise<void> {
+    await this.page.getByRole("button", { name: "Clear filters" }).click();
+  }
+
+  async expectSearch(tab: NutritionTab, typed: string): Promise<void> {
+    await expect(
+      this.page.getByRole("searchbox", {
+        name: `Search ${tab.toLowerCase()}`,
+      }),
+    ).toHaveValue(typed);
+  }
+
+  async chooseTab(tab: NutritionTab): Promise<void> {
+    await this.tabOf(tab).click();
+    await expect(this.tabOf(tab)).toHaveAttribute("aria-selected", "true");
+  }
 }
