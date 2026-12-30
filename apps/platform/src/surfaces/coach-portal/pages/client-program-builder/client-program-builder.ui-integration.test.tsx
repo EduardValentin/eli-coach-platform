@@ -160,6 +160,12 @@ function draftView(
       },
       mealHabits: null,
     },
+    cycle: {
+      cycleMode: null,
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+      today: "2026-11-22",
+    },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

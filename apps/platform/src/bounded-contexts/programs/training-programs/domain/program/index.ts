@@ -59,6 +59,10 @@ export {
   type EquipmentUpdate,
 } from "./client-coaching-port";
 export {
+  type ClientCycleFacts,
+  type ClientCyclePort,
+} from "./client-cycle-port";
+export {
   type ClientGender,
   type ClientIdentity,
   type ClientIdentityPort,
@@ -68,6 +72,7 @@ export {
   type ClientNutritionFacts,
   type ClientNutritionPort,
 } from "./client-nutrition-port";
+export { type ClientTimeZonePort } from "./client-time-zone-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
 export {
   type ExerciseUsagePort,
@@ -253,6 +258,7 @@ export {
 } from "./read-own-program-document-use-case";
 export {
   ReadProgramDraftUseCase,
+  type DraftCycle,
   type DraftNutritionFacts,
   type ProgramDraftReading,
 } from "./read-program-draft-use-case";

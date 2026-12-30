@@ -280,6 +280,9 @@ function createHandles() {
     },
     clientLookupFacade: {
       identityOf: vi.fn().mockResolvedValue(ANA_IDENTITY),
+      reachOf: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, timeZone: "Europe/London" }),
       reachOfSubject: vi
         .fn()
         .mockResolvedValue({ clientId: CLIENT_ID, timeZone: "Europe/London" }),

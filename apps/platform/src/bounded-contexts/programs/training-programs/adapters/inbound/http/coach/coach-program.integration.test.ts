@@ -11,6 +11,7 @@ import {
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import {
   ClientOnboardingJourney,
+  REGULAR_LAST_PERIOD_START,
   regularSubmission,
   type OnboardingSubmission,
 } from "~integration-test-config/client-onboarding-journey";
@@ -74,6 +75,7 @@ const BUILDER_PAGE_ROUTE =
   "/pages/client-program-builder/client-program-builder";
 const ANA_DATE_OF_BIRTH = "1994-03-14";
 const DAY_AFTER_ONBOARDING = new Date("2026-10-22T08:00:00.000Z");
+const AFTER_MIDNIGHT_IN_HER_ZONE = new Date("2026-10-22T23:30:00.000Z");
 
 const PAID_THROUGH = new Date("2027-01-21T08:00:00.000Z");
 
@@ -925,6 +927,34 @@ describe("a client's training program, from her profile", () => {
       });
       expect(raw).not.toContain("dateOfBirth");
       expect(raw).not.toContain(ANA_DATE_OF_BIRTH);
+    });
+
+    it("is given her cycle facts and the day it is in her time zone, without her other cycle answers", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(
+        ANA_CLIENT,
+        regularSubmission(),
+      );
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      await rig.holdClock(AFTER_MIDNIGHT_IN_HER_ZONE);
+
+      // act
+      const response = await programs.openBuilderData(COACH_SESSION, clientId);
+
+      // assert
+      const raw = await response.clone().text();
+      const { cycle } = await pageDataIn<{ cycle: unknown }>(
+        response,
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(cycle).toEqual({
+        cycleMode: "adapted",
+        lastPeriodStart: REGULAR_LAST_PERIOD_START,
+        cycleLengthDays: 29,
+        today: "2026-10-23",
+      });
+      expect(raw).not.toContain("cycleRegularity");
     });
 
     it("says she has no program yet and offers the setup", async () => {
