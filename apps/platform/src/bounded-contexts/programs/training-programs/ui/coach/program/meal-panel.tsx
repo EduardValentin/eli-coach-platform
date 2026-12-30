@@ -1,5 +1,5 @@
 import { ArrowRight, Minus, Plus, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import {
@@ -46,6 +46,8 @@ type MealPanelProps = {
   dailyTargets: DailyTargets | undefined;
   nutritionLibrary: PlaceableNutrition;
   presentation: SidePanelPresentation;
+  /** Takes the focus when a meal is opened. */
+  titleRef: RefObject<HTMLDivElement | null>;
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onOpenMeal: (slot: MealSlot) => void;
   onClose: () => void;
@@ -54,17 +56,6 @@ type MealPanelProps = {
 function cellOf({ day, mealId }: MealSlot): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `[data-meal-cell][data-day="${day}"][data-meal-id="${mealId}"]`,
-  );
-}
-
-/** Whether the focus is on a control that did not open the meal, such as the toggle of a panel that covered it. */
-function isFocusElsewhere(): boolean {
-  const focused = document.activeElement;
-
-  return (
-    focused !== null &&
-    focused !== document.body &&
-    !focused.matches("[data-meal-cell]")
   );
 }
 
@@ -209,6 +200,7 @@ export function MealPanel({
   slot,
   mealPlan,
   presentation,
+  titleRef,
   onChange,
   onOpenMeal,
   onClose,
@@ -217,17 +209,8 @@ export function MealPanel({
   const drawerAnnouncement = useAnnouncement();
   const focusLater = usePendingFocus();
   const headingId = useId();
-  const title = useRef<HTMLDivElement>(null);
   const items = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const hasShownMeal = useRef(false);
-
-  // Every opening passes a new slot, so pressing the open meal's cell again also brings the focus here.
-  useEffect(() => {
-    const returnsUnasked = !hasShownMeal.current && isFocusElsewhere();
-    hasShownMeal.current = true;
-    if (!returnsUnasked) title.current?.focus();
-  }, [slot]);
 
   const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
   if (!meal) return null;
@@ -266,14 +249,18 @@ export function MealPanel({
       }}
       onDrawerOpenAutoFocus={(event) => {
         event.preventDefault();
-        title.current?.focus();
+        titleRef.current?.focus();
       }}
       presentation={presentation}
       width="wide"
     >
       {isDrawer && <AnnouncementRegion message={drawerAnnouncement.message} />}
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <div className="min-w-0 focus:outline-none" ref={title} tabIndex={-1}>
+        <div
+          className="min-w-0 focus:outline-none"
+          ref={titleRef}
+          tabIndex={-1}
+        >
           <SidePanelTitle
             headingId={headingId}
             presentation={presentation}

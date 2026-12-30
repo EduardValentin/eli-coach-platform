@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -1576,6 +1577,47 @@ describe("the Meal plan in the program builder", () => {
       expect(
         saveRequests[0].content.nutrition?.mealPlan?.filledMeals?.[0].items[0],
       ).toMatchObject({ foodId: "apple", grams: 150 });
+    });
+
+    it("moves the focus to the meal's title on every opening", async () => {
+      // arrange
+      answerLatestForm(LATEST_FORM);
+      const user = await openBrunch();
+      expect(document.activeElement).toHaveTextContent(/^Monday · Brunch$/);
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Next empty meal" }));
+
+      // assert
+      expect(document.activeElement).toHaveTextContent(/^Monday · Supper$/);
+
+      // act
+      await user.click(screen.getByRole("button", { name: LATEST_FORM_NAME }));
+      await user.click(brunchCell());
+
+      // assert
+      expect(document.activeElement).toHaveTextContent(/^Monday · Brunch$/);
+
+      // act
+      await user.click(brunchCell());
+
+      // assert
+      expect(document.activeElement).toHaveTextContent(/^Monday · Brunch$/);
+    });
+
+    it("moves the focus to the title when the browser focuses the page and not the pressed cell", async () => {
+      // arrange
+      storedView = draftView({
+        content: { ...beginnerPlan(), nutrition: { mealPlan: FILLED_WEEK } },
+      });
+      await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+      // act
+      act(() => screen.getByRole("main").focus());
+      fireEvent.click(brunchCell());
+
+      // assert
+      expect(document.activeElement).toHaveTextContent(/^Monday · Brunch$/);
     });
 
     it("shares its place with Meals & times and the check-in form", async () => {

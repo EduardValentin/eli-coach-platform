@@ -10,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -29,6 +29,7 @@ import { stubBrowserApis } from "~test-support/program-session-harness";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import { MealPanel } from "./meal-panel";
 import { MealWeek } from "./meal-week";
+import { usePendingFocus } from "./use-pending-focus";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", time: "08:00" },
@@ -104,10 +105,13 @@ function renderPanel({
       filledMeals,
     });
     const [openMeal, setOpenMeal] = useState<MealSlot | null>(MONDAY_LUNCH);
+    const title = useRef<HTMLDivElement>(null);
+    const focusLater = usePendingFocus();
 
     function open(slot: MealSlot) {
       onOpenMeal(slot);
       setOpenMeal(slot);
+      focusLater(() => title.current);
     }
 
     return (
@@ -132,6 +136,7 @@ function renderPanel({
             onOpenMeal={open}
             presentation={presentation}
             slot={openMeal}
+            titleRef={title}
           />
         )}
       </>
@@ -386,18 +391,6 @@ describe("moving between meals", () => {
     expect(
       screen.queryByRole("button", { name: "Next empty meal" }),
     ).not.toBeInTheDocument();
-  });
-
-  it("takes the focus again when the open meal is pressed again", async () => {
-    // arrange
-    const { user } = renderPanel();
-    expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
-
-    // act
-    await user.click(cell(/^Monday, Lunch:/));
-
-    // assert
-    expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
   });
 
   it("returns to the cell of the meal last shown when the pane closes", async () => {

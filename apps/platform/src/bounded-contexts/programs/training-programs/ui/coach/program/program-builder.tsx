@@ -248,6 +248,8 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const panel = useLibraryPanel();
   const [mealsOpen, setMealsOpen] = useState(false);
   const mealsButton = useRef<HTMLButtonElement>(null);
+  const mealTitle = useRef<HTMLDivElement>(null);
+  const justOpenedMeal = useRef<MealSlot | null>(null);
   const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -328,6 +330,13 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     );
   }, [placeTitle, view.client, builder.mode]);
 
+  // A closing check-in form can render the builder once more before the meal shows, so the request waits for its own meal. A meal that only comes back into view leaves the focus alone.
+  useEffect(() => {
+    if (!shownMeal || shownMeal !== justOpenedMeal.current) return;
+    justOpenedMeal.current = null;
+    mealTitle.current?.focus();
+  }, [shownMeal]);
+
   function openLibraryFor(target: LibraryTarget) {
     sidePanel.onClose();
     builder.closeMeal();
@@ -355,6 +364,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     if (sidePanel.open) sidePanel.onClose();
     setMealsOpen(false);
     panel.close();
+    justOpenedMeal.current = slot;
     builder.openMealAt(slot);
   }
 
@@ -554,6 +564,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 onOpenMeal={openMealAt}
                 presentation={presentation}
                 slot={shownMeal}
+                titleRef={mealTitle}
               />
             )}
             {sidePanel.open && sidePanel.render(presentation)}
