@@ -10,6 +10,14 @@ export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
 export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { CoolDownEditing } from "./cool-down-editing";
+export { CycleEstimate } from "./cycle-estimate";
+export {
+  CYCLE_PHASES,
+  type CycleDay,
+  type CycleDetails,
+  type CyclePhase,
+  type CyclePhasePort,
+} from "./cycle-phase-port";
 export {
   ACTIVITY_FACTORS,
   ACTIVITY_LEVELS,
