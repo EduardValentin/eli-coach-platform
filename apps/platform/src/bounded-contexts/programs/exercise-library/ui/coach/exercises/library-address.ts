@@ -1,23 +1,17 @@
-import { z } from "zod";
+import { carriedLibraryPath } from "~/shared/design-system/lib";
 
 import { COACH_TRAINING_PATH } from "~/bounded-contexts/programs/exercise-library/public/paths";
 
-const libraryReturnStateSchema = z.object({
-  library: z.string().startsWith("?"),
-});
-
-export type LibraryReturnState = z.infer<typeof libraryReturnStateSchema>;
-
-export function libraryReturnState(search: string): LibraryReturnState {
-  return { library: search };
-}
+export {
+  libraryReturnState,
+  type LibraryReturnState,
+} from "~/shared/design-system/lib";
 
 export function libraryReturnPath(state: unknown): string {
-  const carried = libraryReturnStateSchema.safeParse(state);
-
-  return carried.success
-    ? `${COACH_TRAINING_PATH}${carried.data.library}`
-    : COACH_TRAINING_PATH;
+  return carriedLibraryPath(state, {
+    fallback: COACH_TRAINING_PATH,
+    library: COACH_TRAINING_PATH,
+  });
 }
 
 export function returnPathAfterSave(

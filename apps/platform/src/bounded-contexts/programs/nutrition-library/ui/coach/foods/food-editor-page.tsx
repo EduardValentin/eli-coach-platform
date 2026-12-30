@@ -1,4 +1,8 @@
-import { useSaveFetcher, type SaveOutcome } from "~/shared/design-system/lib";
+import {
+  useSaveFetcher,
+  useStateCarriedByInAppNavigation,
+  type SaveOutcome,
+} from "~/shared/design-system/lib";
 import {
   PortalBackLink,
   PortalPageHeader,
@@ -29,8 +33,8 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
 import {
+  libraryReturnPath,
   returnPathAfterSave,
-  useLibraryPathCarriedByInAppNavigation,
 } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 
 import {
@@ -75,8 +79,10 @@ export default function FoodEditorRoute() {
 function FoodEditor({ editor }: { editor: FoodEditorView }) {
   const { food, tags } = editor;
   const navigate = useNavigate();
-  const libraryPath =
-    useLibraryPathCarriedByInAppNavigation(COACH_NUTRITION_PATH);
+  const libraryPath = libraryReturnPath(
+    useStateCarriedByInAppNavigation(),
+    COACH_NUTRITION_PATH,
+  );
   const takenNames = useRef<readonly string[]>(editor.otherNames);
   const sentName = useRef("");
   const [resolver] = useState(() =>

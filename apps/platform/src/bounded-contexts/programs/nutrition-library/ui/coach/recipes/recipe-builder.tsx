@@ -2,6 +2,7 @@ import {
   cn,
   useIsDesktopViewport,
   useSaveFetcher,
+  useStateCarriedByInAppNavigation,
   type SaveOutcome,
 } from "~/shared/design-system/lib";
 import { toast } from "~/shared/design-system/toast";
@@ -31,8 +32,8 @@ import {
   type RecipeProblems,
 } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import {
+  libraryReturnPath,
   returnPathAfterSave,
-  useLibraryPathCarriedByInAppNavigation,
 } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 
 import {
@@ -271,8 +272,10 @@ function RecipeWorkspace({ view }: RecipeBuilderProps) {
   const { recipe, offeredFoods, placedFoods, tags } = view;
   const foods = [...offeredFoods, ...placedFoods];
   const headingId = useId();
-  const libraryPath =
-    useLibraryPathCarriedByInAppNavigation(COACH_RECIPES_PATH);
+  const libraryPath = libraryReturnPath(
+    useStateCarriedByInAppNavigation(),
+    COACH_RECIPES_PATH,
+  );
   const takenNames = useRef<readonly string[]>(view.otherNames);
   const library = useLibraryDrawer();
   const [resolver] = useState(() =>
