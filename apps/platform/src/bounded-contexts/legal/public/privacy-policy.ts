@@ -2,7 +2,7 @@ import { EVOA_FITNESS_PRIVACY_EMAIL } from "~/shared/brand";
 
 import type { LegalDocument, LegalLink } from "./legal-document";
 
-export const PRIVACY_POLICY_VERSION = "2.5";
+export const PRIVACY_POLICY_VERSION = "2.6";
 export const WAITLIST_MARKETING_CONSENT_VERSION = "1.1";
 
 export const WAITLIST_MARKETING_CONSENT = {
@@ -115,7 +115,7 @@ const privacyPageLink = {
 export const PRIVACY_POLICY = {
   id: "privacy-policy",
   version: PRIVACY_POLICY_VERSION,
-  effectiveDate: "2026-12-29",
+  effectiveDate: "2026-12-30",
   title: "Privacy Policy",
   description:
     "How Evoa Fitness handles personal data for its public website, coaching waitlist, digital Store, and 1-on-1 coaching platform.",
@@ -127,7 +127,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.5, effective 29 December 2026.",
+            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.6, effective 30 December 2026.",
           ],
         },
         {
@@ -181,7 +181,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Waitlist",
               description: [
-                "A normalized email address, offer and campaign, pricing eligibility (whether the signup qualified for reduced launch pricing), first-submission and resubmission times, Privacy Policy version, marketing-consent statement version, and consent time.",
+                "A normalized email address, offer and campaign, pricing eligibility (whether the signup qualified for reduced launch pricing), first-submission and resubmission times, Privacy Policy version, marketing-consent statement version, consent time, and any campaign tags in the link that brought you to the website (source, medium, campaign, content and term).",
               ],
             },
             {
@@ -311,6 +311,14 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
+            "If the link that brought you to the website carried campaign tags, Evoa Fitness records them with your first submission, to know which ad or post led to it, on the basis of legitimate interests under ",
+            gdprLegitimateInterestsLink,
+            ".",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
             "Those emails may cover coaching availability, Evoa Fitness launches and news, digital resources, fitness and nutrition content, and occasional promotional offers. Evoa Fitness must obtain new consent before using the address for a materially different marketing purpose.",
           ],
         },
@@ -325,7 +333,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Submitting the same email again for the same active offer refreshes the consent evidence and retention period. It does not create another waitlist entry, consume another reduced-price place, or change the existing pricing eligibility. A repeat submission of an unconfirmed email sends a new confirmation link, and a repeat submission of a confirmed email sends nothing.",
+            "Submitting the same email again for the same active offer refreshes the consent evidence and retention period. It does not create another waitlist entry, consume another reduced-price place, or change the existing pricing eligibility or campaign tags. A repeat submission of an unconfirmed email sends a new confirmation link, and a repeat submission of a confirmed email sends nothing.",
           ],
         },
       ],
@@ -615,7 +623,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Evoa Fitness also records how the public pages are used: how long a page stays open in view, which sections of the home page are reached and for how long, when the waitlist form is started and sent, and when a waitlist email address is confirmed. These signals do not include what you type into a form.",
+            "Evoa Fitness also records how the public pages are used: how long a page stays open in view, which sections of the home page are reached and for how long, when the waitlist form is started and sent, when a waitlist email address is confirmed, and when free Store resources are requested and which ones. These signals do not include what you type into a form.",
           ],
         },
         {
