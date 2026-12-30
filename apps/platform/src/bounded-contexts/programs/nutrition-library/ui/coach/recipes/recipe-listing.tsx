@@ -14,7 +14,7 @@ import {
 import { EmptyState, NoMatches } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { ChefHat } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
@@ -100,6 +100,7 @@ type RecipeListingControls = {
 export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
   const listing = useRecipeListingParams(tags);
   const { selection, sort } = listing;
+  const searchField = useRef<HTMLInputElement>(null);
   const matching = sortRecipes(
     recipes.filter((recipe) => selection.matches(recipe)),
     sort,
@@ -108,6 +109,11 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
     page: listing.page,
     perPage: RECIPES_PER_PAGE,
   });
+
+  const clearFilters = () => {
+    listing.clearFilters();
+    searchField.current?.focus();
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -142,6 +148,7 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
               className="w-full sm:w-72 md:w-64"
               onChange={(event) => listing.typeSearch(event.target.value)}
               placeholder="Search by name"
+              ref={searchField}
               value={listing.searchText}
             />
             <SortControl
@@ -163,10 +170,7 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
         />
       )}
       {recipes.length > 0 && matching.length === 0 && (
-        <NoMatches
-          onClearFilters={listing.clearFilters}
-          title="No recipes match"
-        />
+        <NoMatches onClearFilters={clearFilters} title="No recipes match" />
       )}
       {matching.length > 0 && (
         <RecipeGrid

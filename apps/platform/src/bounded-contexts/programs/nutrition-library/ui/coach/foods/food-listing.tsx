@@ -9,7 +9,7 @@ import {
 import { EmptyState, NoMatches } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { Utensils } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import {
@@ -68,6 +68,7 @@ export function FoodListing({
 }: FoodListingProps) {
   const listing = useFoodListingParams();
   const { selection, sort } = listing;
+  const searchField = useRef<HTMLInputElement>(null);
   const matching = sortFoods(
     foods.filter((food) => selection.matches(food)),
     sort,
@@ -76,6 +77,11 @@ export function FoodListing({
     page: listing.page,
     perPage: FOODS_PER_PAGE,
   });
+
+  const clearFilters = () => {
+    listing.clearFilters();
+    searchField.current?.focus();
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -100,6 +106,7 @@ export function FoodListing({
             className="w-full sm:w-72"
             onChange={(event) => listing.typeSearch(event.target.value)}
             placeholder="Search by name"
+            ref={searchField}
             value={listing.searchText}
           />
         }
@@ -115,10 +122,7 @@ export function FoodListing({
               title="No foods yet"
             />
           ) : (
-            <NoMatches
-              onClearFilters={listing.clearFilters}
-              title="No foods match"
-            />
+            <NoMatches onClearFilters={clearFilters} title="No foods match" />
           )
         }
         foods={listPage.items}

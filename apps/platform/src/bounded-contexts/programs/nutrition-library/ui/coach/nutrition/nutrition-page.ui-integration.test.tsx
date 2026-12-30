@@ -684,6 +684,19 @@ describe("Foods tab listing", () => {
     });
   });
 
+  it("moves her focus to the search field when Clear filters goes away", async () => {
+    // arrange
+    const { user } = await renderFoods(TWELVE_FOODS, "?q=zzz");
+    screen.getByRole("button", { name: "Clear filters" }).focus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(searchBox()).toHaveFocus();
+  });
+
   it("offers nothing to clear when the library has no foods, whatever the address names", async () => {
     // arrange, act
     await renderFoods([], "?category=protein&q=oats");
@@ -1290,6 +1303,19 @@ describe("Recipes tab listing", () => {
       sort: "calories",
       dir: "desc",
     });
+  });
+
+  it("moves her focus to the search field when Clear filters goes away", async () => {
+    // arrange
+    const { user } = await renderRecipes({ search: "&q=zzz" });
+    screen.getByRole("button", { name: "Clear filters" }).focus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(recipeSearchBox()).toHaveFocus();
   });
 
   it("offers nothing to clear when the library has no recipes, whatever the address names", async () => {
