@@ -8,13 +8,7 @@ import {
 } from "~/shared/design-system/filters";
 import {
   pageOf,
-  parsePage,
-  parseSort,
-  pathForPageOf,
-  setParamOrDelete,
   setParamUnlessDefault,
-  sortParams,
-  useSearchParamsWriter,
   useTypedSearchText,
   type SortChoice,
 } from "~/shared/design-system/lib";
@@ -22,7 +16,6 @@ import { EmptyState } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { ChefHat } from "lucide-react";
 import type { ReactNode } from "react";
-import { useLocation } from "react-router";
 
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import {
@@ -36,6 +29,7 @@ import {
   type RecipeSortKey,
 } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import { TAG_FAMILY_LABELS } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
+import { useListingAddress } from "~/bounded-contexts/programs/nutrition-library/ui/shared/use-listing-address";
 
 import { RecipeGrid } from "./recipe-grid";
 import {
@@ -211,8 +205,11 @@ function TagFilters({ onChoose, recipes, selection, tags }: TagFiltersProps) {
 function useRecipeListingParams(
   tags: readonly NutritionTagView[],
 ): RecipeListingControls {
-  const { pathname } = useLocation();
-  const { replaceSearchParams, searchParams } = useSearchParamsWriter();
+  const { reviseFromFirstPage, searchParams, ...address } = useListingAddress({
+    filterParams: RECIPE_FILTER_PARAMS,
+    listingParams: RECIPE_LISTING_PARAMS,
+    sortRule: RECIPE_SORT_RULE,
+  });
   const selection = RecipeSelection.parse(
     {
       calorieBand: searchParams.get(RECIPE_LISTING_PARAMS.calorieBand),
@@ -221,17 +218,6 @@ function useRecipeListingParams(
     },
     tags,
   );
-  const sort = parseSort(
-    RECIPE_SORT_RULE,
-    searchParams.get(RECIPE_LISTING_PARAMS.sort),
-    searchParams.get(RECIPE_LISTING_PARAMS.direction),
-  );
-
-  const reviseFromFirstPage = (revise: (params: URLSearchParams) => void) =>
-    replaceSearchParams((params) => {
-      params.delete(RECIPE_LISTING_PARAMS.page);
-      revise(params);
-    });
 
   const chooseSelection = (next: RecipeSelection) =>
     reviseFromFirstPage((params) => {
@@ -253,35 +239,15 @@ function useRecipeListingParams(
     chooseSelection(selection.withQuery(query)),
   );
 
-  const chooseSort = (next: SortChoice<RecipeSortKey>) => {
-    const chosen = sortParams(RECIPE_SORT_RULE, next);
-
-    reviseFromFirstPage((params) => {
-      setParamOrDelete(params, RECIPE_LISTING_PARAMS.sort, chosen.sort);
-      setParamOrDelete(params, RECIPE_LISTING_PARAMS.direction, chosen.dir);
-    });
-  };
-
-  const clearFilters = () =>
-    reviseFromFirstPage((params) => {
-      for (const param of Object.values(RECIPE_FILTER_PARAMS)) {
-        params.delete(param);
-      }
-    });
-
   return {
     chooseSelection,
-    chooseSort,
-    clearFilters,
-    page: parsePage(searchParams.get(RECIPE_LISTING_PARAMS.page)),
-    pathForPage: (page) =>
-      pathForPageOf(
-        { pageParam: RECIPE_LISTING_PARAMS.page, pathname, searchParams },
-        page,
-      ),
+    chooseSort: address.writeSort,
+    clearFilters: address.clearFilters,
+    page: address.page,
+    pathForPage: address.pathForPage,
     searchText: typedSearch.text,
     selection,
-    sort,
+    sort: address.sort,
     typeSearch: typedSearch.type,
   };
 }
