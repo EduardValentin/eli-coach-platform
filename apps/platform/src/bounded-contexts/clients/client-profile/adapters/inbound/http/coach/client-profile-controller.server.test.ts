@@ -56,7 +56,7 @@ const IDENTITY_VIEW = {
   phone: "+40712345678",
 };
 
-const COACHING: CoachingFactsSnapshot = {
+const EDITED_COACHING: Omit<CoachingFactsSnapshot, "allergens"> = {
   heightCm: 168,
   trainingDays: 3,
   sessionMinutes: 60,
@@ -69,6 +69,11 @@ const COACHING: CoachingFactsSnapshot = {
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
   dietaryRestrictions: "None",
+};
+
+const COACHING: CoachingFactsSnapshot = {
+  ...EDITED_COACHING,
+  allergens: null,
 };
 
 const SEEDED_READING: ClientProfileReading = {
@@ -205,7 +210,7 @@ describe("ClientProfileController save", () => {
 
     // act
     const response = await clientProfileController.save(
-      saveArgs({ coaching: COACHING, coachNotes: "Moved to mornings." }),
+      saveArgs({ coaching: EDITED_COACHING, coachNotes: "Moved to mornings." }),
       CLIENT_ID,
     );
 
@@ -214,7 +219,7 @@ describe("ClientProfileController save", () => {
     expect(await response.json()).toEqual({ status: "saved" });
     expect(updateClientProfile).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
-      edit: { coaching: COACHING, coachNotes: "Moved to mornings." },
+      edit: { coaching: EDITED_COACHING, coachNotes: "Moved to mornings." },
     });
   });
 
@@ -235,7 +240,7 @@ describe("ClientProfileController save", () => {
 
       // act
       const response = await clientProfileController.save(
-        saveArgs({ coaching: COACHING, coachNotes: null }),
+        saveArgs({ coaching: EDITED_COACHING, coachNotes: null }),
         CLIENT_ID,
       );
 
@@ -251,7 +256,10 @@ describe("ClientProfileController save", () => {
 
     // act
     const response = await clientProfileController.save(
-      saveArgs({ coaching: { ...COACHING, level: "elite" }, coachNotes: null }),
+      saveArgs({
+        coaching: { ...EDITED_COACHING, level: "elite" },
+        coachNotes: null,
+      }),
       CLIENT_ID,
     );
 
@@ -266,7 +274,7 @@ describe("ClientProfileController save", () => {
 
     // act
     const response = await clientProfileController.save(
-      saveArgs({ coaching: COACHING, coachNotes: null }),
+      saveArgs({ coaching: EDITED_COACHING, coachNotes: null }),
       "not-a-uuid",
     );
 
@@ -283,7 +291,7 @@ describe("ClientProfileController save", () => {
     const thrown = await captureThrown(() =>
       clientProfileController.save(
         saveArgs(
-          { coaching: COACHING, coachNotes: null },
+          { coaching: EDITED_COACHING, coachNotes: null },
           { session: CLIENT_SESSION },
         ),
         CLIENT_ID,

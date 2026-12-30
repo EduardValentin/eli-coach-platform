@@ -29,6 +29,7 @@ const PROFILE = ClientProfile.reconstitute({
     activityLevel: null,
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   coachNotes: null,
   coachingSeededAt: SEEDED_AT,

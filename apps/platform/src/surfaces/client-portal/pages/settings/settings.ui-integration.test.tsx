@@ -91,6 +91,7 @@ const APPROVED_PROFILE: OwnClientProfileView = {
     activityLevel: "Lightly active",
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   preferences: APPROVED_SETTINGS,
 };

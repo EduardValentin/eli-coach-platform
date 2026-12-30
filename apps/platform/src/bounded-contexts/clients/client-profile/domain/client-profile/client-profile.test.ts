@@ -24,6 +24,7 @@ const COACHING: CoachingFactsSnapshot = {
   activityLevel: "Lightly active",
   cycleMode: "adapted",
   dietaryRestrictions: "None",
+  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 
 const SHARED: SharedCoachingFacts = {
@@ -134,6 +135,21 @@ describe("ClientProfile#editCoachFacts", () => {
         updatedAt: NOW,
       },
     );
+  });
+
+  it("keeps her recorded allergens when the coach edits her other facts", () => {
+    // arrange
+    const profile = ClientProfile.reconstitute(SEEDED);
+    const { allergens, ...coaching } = COACHING;
+
+    // act
+    const outcome = profile.editCoachFacts({ coaching, coachNotes: null }, NOW);
+
+    // assert
+    expect(
+      outcome.status === "edited" &&
+        outcome.profile.toSnapshot().coaching?.allergens,
+    ).toEqual(allergens);
   });
 
   it("clears the notes when the coach empties them", () => {

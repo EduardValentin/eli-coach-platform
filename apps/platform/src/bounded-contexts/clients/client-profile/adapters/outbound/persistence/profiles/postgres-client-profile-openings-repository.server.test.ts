@@ -31,12 +31,12 @@ const SEED: CoachingSeed = {
     activityLevel: "Mostly sitting",
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
   },
   preferences: {
     preferredCheckInWeekday: "monday",
     preferredChannel: "email",
   },
-  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 
 describe("openClientProfile", () => {
@@ -158,7 +158,7 @@ describe("seedCoaching", () => {
     // act
     await seedCoaching(transaction.client, {
       clientId: CLIENT_ID,
-      seed: { ...SEED, allergens: null },
+      seed: { ...SEED, coaching: { ...SEED.coaching, allergens: null } },
       at: APPROVED_AT,
     });
 

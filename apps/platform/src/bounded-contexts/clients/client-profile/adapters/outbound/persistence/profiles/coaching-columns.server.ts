@@ -16,12 +16,19 @@ export type CoachingColumns = Pick<
   | "activityLevel"
   | "cycleMode"
   | "dietaryRestrictions"
+  | "allergens"
+  | "allergensInOwnWords"
 >;
 
 export function coachingColumnsOf(
   coaching: CoachingFactsSnapshot,
 ): CoachingColumns {
-  const { trainingDays, ...facts } = coaching;
+  const { trainingDays, allergens, ...facts } = coaching;
 
-  return { ...facts, trainingDaysPerWeek: trainingDays };
+  return {
+    ...facts,
+    trainingDaysPerWeek: trainingDays,
+    allergens: allergens?.known ?? null,
+    allergensInOwnWords: allergens?.inOwnWords ?? null,
+  };
 }

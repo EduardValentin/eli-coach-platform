@@ -21,7 +21,7 @@ export type ClientProfileSnapshot = {
 };
 
 export type CoachProfileEdit = {
-  coaching: CoachingFactsEntry;
+  coaching: Omit<CoachingFactsEntry, "allergens">;
   coachNotes: string | null;
 };
 
@@ -84,12 +84,17 @@ export class ClientProfile {
   }
 
   editCoachFacts(edit: CoachProfileEdit, now: Date): ClientProfileEditResult {
-    if (!this.snapshot.coaching) {
+    const { coaching } = this.snapshot;
+
+    if (!coaching) {
       return { status: "not-seeded" };
     }
 
     return this.editedWith({
-      factsResult: CoachingFacts.of(edit.coaching),
+      factsResult: CoachingFacts.of({
+        ...edit.coaching,
+        allergens: coaching.allergens,
+      }),
       coachNotes: edit.coachNotes?.trim() || null,
       now,
     });
@@ -125,7 +130,14 @@ export class ClientProfile {
 
     return {
       ...this.snapshot,
-      coaching: coaching && { ...coaching, equipment: [...coaching.equipment] },
+      coaching: coaching && {
+        ...coaching,
+        equipment: [...coaching.equipment],
+        allergens: coaching.allergens && {
+          known: [...coaching.allergens.known],
+          inOwnWords: [...coaching.allergens.inOwnWords],
+        },
+      },
     };
   }
 

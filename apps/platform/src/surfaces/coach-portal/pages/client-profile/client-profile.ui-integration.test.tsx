@@ -79,6 +79,7 @@ const APPROVED: ClientProfileView = {
     activityLevel: "Lightly active",
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   coachNotes: "Prefers mornings.",
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },

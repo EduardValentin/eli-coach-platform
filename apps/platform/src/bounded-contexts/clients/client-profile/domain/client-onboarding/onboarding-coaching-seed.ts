@@ -178,11 +178,11 @@ export function coachingSeedOf(
     activityLevel: oneOf(ACTIVITY_LEVELS, goal.lifestyleActivityLevel),
     cycleMode: cycleModeOf(answers, gender) ?? "general",
     dietaryRestrictions: dietaryRestrictionsOf(lifestyle),
+    allergens: allergensOf(lifestyle),
   });
 
   return {
     coaching: coaching.toSnapshot(),
     preferences: preferencesOf(lifestyle),
-    allergens: allergensOf(lifestyle),
   };
 }

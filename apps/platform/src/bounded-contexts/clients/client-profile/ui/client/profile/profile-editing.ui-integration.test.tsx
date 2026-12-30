@@ -75,6 +75,7 @@ const APPROVED: OwnClientProfileView = {
     activityLevel: "Lightly active",
     cycleMode: "adapted",
     dietaryRestrictions: "Lactose",
+    allergens: null,
   },
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },
 };

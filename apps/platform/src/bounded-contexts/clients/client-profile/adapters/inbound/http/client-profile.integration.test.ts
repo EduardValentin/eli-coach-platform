@@ -273,6 +273,26 @@ describe("client profile integration", () => {
       );
     });
 
+    it("leaves her recorded allergens alone when she saves her shared facts", async () => {
+      // arrange
+      const clientId = await approvedClient();
+
+      // act
+      const saved = await profiles.putJson(OWNER, OWN_PROFILE_API, {
+        facts: SHARED_FACTS,
+      });
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toEqual(
+        expect.objectContaining({
+          heightCm: "166.5",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
+        }),
+      );
+    });
+
     it("refuses her shared facts before her answers are approved", async () => {
       // arrange
       await submittedClient();
