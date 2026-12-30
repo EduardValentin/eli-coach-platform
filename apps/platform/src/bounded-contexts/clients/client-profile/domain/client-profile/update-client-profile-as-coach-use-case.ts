@@ -1,6 +1,7 @@
 import type { ClockPort } from "../clock-port";
 
 import type { ClientProfileProblems, CoachProfileEdit } from "./client-profile";
+import type { ClientProfileIncidentsPort } from "./client-profile-incidents-port";
 import type { ClientProfilesPort } from "./client-profiles-port";
 
 type UpdateClientProfileAsCoachCommand = {
@@ -20,6 +21,7 @@ type UpdateClientProfileAsCoachUseCaseOptions = {
     ClientProfilesPort,
     "findByClientId" | "saveCoachFacts"
   >;
+  clientProfileIncidentsPort: ClientProfileIncidentsPort;
   clockPort: ClockPort;
 };
 
@@ -52,6 +54,12 @@ export class UpdateClientProfileAsCoachUseCase {
       profile: outcome.profile,
       expectedUpdatedAt: profile.toSnapshot().updatedAt,
     });
+
+    if (saved === "saved" && !profile.holdsSameAllergensAs(outcome.profile)) {
+      this.options.clientProfileIncidentsPort.clientAllergensChanged({
+        clientId: command.clientId,
+      });
+    }
 
     return { status: saved };
   }

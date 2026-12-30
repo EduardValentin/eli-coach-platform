@@ -20,6 +20,7 @@ const FACTS: CoachingFactsSnapshot = {
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
   dietaryRestrictions: "Vegetarian",
+  allergens: null,
 };
 
 describe("CoachingFacts.of", () => {

@@ -79,12 +79,12 @@ describe("coachingSeedOf", () => {
         activityLevel: "Mostly sitting",
         cycleMode: "adapted",
         dietaryRestrictions: "Vegetarian",
+        allergens: null,
       },
       preferences: {
         preferredCheckInWeekday: "monday",
         preferredChannel: "whatsapp",
       },
-      allergens: null,
     });
   });
 
@@ -324,7 +324,7 @@ describe("coachingSeedOf", () => {
       const seed = coachingSeedOf(answers, "female");
 
       // assert
-      expect(seed.allergens).toEqual({
+      expect(seed.coaching.allergens).toEqual({
         known: ["peanuts", "milk"],
         inOwnWords: ["kiwi"],
       });
@@ -348,7 +348,7 @@ describe("coachingSeedOf", () => {
       const seed = coachingSeedOf(answers, "female");
 
       // assert
-      expect(seed.allergens).toEqual({ known: [], inOwnWords: [] });
+      expect(seed.coaching.allergens).toEqual({ known: [], inOwnWords: [] });
     },
   );
 
@@ -380,7 +380,7 @@ describe("coachingSeedOf", () => {
       const seed = coachingSeedOf(answers, "female");
 
       // assert
-      expect(seed.allergens).toBeNull();
+      expect(seed.coaching.allergens).toBeNull();
     },
   );
 });

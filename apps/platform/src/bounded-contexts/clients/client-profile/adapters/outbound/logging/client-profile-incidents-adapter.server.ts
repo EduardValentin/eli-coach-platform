@@ -1,5 +1,6 @@
 import type {
   ClientAvatarIncidentsPort,
+  ClientProfileIncidentsPort,
   MeasurementIncidentsPort,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import type { ClientOnboardingIncidentsPort } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
@@ -8,10 +9,20 @@ import type { LoggerPort } from "~/shared/logging/logger-port.server";
 export class ClientProfileIncidentsAdapter
   implements
     ClientAvatarIncidentsPort,
+    ClientProfileIncidentsPort,
     MeasurementIncidentsPort,
     ClientOnboardingIncidentsPort
 {
   constructor(private readonly loggerPort: LoggerPort) {}
+
+  clientAllergensChanged({
+    clientId,
+  }: Parameters<ClientProfileIncidentsPort["clientAllergensChanged"]>[0]) {
+    this.loggerPort.info("Client allergens changed.", {
+      clientId,
+      eventCategory: "client_allergens_changed",
+    });
+  }
 
   clientAvatarFileOrphaned({
     clientId,

@@ -161,6 +161,7 @@ test(
       "Lifestyle activity level": "Mostly sitting",
       "Cycle mode": "Adapted to symptoms",
       "Dietary restrictions": "None",
+      "Food allergens": "Milk, kiwi",
     });
 
     // act

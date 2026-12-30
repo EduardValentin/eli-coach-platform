@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { ClientCoaching } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
+import {
+  ClientCoaching,
+  ReadClientAllergensUseCase,
+} from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
   ReadClientCoachingUseCase,
   ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
-import { ClientProfile } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
+import {
+  ClientProfile,
+  type ClientAllergens,
+} from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 import { ClientCoachingFacadeAdapter } from "./client-coaching-facade-adapter.server";
@@ -29,6 +35,7 @@ const PROFILE = ClientProfile.reconstitute({
     activityLevel: null,
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   coachNotes: null,
   coachingSeededAt: SEEDED_AT,
@@ -64,12 +71,22 @@ const CYCLE_FACTS = {
   cycleLengthDays: 29,
 };
 
+function profileWithAllergens(allergens: ClientAllergens): ClientProfile {
+  const snapshot = PROFILE.toSnapshot();
+
+  return ClientProfile.reconstitute({
+    ...snapshot,
+    coaching: snapshot.coaching && { ...snapshot.coaching, allergens },
+  });
+}
+
 function clientCoachingFacadeAdapterOver(
   coaching: ClientCoaching,
   nutritionFacts: object = NUTRITION_FACTS,
 ) {
   const savedEquipment: unknown[] = [];
   const steps: string[] = [];
+  const stored: { profile: ClientProfile | null } = { profile: PROFILE };
   const recordingUnitOfWork: UnitOfWork = async (work) => {
     steps.push("unit of work opened");
     const result = await work();
@@ -80,6 +97,15 @@ function clientCoachingFacadeAdapterOver(
 
   return {
     clientCoachingFacadeAdapter: new ClientCoachingFacadeAdapter({
+      readClientAllergensUseCase: new ReadClientAllergensUseCase({
+        clientProfilesPort: {
+          findByClientId: async (clientId) => {
+            steps.push(`profile read for ${clientId}`);
+
+            return stored.profile;
+          },
+        },
+      }),
       readClientCoachingUseCase: {
         execute: async () => coaching,
       } as unknown as ReadClientCoachingUseCase,
@@ -108,6 +134,7 @@ function clientCoachingFacadeAdapterOver(
     }),
     savedEquipment,
     steps,
+    stored,
   };
 }
 
@@ -257,6 +284,61 @@ describe("ClientCoachingFacadeAdapter.cycleFactsOf", () => {
       "cycle facts read for client-1",
       "unit of work closed",
     ]);
+  });
+});
+
+describe("ClientCoachingFacadeAdapter.allergensOf", () => {
+  it("answers her listed allergens and her own words apart, inside one unit of work", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter, steps, stored } =
+      clientCoachingFacadeAdapterOver(
+        ClientCoaching.of({
+          clientId: "client-1",
+          answersApprovedAt: SEEDED_AT,
+          profile: PROFILE,
+        }),
+      );
+    stored.profile = profileWithAllergens({
+      known: ["milk", "tree-nuts"],
+      inOwnWords: ["kiwi"],
+    });
+
+    // act
+    const dto = await clientCoachingFacadeAdapter.allergensOf("client-1");
+
+    // assert
+    expect(dto).toEqual({
+      clientId: "client-1",
+      status: "recorded",
+      known: ["milk", "tree-nuts"],
+      inOwnWords: ["kiwi"],
+    });
+    expect(steps).toEqual([
+      "unit of work opened",
+      "profile read for client-1",
+      "unit of work closed",
+    ]);
+  });
+
+  it("answers what her profile holds now, not what it held before", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter, stored } =
+      clientCoachingFacadeAdapterOver(
+        ClientCoaching.of({
+          clientId: "client-1",
+          answersApprovedAt: SEEDED_AT,
+          profile: PROFILE,
+        }),
+      );
+    const before = await clientCoachingFacadeAdapter.allergensOf("client-1");
+    stored.profile = profileWithAllergens({ known: [], inOwnWords: [] });
+
+    // act
+    const after = await clientCoachingFacadeAdapter.allergensOf("client-1");
+
+    // assert
+    expect(before).toEqual({ clientId: "client-1", status: "not-asked" });
+    expect(after).toEqual({ clientId: "client-1", status: "none" });
   });
 });
 

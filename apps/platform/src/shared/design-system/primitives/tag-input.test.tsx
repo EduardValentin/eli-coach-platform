@@ -192,6 +192,57 @@ describe("TagInput suggestions", () => {
   });
 });
 
+describe("TagInput returned to with unfinished text", () => {
+  async function renderWithUnfinishedTextLeft() {
+    const user = userEvent.setup();
+    render(<ListOnlyField />);
+    await user.type(tagsField(), "mol");
+    await user.tab();
+
+    return user;
+  }
+
+  it("keeps the suggestions closed when focus returns, so they cover no message under the field", async () => {
+    // arrange
+    await renderWithUnfinishedTextLeft();
+
+    // act
+    act(() => tagsField().focus());
+
+    // assert
+    expect(tagsField()).toHaveFocus();
+    expect(tagsField()).toHaveValue("mol");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { asks: "types on", key: "l" },
+    { asks: "presses an arrow key", key: "{ArrowDown}" },
+  ])("suggests again once she $asks", async ({ key }) => {
+    // arrange
+    const user = await renderWithUnfinishedTextLeft();
+    act(() => tagsField().focus());
+
+    // act
+    await user.keyboard(key);
+
+    // assert
+    expect(suggestionNames()).toEqual(["Molluscs"]);
+  });
+
+  it("suggests again once she presses the field's frame", async () => {
+    // arrange
+    await renderWithUnfinishedTextLeft();
+
+    // act
+    fireEvent.mouseDown(screen.getByRole("presentation"));
+
+    // assert
+    expect(tagsField()).toHaveFocus();
+    expect(suggestionNames()).toEqual(["Molluscs"]);
+  });
+});
+
 describe("TagInput related words", () => {
   it("finds a tag by a related word in any casing and shows the tag's own name", async () => {
     // arrange

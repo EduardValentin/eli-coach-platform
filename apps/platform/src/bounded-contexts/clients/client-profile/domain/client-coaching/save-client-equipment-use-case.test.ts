@@ -27,6 +27,7 @@ const SEEDED: ClientProfileSnapshot = {
     activityLevel: null,
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   coachNotes: "Prefers mornings.",
   coachingSeededAt: SEEDED_AT,

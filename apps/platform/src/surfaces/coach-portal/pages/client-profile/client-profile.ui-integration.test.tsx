@@ -45,6 +45,10 @@ const COACHING_URL = `http://localhost/api/client-profile/coach/${CLIENT_ID}`;
 const AVATAR_URL = `${COACHING_URL}/avatar`;
 const SAVED = "Changes saved";
 const UNSAVED = "Your changes weren't saved. Try again.";
+const NOT_ASKED =
+  "Not asked yet. If she answered in text, it's in Dietary restrictions.";
+const UNFINISHED = "Pick an allergen from the list, or clear this text";
+const NO_ALLERGIES = { known: [], inOwnWords: [] };
 
 const BEFORE_APPROVAL: ClientProfileView = {
   identity: {
@@ -79,6 +83,7 @@ const APPROVED: ClientProfileView = {
     activityLevel: "Lightly active",
     cycleMode: "adapted",
     dietaryRestrictions: "None",
+    allergens: null,
   },
   coachNotes: "Prefers mornings.",
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },
@@ -134,6 +139,9 @@ describe("the coach's client profile page", () => {
       ),
     ).toBeInTheDocument();
     expect(within(coaching).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(coaching).queryByRole("combobox", { name: "Food allergens" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Preferences" }),
     ).not.toBeInTheDocument();
@@ -360,6 +368,7 @@ describe("the coach's client profile page", () => {
           sessionMinutes: 60,
           trainingDays: 3,
           trainingPlace: "Gym",
+          allergens: null,
         },
         coachNotes: "Prefers mornings.",
       },
@@ -454,6 +463,306 @@ describe("the coach's client profile page", () => {
     // assert
     expect(await screen.findByText(UNSAVED)).toBeInTheDocument();
     expect(notes).toHaveValue("Prefers mornings. Works nights.");
+  });
+});
+
+describe("her food allergens on the coach's profile page", () => {
+  it("shows her allergens and saves what the coach changes", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: withAllergens({ known: ["peanuts"], inOwnWords: ["kiwi"] }),
+    });
+    const shown = chosenAllergens();
+
+    // act
+    await user.type(allergensField(), "Sesame{Enter}");
+    await user.click(
+      within(coachingCard()).getByRole("button", { name: "Remove kiwi" }),
+    );
+    await user.click(saveCoaching());
+
+    // assert
+    expect(shown).toEqual(["Peanuts", "kiwi"]);
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([["Peanuts", "Sesame"]]);
+    expect(noAllergies()).not.toBeChecked();
+  });
+
+  it("sits between her dietary restrictions and the coach's notes", async () => {
+    // arrange, act
+    await renderProfilePage({ profile: APPROVED });
+
+    // assert
+    const dietary = within(coachingCard()).getByRole("textbox", {
+      name: /^Dietary restrictions/,
+    });
+    const notes = within(coachingCard()).getByRole("textbox", {
+      name: /^Coach notes/,
+    });
+    expect(comesBefore(dietary, allergensField())).toBe(true);
+    expect(comesBefore(allergensField(), notes)).toBe(true);
+  });
+
+  it("records no allergies", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({ profile: APPROVED });
+
+    // act
+    await user.click(noAllergies());
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([[]]);
+    expect(noAllergies()).toBeChecked();
+    expect(allergensField()).not.toHaveAccessibleDescription();
+  });
+
+  it("saves a man's allergens and keeps his stored cycle mode", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: {
+        ...APPROVED,
+        identity: { ...APPROVED.identity, gender: "male" },
+      },
+    });
+
+    // act
+    await user.click(noAllergies());
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves).toEqual([
+      expect.objectContaining({
+        coaching: expect.objectContaining({
+          allergens: [],
+          cycleMode: "adapted",
+        }),
+      }),
+    ]);
+  });
+
+  it("shows listed allergens before own words once saved", async () => {
+    // arrange
+    recordCoachingSaves();
+    const user = await renderProfilePage({ profile: APPROVED });
+
+    // act
+    await user.type(allergensField(), "kiwi{Enter}Milk{Enter}");
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(chosenAllergens()).toEqual(["Milk", "kiwi"]);
+  });
+
+  it("reads not asked yet, and says where an earlier answer is", async () => {
+    // arrange, act
+    await renderProfilePage({ profile: APPROVED });
+
+    // assert
+    expect(chosenAllergens()).toEqual([]);
+    expect(noAllergies()).not.toBeChecked();
+    expect(allergensField()).toHaveAccessibleDescription(NOT_ASKED);
+  });
+
+  it.each([
+    ["male", "If he answered in text"],
+    ["prefer_not_to_say", "If they answered in text"],
+  ] as const)(
+    "names a client whose gender is %s by pronoun in the hint",
+    async (gender, opening) => {
+      // arrange, act
+      await renderProfilePage({
+        profile: { ...APPROVED, identity: { ...APPROVED.identity, gender } },
+      });
+
+      // assert
+      expect(allergensField()).toHaveAccessibleDescription(
+        `Not asked yet. ${opening}, it's in Dietary restrictions.`,
+      );
+    },
+  );
+
+  it("shows no hint once her allergens or no allergies are recorded", async () => {
+    // arrange, act
+    await renderProfilePage({ profile: withAllergens(NO_ALLERGIES) });
+
+    // assert
+    expect(noAllergies()).toBeChecked();
+    expect(allergensField()).not.toHaveAccessibleDescription();
+  });
+
+  it("goes back to not asked when the last allergen is removed", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: withAllergens({ known: ["milk"], inOwnWords: [] }),
+    });
+
+    // act
+    await user.click(
+      within(coachingCard()).getByRole("button", { name: "Remove Milk" }),
+    );
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([null]);
+    expect(noAllergies()).not.toBeChecked();
+    expect(allergensField()).toHaveAccessibleDescription(NOT_ASKED);
+  });
+
+  it("goes back to not asked when no allergies is unticked", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: withAllergens(NO_ALLERGIES),
+    });
+
+    // act
+    await user.click(noAllergies());
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([null]);
+    expect(allergensField()).toHaveAccessibleDescription(NOT_ASKED);
+  });
+
+  it("clears chips and unfinished text when no allergies is ticked", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({
+      profile: withAllergens({ known: ["peanuts"], inOwnWords: ["kiwi"] }),
+    });
+    await user.type(allergensField(), "ses");
+    await user.click(saveCoaching());
+    await waitFor(() =>
+      expect(allergensField()).toHaveAccessibleDescription(UNFINISHED),
+    );
+
+    // act
+    await user.click(noAllergies());
+
+    // assert
+    expect(noAllergies()).toBeChecked();
+    expect(noAllergies()).toHaveFocus();
+    expect(chosenAllergens()).toEqual([]);
+    expect(allergensField()).toHaveValue("");
+    expect(allergensField()).toBeValid();
+    expect(allergensField()).not.toHaveAccessibleDescription();
+    await user.click(saveCoaching());
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([[]]);
+  });
+
+  it("unticks no allergies when an allergen is added, not while the coach types", async () => {
+    // arrange
+    const user = await renderProfilePage({
+      profile: withAllergens(NO_ALLERGIES),
+    });
+
+    // act
+    await user.type(allergensField(), "mil");
+    const tickedWhileTyping = noAllergies().getAttribute("aria-checked");
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(tickedWhileTyping).toBe("true");
+    expect(chosenAllergens()).toEqual(["Milk"]);
+    expect(noAllergies()).not.toBeChecked();
+  });
+
+  it("blocks the save while text in the field is unfinished", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({ profile: APPROVED });
+
+    // act
+    await user.type(allergensField(), "pea");
+    await user.click(saveCoaching());
+
+    // assert
+    await waitFor(() => expect(allergensField()).toHaveFocus());
+    expect(allergensField()).toBeInvalid();
+    expect(allergensField()).toHaveAccessibleDescription(
+      `${NOT_ASKED} ${UNFINISHED}`,
+    );
+    expect(allergensField()).toHaveValue("pea");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(saves).toEqual([]);
+  });
+
+  it("saves once the unfinished text is cleared", async () => {
+    // arrange
+    const saves = recordCoachingSaves();
+    const user = await renderProfilePage({ profile: APPROVED });
+    await user.type(allergensField(), "Milk{Enter}pea");
+    await user.click(saveCoaching());
+    await waitFor(() => expect(allergensField()).toBeInvalid());
+
+    // act
+    await user.clear(allergensField());
+    const validOnceCleared = allergensField().getAttribute("aria-invalid");
+    await user.click(saveCoaching());
+
+    // assert
+    expect(validOnceCleared).toBe("false");
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(saves.map(allergensIn)).toEqual([["Milk"]]);
+  });
+
+  it("keeps the coach's allergens when the save fails", async () => {
+    // arrange
+    recordJsonRequests("put", COACHING_URL, () =>
+      HttpResponse.json({ error: "changed-meanwhile" }, { status: 409 }),
+    );
+    const user = await renderProfilePage({
+      profile: withAllergens({ known: ["peanuts"], inOwnWords: [] }),
+    });
+
+    // act
+    await user.type(allergensField(), "Kiwi{Enter}");
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(UNSAVED)).toBeInTheDocument();
+    expect(chosenAllergens()).toEqual(["Peanuts", "Kiwi"]);
+    expect(noAllergies()).not.toBeChecked();
+    expect(saveCoaching()).toBeEnabled();
+  });
+
+  it("announces the change", async () => {
+    // arrange
+    const user = await renderProfilePage({ profile: APPROVED });
+    const status = within(coachingCard()).getByRole("status");
+    const announced = [status.textContent];
+
+    // act
+    await user.click(noAllergies());
+    announced.push(status.textContent);
+    await user.type(allergensField(), "Milk{Enter}kiwi{Enter}");
+    announced.push(status.textContent);
+    await user.click(
+      within(coachingCard()).getByRole("button", { name: "Remove Milk" }),
+    );
+    await user.click(
+      within(coachingCard()).getByRole("button", { name: "Remove kiwi" }),
+    );
+    announced.push(status.textContent);
+
+    // assert
+    expect(announced).toEqual([
+      "",
+      "Food allergens: No allergies",
+      "Food allergens: Milk, kiwi",
+      "Food allergens: Not asked yet",
+    ]);
   });
 });
 
@@ -574,6 +883,64 @@ function recordJsonRequests(
   );
 
   return requests;
+}
+
+function recordCoachingSaves(): unknown[] {
+  return recordJsonRequests("put", COACHING_URL, () =>
+    HttpResponse.json({ status: "saved" }),
+  );
+}
+
+function allergensIn(request: unknown): unknown {
+  return (request as { coaching: { allergens: unknown } }).coaching.allergens;
+}
+
+function withAllergens(
+  allergens: NonNullable<ClientProfileView["coaching"]>["allergens"],
+): ClientProfileView {
+  return {
+    ...APPROVED,
+    coaching: APPROVED.coaching && { ...APPROVED.coaching, allergens },
+  };
+}
+
+function coachingCard(): HTMLElement {
+  return screen.getByRole("region", { name: "Coaching" });
+}
+
+function allergensField(): HTMLElement {
+  return within(coachingCard()).getByRole("combobox", {
+    name: "Food allergens",
+  });
+}
+
+function noAllergies(): HTMLElement {
+  return within(coachingCard()).getByRole("checkbox", {
+    name: "No allergies",
+  });
+}
+
+function saveCoaching(): HTMLElement {
+  return within(coachingCard()).getByRole("button", { name: "Save changes" });
+}
+
+function chosenAllergens(): (string | null)[] {
+  const list = within(coachingCard()).queryByRole("list", {
+    name: "Chosen allergens",
+  });
+
+  return list
+    ? within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+    : [];
+}
+
+function comesBefore(one: HTMLElement, other: HTMLElement): boolean {
+  return (
+    (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+    0
+  );
 }
 
 function recordUploads(method: "post" | "delete"): string[] {

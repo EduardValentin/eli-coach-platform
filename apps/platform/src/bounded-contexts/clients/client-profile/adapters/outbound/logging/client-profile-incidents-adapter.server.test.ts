@@ -218,6 +218,27 @@ describe("ClientProfileIncidentsAdapter", () => {
     });
   });
 
+  it("logs changed client allergens by client only, never the allergens", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const clientProfileIncidentsAdapter = new ClientProfileIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    clientProfileIncidentsAdapter.clientAllergensChanged({
+      clientId: "client-1",
+    });
+
+    // assert
+    expect(consoleInfo).toHaveBeenCalledExactlyOnceWith(
+      "Client allergens changed.",
+      { clientId: "client-1", eventCategory: "client_allergens_changed" },
+    );
+  });
+
   it("logs an orphaned client avatar file by client and storage key only", () => {
     // arrange
     const consoleError = vi

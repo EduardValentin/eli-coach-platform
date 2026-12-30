@@ -45,6 +45,7 @@ import type {
 } from "~/bounded-contexts/clients/client-profile/domain/measurement";
 import type { ClockPort } from "~/bounded-contexts/clients/client-profile/domain/clock-port";
 import {
+  ReadClientAllergensUseCase,
   ReadClientCoachingUseCase,
   ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
@@ -273,6 +274,7 @@ export function composeClientProfileFeature(
         updateClientProfileAsCoachUseCase:
           new UpdateClientProfileAsCoachUseCase({
             clockPort,
+            clientProfileIncidentsPort: clientProfileIncidentsAdapter,
             clientProfilesPort: postgresClientProfilesRepository,
           }),
       }),
@@ -489,6 +491,9 @@ export function composeClientCoaching(
   return {
     facades: {
       clientCoachingFacade: new ClientCoachingFacadeAdapter({
+        readClientAllergensUseCase: new ReadClientAllergensUseCase({
+          clientProfilesPort,
+        }),
         readClientCoachingUseCase: new ReadClientCoachingUseCase({
           onboardingReviewsPort,
           clientProfilesPort,

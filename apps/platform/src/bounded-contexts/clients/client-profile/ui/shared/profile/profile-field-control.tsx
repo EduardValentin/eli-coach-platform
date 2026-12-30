@@ -39,7 +39,7 @@ import {
   type Validate,
 } from "react-hook-form";
 
-import { AllergenInput } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-input";
+import { AllergenField } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-field";
 import { UNFINISHED_ALLERGEN_PROBLEM } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import {
   MeasureField,
@@ -463,7 +463,6 @@ function AllergensProfileField<TValues extends FieldValues>({
   validate,
 }: ProfileFieldControlProps<TValues>) {
   const [text, setText] = useState("");
-  const [textRefused, setTextRefused] = useState(false);
   const [settledError, setSettledError] = useState<FormFieldError>();
   const textUnfinished = text.trim() !== "";
   const { field: controller, fieldState } = useController({
@@ -488,32 +487,19 @@ function AllergensProfileField<TValues extends FieldValues>({
 
   const problem = error === settledError ? undefined : error?.message;
 
-  const changeText = (next: string) => {
-    setText(next);
-    if (next.trim() === "") setTextRefused(false);
-  };
-
   return (
-    <FieldLayout
-      error={textRefused ? UNFINISHED_ALLERGEN_PROBLEM : problem}
+    <AllergenField
+      error={problem}
       hint={field.hint}
       label={<LabelLines field={field} />}
       labelAdornment={labelAdornment}
       labelVisibility={field.labelVisibility}
+      onChange={controller.onChange}
+      onTextChange={setText}
+      ref={controller.ref}
       required={isRequired(field)}
-    >
-      {(controlAttributes) => (
-        <AllergenInput
-          {...controlAttributes}
-          onChange={controller.onChange}
-          onTextChange={changeText}
-          onTextRefused={() => setTextRefused(true)}
-          ownEntries="allowed"
-          ref={controller.ref}
-          value={listOf(controller.value)}
-        />
-      )}
-    </FieldLayout>
+      value={listOf(controller.value)}
+    />
   );
 }
 

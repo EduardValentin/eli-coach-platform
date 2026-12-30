@@ -28,6 +28,7 @@ const COACHING: CoachingFactsSnapshot = {
   activityLevel: "Lightly active",
   cycleMode: "adapted",
   dietaryRestrictions: "None",
+  allergens: null,
 };
 
 const REPORTED_ANSWERS: OnboardingAnswersByForm = {
