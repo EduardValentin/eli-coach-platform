@@ -1200,6 +1200,47 @@ describe("the Cycle phases card", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("announces the warning again when another phase falls below the resting rate", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { luteal: -700 },
+    });
+
+    // act
+    await enter(user, phaseField("Follicular"), "-700");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Calories in the follicular and luteal phases are below the resting rate.",
+      ),
+    );
+  });
+
+  it("says nothing while another phase stays below the resting rate", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { follicular: -700, luteal: -700 },
+    });
+
+    // act
+    await enter(user, phaseField("Follicular"), "0");
+
+    // assert
+    expect(
+      within(screen.getByRole("list", { name: "Warnings" })).getByText(
+        "Calories in the luteal phase are below the resting rate.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      /resting rate|Warning cleared/,
+    );
+  });
+
   it.each([
     { unused: "in general mode", cycle: { cycleMode: "general" } },
     { unused: "without a cycle length", cycle: { cycleLengthDays: null } },

@@ -60,12 +60,39 @@ function FactsLine({ facts }: { facts: TargetFacts }) {
   );
 }
 
-function warningsBeyond(
+function warnsOfNothingNew(
+  warning: TargetWarning,
+  known: TargetWarning | undefined,
+): boolean {
+  if (
+    warning.code === "phases-below-resting-rate" &&
+    known?.code === "phases-below-resting-rate"
+  ) {
+    return warning.phases.every((phase) => known.phases.includes(phase));
+  }
+
+  return known !== undefined;
+}
+
+function newlyWarned(
   known: readonly TargetWarning[],
   warnings: readonly TargetWarning[],
 ): TargetWarning[] {
   return warnings.filter(
-    ({ code }) => !known.some((warning) => warning.code === code),
+    (warning) =>
+      !warnsOfNothingNew(
+        warning,
+        known.find(({ code }) => code === warning.code),
+      ),
+  );
+}
+
+function anyCleared(
+  known: readonly TargetWarning[],
+  warnings: readonly TargetWarning[],
+): boolean {
+  return known.some(
+    ({ code }) => !warnings.some((warning) => warning.code === code),
   );
 }
 
@@ -107,7 +134,7 @@ export function DailyTargetsPage({
   }
 
   function announceWarnings(nextWarnings: readonly TargetWarning[]) {
-    const appeared = warningsBeyond(warnings, nextWarnings);
+    const appeared = newlyWarned(warnings, nextWarnings);
 
     if (appeared.length > 0) {
       announce(
@@ -115,7 +142,7 @@ export function DailyTargetsPage({
           .map((warning) => targetWarningText(warning, client.firstName))
           .join(" "),
       );
-    } else if (warningsBeyond(nextWarnings, warnings).length > 0) {
+    } else if (anyCleared(warnings, nextWarnings)) {
       announce("Warning cleared.");
     }
   }
