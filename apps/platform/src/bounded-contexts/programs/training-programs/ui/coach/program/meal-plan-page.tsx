@@ -1,9 +1,7 @@
 import { SlidersHorizontal } from "lucide-react";
-import type { Ref } from "react";
+import type { ComponentProps, Ref } from "react";
 
 import { Button } from "~/shared/design-system/primitives";
-
-import type { MealPlan } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { MealWeek } from "./meal-week";
 import { MEALS_PANEL_TITLE } from "./meals-panel";
@@ -15,9 +13,11 @@ export type MealsPanelToggle = {
   button: Ref<HTMLButtonElement>;
 };
 
-type MealPlanPageProps = { mealPlan: MealPlan; mealsPanel: MealsPanelToggle };
+type MealPlanPageProps = ComponentProps<typeof MealWeek> & {
+  mealsPanel: MealsPanelToggle;
+};
 
-export function MealPlanPage({ mealPlan, mealsPanel }: MealPlanPageProps) {
+export function MealPlanPage({ mealsPanel, ...week }: MealPlanPageProps) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -36,7 +36,7 @@ export function MealPlanPage({ mealPlan, mealsPanel }: MealPlanPageProps) {
         </Button>
       </div>
       <div className="mt-6">
-        <MealWeek mealPlan={mealPlan} />
+        <MealWeek {...week} />
       </div>
     </div>
   );

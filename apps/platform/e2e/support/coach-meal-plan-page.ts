@@ -40,7 +40,7 @@ export class CoachMealPlanPage {
 
   async expectWeek(columns: readonly string[]): Promise<void> {
     await expect(
-      this.page.getByRole("columnheader").filter({ hasNotText: "Day" }),
+      this.page.getByRole("columnheader").filter({ hasText: /\d{2}:\d{2}/ }),
     ).toHaveText(columns.map((column) => new RegExp(column)));
     await expect(this.page.getByRole("rowheader")).toHaveCount(7);
   }

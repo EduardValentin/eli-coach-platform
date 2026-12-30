@@ -1,32 +1,83 @@
+import { ArrowDown, ArrowUp, Check, Plus } from "lucide-react";
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type CSSProperties,
+  type ReactNode,
   type RefObject,
 } from "react";
 
 import { cn } from "~/shared/design-system/lib";
 import { Card } from "~/shared/design-system/primitives";
 
+import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import {
+  DailyTargetsCalculation,
+  MealFilling,
   WEEKDAY_LABELS,
   WEEKDAYS,
   weekdayAbbreviation,
+  type DailyTargets,
+  type Macro,
   type Meal,
   type MealPlan,
+  type MealSlot,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { MealTotals, readDay, type DayReading } from "./meal-totals";
+import { formatCalories } from "./target-figures";
+
 const WEEK_MIN_WIDTH_CLASS =
-  "min-w-[calc(4rem+var(--meal-count)*8.5rem)] sm:min-w-[calc(4rem+var(--meal-count)*7rem)]";
+  "min-w-[calc(3.5rem+var(--meal-count)*8.5rem+var(--totals-width))] sm:min-w-[calc(3.5rem+var(--meal-count)*5.5rem+var(--totals-width))]";
+const TOTALS_WIDTH = "15rem";
+const TOTALS_WIDTH_WITH_DIFFERENCE = "19rem";
 
 const DAY_COLUMN_CLASS =
-  "sticky left-0 pr-2 pl-4 text-left text-sm font-semibold text-text-primary";
+  "sticky left-0 pr-1 pl-4 text-left text-sm font-semibold text-text-primary";
 
 /** The Day column stays above the scroll area and would cover its focus ring, so the card draws the ring over both. */
 const FOCUS_RING_CLASS =
-  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:-outline-offset-2 after:outline-focus-ring has-focus-visible:after:outline-2";
+  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:-outline-offset-2 after:outline-focus-ring has-[>:focus-visible]:after:outline-2";
+
+/** The cell button fills its box by percentage. Chrome and Safari need a set height for that; in Firefox a set height keeps the row from growing with a long name. */
+const MEAL_CELL_BOX_CLASS = "h-22 p-1 supports-[-moz-appearance:none]:h-full";
+
+/** Black, and just inside the magenta border when the cell is also the open one. */
+const OPEN_CELL_FOCUS_CLASS = "[--focus-ring-offset:-3px]!";
+
+const MACRO_FILLS = {
+  "tint-red": "bg-tint-red-soft",
+  "tint-blue": "bg-tint-blue-soft",
+  "tint-amber": "bg-tint-amber-soft",
+} as const;
+
+const MACRO_COLUMNS = [
+  {
+    macro: "protein",
+    total: "protein",
+    label: "Protein",
+    headerClass: "w-15",
+    cellClass: "px-0.5",
+  },
+  {
+    macro: "carbs",
+    total: "carb",
+    label: "Carbs",
+    headerClass: "w-15",
+    cellClass: "px-0.5",
+  },
+  {
+    macro: "fat",
+    total: "fat",
+    label: "Fat",
+    headerClass: "w-16",
+    cellClass: "pr-2 pl-0.5",
+  },
+] as const;
 
 const SCROLLING_WEEK = {
   "aria-label": "Week of meals",
@@ -62,7 +113,7 @@ function useWiderThanCard(): {
 function MealHeader({ meal }: { meal: Meal }) {
   return (
     <th
-      className="border-b border-border-subtle px-2 py-4 text-left align-top text-sm"
+      className="border-b border-border-subtle py-4 pr-1 pl-2.75 text-left align-top text-sm"
       scope="col"
     >
       <span className="block leading-snug font-semibold wrap-anywhere text-text-primary">
@@ -75,13 +126,216 @@ function MealHeader({ meal }: { meal: Meal }) {
   );
 }
 
-function DayRow({ day, meals }: { day: Weekday; meals: readonly Meal[] }) {
+function TotalHeader({
+  label,
+  className,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<"th"> & { label: string }) {
+  return (
+    <th
+      className={cn(
+        "border-b border-border-subtle py-4 text-center align-middle text-caption font-semibold text-text-primary uppercase",
+        className,
+      )}
+      scope="col"
+      {...props}
+    >
+      {label}
+      {children}
+    </th>
+  );
+}
+
+function TargetFigure({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {" "}
+      <div className="mt-1.5 normal-case">{children}</div>
+    </>
+  );
+}
+
+type MacroFigureProps = {
+  tone: keyof typeof MACRO_FILLS;
+  weightClass: string;
+  children: ReactNode;
+};
+
+function MacroFigure({ tone, weightClass, children }: MacroFigureProps) {
+  return (
+    <div
+      className={cn(
+        "flex h-7 w-full items-center justify-center gap-px rounded-field text-sm whitespace-nowrap text-text-primary tabular-nums",
+        MACRO_FILLS[tone],
+        weightClass,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function MacroMarkArrow({ mark }: { mark: DayReading["macroMarks"][Macro] }) {
+  if (mark === null) return null;
+  const Arrow = mark === "above" ? ArrowUp : ArrowDown;
+
+  return (
+    <>
+      <Arrow aria-hidden="true" size={14} />{" "}
+      <span className="sr-only">{`${mark} target`}</span>
+    </>
+  );
+}
+
+function CalorieDifference({
+  difference,
+  finished,
+}: {
+  difference: number;
+  finished: boolean;
+}) {
+  const className = cn(
+    "flex items-center justify-center gap-0.5 text-sm tabular-nums",
+    {
+      "font-semibold": finished,
+      "font-normal text-text-secondary": !finished,
+      "text-brand-primary": finished && difference > 0,
+      "text-text-primary": finished && difference < 0,
+      "text-brand-secondary": finished && difference === 0,
+    },
+  );
+  const kcal = formatCalories(Math.abs(difference));
+
+  if (difference === 0) {
+    return (
+      <div className={className}>
+        {finished && <Check aria-hidden="true" size={16} />}
+        <span>{kcal}</span>
+        {finished && (
+          <>
+            {" "}
+            <span className="sr-only">on target</span>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={className}>
+      <span aria-hidden="true">{`${difference > 0 ? "+" : "\u2212"}${kcal}`}</span>
+      <span className="sr-only">
+        {`${kcal} kcal ${difference > 0 ? "over" : "under"} target`}
+      </span>
+    </div>
+  );
+}
+
+type MealCellProps = {
+  day: Weekday;
+  meal: Meal;
+  mealPlan: MealPlan;
+  isOpen: boolean;
+  onOpenMeal: (slot: MealSlot) => void;
+};
+
+function MealCell({ day, meal, mealPlan, isOpen, onOpenMeal }: MealCellProps) {
+  const cell = useRef<HTMLButtonElement>(null);
+  const slot: MealSlot = { day, mealId: meal.id };
+  const items = MealFilling.itemsOf(mealPlan, slot);
+  const names = items.map((item) => item.name);
+  const kcal = `${formatCalories(MealTotals.ofMeal(items).kcal)} kcal`;
+  const place = `${WEEKDAY_LABELS[day]}, ${meal.name}`;
+  const isEmpty = items.length === 0;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    cell.current?.scrollIntoView({
+      behavior: "instant",
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [isOpen]);
+
+  return (
+    <button
+      aria-current={isOpen ? "true" : undefined}
+      aria-label={
+        isEmpty
+          ? `${place}, empty, add recipe or food`
+          : `${place}: ${[...names, kcal].join(", ")}`
+      }
+      className={cn(
+        "flex h-full min-h-20 w-full flex-col justify-center rounded-compact border p-1.5",
+        {
+          "items-center": isEmpty,
+          "items-start text-left": !isEmpty,
+          "border-dashed border-divider bg-surface-page hover:border-brand-primary hover:bg-surface-brand-soft":
+            isEmpty && !isOpen,
+          "border-transparent hover:bg-surface-quiet": !isEmpty && !isOpen,
+          "border-brand-primary bg-surface-brand-soft inset-ring inset-ring-brand-primary":
+            isOpen,
+          [OPEN_CELL_FOCUS_CLASS]: isOpen,
+        },
+      )}
+      data-day={day}
+      data-focus-inset
+      data-meal-cell
+      data-meal-id={meal.id}
+      onClick={() => onOpenMeal(slot)}
+      ref={cell}
+      type="button"
+    >
+      {isEmpty ? (
+        <Plus aria-hidden="true" className="text-brand-primary" size={16} />
+      ) : (
+        <>
+          <span
+            className={cn(
+              "line-clamp-3 text-sm leading-tight font-medium wrap-anywhere",
+              {
+                "text-brand-primary": isOpen,
+                "text-text-primary": !isOpen,
+              },
+            )}
+          >
+            {names.join(" + ")}
+          </span>
+          <span className="mt-0.5 text-sm whitespace-nowrap text-text-secondary tabular-nums">
+            {kcal}
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
+type MealWeekProps = {
+  mealPlan: MealPlan;
+  dailyTargets: DailyTargets | undefined;
+  openMeal: MealSlot | null;
+  onOpenMeal: (slot: MealSlot) => void;
+};
+
+function DayRow({
+  day,
+  mealPlan,
+  dailyTargets,
+  openMeal,
+  onOpenMeal,
+}: MealWeekProps & { day: Weekday }) {
+  const { totals, finished, calorieDifference, macroMarks } = readDay(
+    mealPlan,
+    day,
+    dailyTargets,
+  );
   const lineClass = cn({
     "border-b border-border-subtle": day !== WEEKDAYS.at(-1),
   });
 
   return (
-    <tr className="h-14">
+    <tr className="h-22">
       <th
         className={cn(DAY_COLUMN_CLASS, "bg-surface-base", lineClass)}
         scope="row"
@@ -89,20 +343,104 @@ function DayRow({ day, meals }: { day: Weekday; meals: readonly Meal[] }) {
         <span aria-hidden="true">{weekdayAbbreviation(day)}</span>
         <span className="sr-only">{WEEKDAY_LABELS[day]}</span>
       </th>
-      {meals.map((meal) => (
-        <td className={lineClass} key={meal.id} />
+      {mealPlan.meals.map((meal) => (
+        <td className={cn(MEAL_CELL_BOX_CLASS, lineClass)} key={meal.id}>
+          <MealCell
+            day={day}
+            isOpen={openMeal?.day === day && openMeal.mealId === meal.id}
+            meal={meal}
+            mealPlan={mealPlan}
+            onOpenMeal={onOpenMeal}
+          />
+        </td>
+      ))}
+      {calorieDifference !== null && (
+        <td className={lineClass}>
+          <CalorieDifference
+            difference={calorieDifference}
+            finished={finished}
+          />
+        </td>
+      )}
+      <td
+        className={cn(
+          "text-center text-sm font-medium text-text-primary tabular-nums",
+          lineClass,
+        )}
+      >
+        {formatCalories(totals.kcal)}
+      </td>
+      {MACRO_COLUMNS.map(({ macro, total, cellClass }) => (
+        <td className={cn(cellClass, lineClass)} key={macro}>
+          <MacroFigure tone={MACRO_TILE_TONE[total]} weightClass="font-medium">
+            {`${totals[total]}g`}
+            <MacroMarkArrow mark={macroMarks[macro]} />
+          </MacroFigure>
+        </td>
       ))}
     </tr>
   );
 }
 
-export function MealWeek({ mealPlan: { meals } }: { mealPlan: MealPlan }) {
+function TotalHeaders({ dailyTargets }: Pick<MealWeekProps, "dailyTargets">) {
+  const dailyCalories = dailyTargets?.dailyCalories ?? null;
+  const macroTargets =
+    dailyTargets && dailyCalories !== null
+      ? DailyTargetsCalculation.amountsOf(dailyTargets)
+      : null;
+
+  return (
+    <>
+      {dailyCalories !== null && (
+        <TotalHeader
+          aria-label="Calories over or under target"
+          className="w-16"
+          label="kcal ±"
+        />
+      )}
+      <TotalHeader className="w-14" label="kcal">
+        {dailyCalories !== null && (
+          <TargetFigure>
+            <div className="flex h-7 items-center justify-center text-sm font-semibold tabular-nums">
+              {formatCalories(dailyCalories)}
+            </div>
+          </TargetFigure>
+        )}
+      </TotalHeader>
+      {MACRO_COLUMNS.map(({ macro, total, label, headerClass, cellClass }) => (
+        <TotalHeader
+          className={cn(headerClass, cellClass)}
+          key={macro}
+          label={label}
+        >
+          {macroTargets && (
+            <TargetFigure>
+              <MacroFigure
+                tone={MACRO_TILE_TONE[total]}
+                weightClass="font-semibold"
+              >
+                {`${macroTargets[macro].grams}g`}
+              </MacroFigure>
+            </TargetFigure>
+          )}
+        </TotalHeader>
+      ))}
+    </>
+  );
+}
+
+export function MealWeek(props: MealWeekProps) {
+  const {
+    mealPlan: { meals },
+    dailyTargets,
+  } = props;
   const { scrollArea, week, isWider } = useWiderThanCard();
+  const hasDailyCalories = (dailyTargets?.dailyCalories ?? null) !== null;
 
   return (
     <Card className={cn("overflow-hidden", FOCUS_RING_CLASS)} variant="panel">
       <div
-        className="overflow-x-auto rounded-[inherit]"
+        className="relative scroll-pl-14 overflow-x-auto rounded-[inherit]"
         data-focus-inset
         ref={scrollArea}
         {...(isWider ? SCROLLING_WEEK : {})}
@@ -113,14 +451,21 @@ export function MealWeek({ mealPlan: { meals } }: { mealPlan: MealPlan }) {
             WEEK_MIN_WIDTH_CLASS,
           )}
           ref={week}
-          style={{ "--meal-count": meals.length } as CSSProperties}
+          style={
+            {
+              "--meal-count": meals.length,
+              "--totals-width": hasDailyCalories
+                ? TOTALS_WIDTH_WITH_DIFFERENCE
+                : TOTALS_WIDTH,
+            } as CSSProperties
+          }
         >
           <thead className="bg-surface-soft">
             <tr>
               <th
                 className={cn(
                   DAY_COLUMN_CLASS,
-                  "w-16 border-b border-border-subtle bg-surface-soft py-4",
+                  "w-14 border-b border-border-subtle bg-surface-soft py-4",
                 )}
                 scope="col"
               >
@@ -129,11 +474,12 @@ export function MealWeek({ mealPlan: { meals } }: { mealPlan: MealPlan }) {
               {meals.map((meal) => (
                 <MealHeader key={meal.id} meal={meal} />
               ))}
+              <TotalHeaders dailyTargets={dailyTargets} />
             </tr>
           </thead>
           <tbody>
             {WEEKDAYS.map((day) => (
-              <DayRow day={day} key={day} meals={meals} />
+              <DayRow {...props} day={day} key={day} />
             ))}
           </tbody>
         </table>

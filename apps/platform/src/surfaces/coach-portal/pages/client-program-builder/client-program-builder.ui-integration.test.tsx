@@ -1018,8 +1018,7 @@ describe("the Meal plan in the program builder", () => {
 
   function mealHeaders(): (string | null)[] {
     return screen
-      .getAllByRole("columnheader")
-      .slice(1)
+      .getAllByRole("columnheader", { name: /\d{2}:\d{2}$/ })
       .map((header) => header.textContent);
   }
 

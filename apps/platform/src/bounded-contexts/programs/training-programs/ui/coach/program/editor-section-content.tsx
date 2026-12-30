@@ -88,6 +88,7 @@ function StructureSection({
   libraryPicks,
   sessionOpening,
   mealsPanel,
+  mealOpening,
   onAddBlock,
 }: EditorSectionContentProps) {
   const { draft, selected } = builder;
@@ -141,7 +142,15 @@ function StructureSection({
   }
 
   if (selected.kind === "meal-plan") {
-    return <MealPlanPage mealPlan={builder.mealPlan} mealsPanel={mealsPanel} />;
+    return (
+      <MealPlanPage
+        dailyTargets={draft.content.nutrition?.dailyTargets}
+        mealPlan={builder.mealPlan}
+        mealsPanel={mealsPanel}
+        onOpenMeal={mealOpening.onOpenMeal}
+        openMeal={mealOpening.openMeal}
+      />
+    );
   }
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);
