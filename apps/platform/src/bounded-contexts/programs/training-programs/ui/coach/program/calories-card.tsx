@@ -1,4 +1,3 @@
-import { Info } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { ABSENT_VALUE, cn } from "~/shared/design-system/lib";
@@ -21,6 +20,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { FormulaSelect } from "./formula-select";
+import { InfoNote } from "./info-note";
 import { OptionSelect } from "./option-select";
 import { useRowTextField } from "./row-text-field";
 import {
@@ -81,14 +81,9 @@ function MissingFactsNotice({ missing }: { missing: readonly MissingFact[] }) {
   if (missing.length === 0) return null;
 
   return (
-    <p className="mb-2 flex items-start gap-2 text-sm text-text-primary">
-      <Info
-        aria-hidden="true"
-        className="mt-0.5 shrink-0 text-text-secondary"
-        size={16}
-      />
+    <InfoNote className="mb-2">
       {`${missingText(missing)} You can still type the daily calories.`}
-    </p>
+    </InfoNote>
   );
 }
 

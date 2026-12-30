@@ -1,4 +1,4 @@
-import { Info, Plus, Settings2 } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import {
   useId,
   useRef,
@@ -29,6 +29,7 @@ import {
   isRefusedRestingRate,
   refusedRestingRateReason,
 } from "./formula-numbers";
+import { InfoNote } from "./info-note";
 
 type FormulaSelectProps = {
   calculation: DailyTargetsCalculation;
@@ -225,17 +226,9 @@ export function FormulaSelect({
         </Select>
       </div>
       {note && (
-        <p
-          className="flex basis-full items-start justify-end gap-2 text-sm text-text-primary"
-          id={noteId}
-        >
-          <Info
-            aria-hidden="true"
-            className="mt-0.5 shrink-0 text-text-secondary"
-            size={16}
-          />
+        <InfoNote className="basis-full justify-end" id={noteId}>
           {note}
-        </p>
+        </InfoNote>
       )}
       {hasProblem && (
         <div className="flex basis-full justify-end">
