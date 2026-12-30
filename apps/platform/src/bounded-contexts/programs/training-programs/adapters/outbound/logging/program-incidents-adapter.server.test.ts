@@ -197,4 +197,102 @@ describe("ProgramIncidentsAdapter", () => {
       ],
     ]);
   });
+
+  it.each([
+    ["ownFormulaSaved", "Own formula saved.", "own_formula_saved"],
+    ["ownFormulaDeleted", "Own formula deleted.", "own_formula_deleted"],
+  ] as const)(
+    "logs %s by the formula's id only",
+    (incident, message, eventCategory) => {
+      // arrange
+      const consoleInfo = vi
+        .spyOn(console, "info")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      programIncidentsAdapter[incident]({ formulaId: "formula-1" });
+
+      // assert
+      expect(consoleInfo.mock.calls).toEqual([
+        [message, { eventCategory, formulaId: "formula-1" }],
+      ]);
+    },
+  );
+
+  it("logs an own formula that could not be created by the class and code of its cause only", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(new Error("Strength clients, 6.25"), {
+      code: "ECONNREFUSED",
+    });
+
+    // act
+    programIncidentsAdapter.ownFormulaCreationFailed({ error: cause });
+
+    // assert
+    expect(consoleError.mock.calls).toEqual([
+      [
+        "Own formula could not be created.",
+        {
+          errorCategory: "own_formula_creation_failure",
+          errorClass: "Error",
+          errorCode: "ECONNREFUSED",
+        },
+      ],
+    ]);
+  });
+
+  it.each([
+    [
+      "ownFormulaEditFailed",
+      "Own formula edit could not be written.",
+      "own_formula_edit_failure",
+    ],
+    [
+      "ownFormulaDeletionFailed",
+      "Own formula could not be deleted.",
+      "own_formula_deletion_failure",
+    ],
+  ] as const)(
+    "logs %s by the formula's id and the class and code of its cause only",
+    (incident, message, errorCategory) => {
+      // arrange
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+      const cause = Object.assign(new Error("Strength clients, 6.25"), {
+        code: "ECONNREFUSED",
+      });
+
+      // act
+      programIncidentsAdapter[incident]({
+        formulaId: "formula-1",
+        error: cause,
+      });
+
+      // assert
+      expect(consoleError.mock.calls).toEqual([
+        [
+          message,
+          {
+            errorCategory,
+            errorClass: "Error",
+            errorCode: "ECONNREFUSED",
+            formulaId: "formula-1",
+          },
+        ],
+      ]);
+    },
+  );
 });

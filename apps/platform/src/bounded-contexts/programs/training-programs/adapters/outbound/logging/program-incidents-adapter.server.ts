@@ -79,6 +79,58 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
     });
   }
 
+  ownFormulaSaved({
+    formulaId,
+  }: Parameters<ProgramIncidentsPort["ownFormulaSaved"]>[0]) {
+    this.loggerPort.info("Own formula saved.", {
+      eventCategory: "own_formula_saved",
+      formulaId,
+    });
+  }
+
+  ownFormulaDeleted({
+    formulaId,
+  }: Parameters<ProgramIncidentsPort["ownFormulaDeleted"]>[0]) {
+    this.loggerPort.info("Own formula deleted.", {
+      eventCategory: "own_formula_deleted",
+      formulaId,
+    });
+  }
+
+  ownFormulaCreationFailed({
+    error,
+  }: Parameters<ProgramIncidentsPort["ownFormulaCreationFailed"]>[0]) {
+    this.loggerPort.error("Own formula could not be created.", {
+      errorCategory: "own_formula_creation_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+    });
+  }
+
+  ownFormulaEditFailed({
+    formulaId,
+    error,
+  }: Parameters<ProgramIncidentsPort["ownFormulaEditFailed"]>[0]) {
+    this.loggerPort.error("Own formula edit could not be written.", {
+      errorCategory: "own_formula_edit_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      formulaId,
+    });
+  }
+
+  ownFormulaDeletionFailed({
+    formulaId,
+    error,
+  }: Parameters<ProgramIncidentsPort["ownFormulaDeletionFailed"]>[0]) {
+    this.loggerPort.error("Own formula could not be deleted.", {
+      errorCategory: "own_formula_deletion_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      formulaId,
+    });
+  }
+
   private publicationFieldsOf(
     {
       clientId,

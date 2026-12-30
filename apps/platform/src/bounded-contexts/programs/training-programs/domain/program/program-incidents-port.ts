@@ -30,4 +30,12 @@ export interface ProgramIncidentsPort {
   programPublicationBellFailed(incident: ProgramPublicationIncident): void;
   draftSaved(draft: SavedDraft): void;
   draftSaveRefused(refusal: DraftSaveRefusal): void;
+  ownFormulaSaved(incident: { formulaId: string }): void;
+  ownFormulaDeleted(incident: { formulaId: string }): void;
+  ownFormulaCreationFailed(incident: { error: unknown }): void;
+  ownFormulaEditFailed(incident: { formulaId: string; error: unknown }): void;
+  ownFormulaDeletionFailed(incident: {
+    formulaId: string;
+    error: unknown;
+  }): void;
 }
