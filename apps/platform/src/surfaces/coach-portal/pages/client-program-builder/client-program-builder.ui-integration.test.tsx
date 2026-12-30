@@ -160,6 +160,7 @@ function draftView(
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

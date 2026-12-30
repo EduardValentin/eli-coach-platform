@@ -235,6 +235,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

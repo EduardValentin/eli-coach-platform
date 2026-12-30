@@ -236,6 +236,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

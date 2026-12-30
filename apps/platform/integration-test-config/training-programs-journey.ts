@@ -1,5 +1,6 @@
 import { UNSAFE_decodeViaTurboStream as decodeLoaderData } from "react-router";
 import { z } from "zod";
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 
 import {
   regularSubmission,
@@ -10,6 +11,7 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "./exercise-library-journey";
+import { pageDataIn } from "./page-data";
 import {
   COACH_SESSION,
   type AccountSession,
@@ -122,6 +124,26 @@ export const DAILY_TARGETS = {
   dailyCalories: 1567,
   macroShares: { protein: 30, carbs: 40, fat: 30 },
 };
+
+/** An own formula that gives 1,344 kcal at rest for the facts of the daily targets above. */
+export const STRENGTH_CLIENTS_FORMULA = {
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+};
+
+/** The daily targets above, worked out with the given saved formula's copy of the formula above. */
+export function ownFormulaTargets(formulaId: string) {
+  return {
+    ...DAILY_TARGETS,
+    ownFormula: { formulaId, ...STRENGTH_CLIENTS_FORMULA },
+    restingRateKcal: 1344,
+    maintenanceKcal: 1848,
+    dailyCalories: 1571,
+  };
+}
 
 /** Three meals in time order, each under an id of its own. */
 export const MEAL_PLAN = {
@@ -489,6 +511,11 @@ export function planWithSession(session: Partial<FilledSession>) {
   };
 }
 
+export const OWN_FORMULAS_API = "/api/coach/resting-rate-formulas";
+
+export const BUILDER_PAGE_ROUTE =
+  "/pages/client-program-builder/client-program-builder";
+
 const OWN_PROGRAM_PAGE = "/client/program";
 
 const OWN_PROGRAM_DATA = z.object({
@@ -778,6 +805,60 @@ export class TrainingProgramsJourney {
   /** The data request the coach's browser makes when she moves to the builder. */
   openBuilderData(requester: Requester, clientId: string): Promise<Response> {
     return this.send(requester, `${programBuilderPage(clientId)}.data`);
+  }
+
+  createOwnFormula(requester: Requester, fields: unknown): Promise<Response> {
+    return this.send(requester, OWN_FORMULAS_API, {
+      body: JSON.stringify(fields),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+  }
+
+  async createdOwnFormula(
+    requester: Requester,
+    fields: unknown,
+  ): Promise<OwnFormulaView> {
+    const response = await this.createOwnFormula(requester, fields);
+
+    if (response.status !== 200) {
+      throw new Error(
+        `Creating the formula answered ${response.status}: ${await response.text()}`,
+      );
+    }
+
+    return (await response.json()).formula;
+  }
+
+  editOwnFormula(
+    requester: Requester,
+    formulaId: string,
+    fields: unknown,
+  ): Promise<Response> {
+    return this.send(requester, `${OWN_FORMULAS_API}/${formulaId}`, {
+      body: JSON.stringify(fields),
+      headers: { "content-type": "application/json" },
+      method: "PUT",
+    });
+  }
+
+  deleteOwnFormula(requester: Requester, formulaId: string): Promise<Response> {
+    return this.send(requester, `${OWN_FORMULAS_API}/${formulaId}`, {
+      method: "DELETE",
+    });
+  }
+
+  /** The coach's own formulas as the builder of a client's draft is given them. */
+  async ownFormulasInBuilder(
+    requester: Requester,
+    clientId: string,
+  ): Promise<OwnFormulaView[]> {
+    const { ownFormulas } = await pageDataIn<{ ownFormulas: OwnFormulaView[] }>(
+      await this.openBuilderData(requester, clientId),
+      BUILDER_PAGE_ROUTE,
+    );
+
+    return ownFormulas;
   }
 
   /** The builder's Texts tab, at its own address. */

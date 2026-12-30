@@ -7,6 +7,8 @@ import {
   CLIENT_PROGRAM_PATH,
   isOwnWhatChangedDismissalPath,
   ownExercisePath,
+  ownFormulaPath,
+  ownFormulasPath,
   ownProgramDocumentPath,
   ownExerciseVideoPath,
   ownWhatChangedDismissalPath,
@@ -188,6 +190,25 @@ describe("training program paths", () => {
     // assert
     expect(address).toBe(`/api/coach/clients/${CLIENT_ID}/program/versions`);
     expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("addresses the coach's own formulas and one of them by its id, URL-encoded", () => {
+    // arrange
+    const formulaId = "5d6e7f80-9a0b-4c1d-8e2f-3a4b5c6d7e8f";
+
+    // act
+    const collection = ownFormulasPath();
+    const address = ownFormulaPath(formulaId);
+    const encoded = ownFormulaPath("a/b c");
+
+    // assert
+    expect(collection).toBe("/api/coach/resting-rate-formulas");
+    expect(TRAINING_PROGRAMS_API_PATHS.ownFormulas).toBe(collection);
+    expect(address).toBe(`/api/coach/resting-rate-formulas/${formulaId}`);
+    expect(encoded).toBe("/api/coach/resting-rate-formulas/a%2Fb%20c");
+    expect(
+      matchPath(TRAINING_PROGRAMS_API_PATHS.ownFormula, address)?.params,
+    ).toEqual({ formulaId });
   });
 
   it("places her program page under her portal", () => {

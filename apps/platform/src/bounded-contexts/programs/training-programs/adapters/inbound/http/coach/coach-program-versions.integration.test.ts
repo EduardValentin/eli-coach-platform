@@ -14,6 +14,7 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { pageDataIn } from "~integration-test-config/page-data";
 import {
   COACH_SESSION,
   PlatformRig,
@@ -36,14 +37,17 @@ import {
   beginnerPlan,
   clientSessionOf,
   beginnerPlanWith,
+  BUILDER_PAGE_ROUTE,
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
   MEAL_PLAN,
+  ownFormulaTargets,
   programBuilderPage,
   programPage,
   programPlan,
   SIGNED_OUT,
+  STRENGTH_CLIENTS_FORMULA,
   TrainingProgramsJourney,
   VERSION_ONE_WORDS,
   VERSION_TWO_WORDS,
@@ -59,6 +63,8 @@ const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 
 const ANA_CLIENT = clientSessionOf(ANA);
+
+const PROGRAM_PAGE_ROUTE = "/pages/client-program/client-program";
 
 const UTC = "UTC";
 
@@ -336,6 +342,45 @@ describe("starting a new version of a client's published program", () => {
       // assert
       expect(started).toEqual([first, first]);
       expect(await nutritionByVersionOf(clientId)).toEqual([first, changed]);
+    });
+
+    it("starts the next draft with the own formula the published version was worked out with, and neither moves when the saved formula is changed and deleted", async () => {
+      // arrange
+      const formula = await programs.createdOwnFormula(
+        COACH_SESSION,
+        STRENGTH_CLIENTS_FORMULA,
+      );
+      const nutrition = { dailyTargets: ownFormulaTargets(formula.id) };
+      const clientId = await publishedWithNutrition(nutrition);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      const started = await openedNutritionOf(clientId);
+      await expectStatus(
+        programs.editOwnFormula(COACH_SESSION, formula.id, {
+          ...STRENGTH_CLIENTS_FORMULA,
+          name: "Endurance clients",
+          constant: 200,
+        }),
+        200,
+      );
+      const afterTheEdit = await openedNutritionOf(clientId);
+      await expectStatus(
+        programs.deleteOwnFormula(COACH_SESSION, formula.id),
+        200,
+      );
+      const afterTheDelete = await openedNutritionOf(clientId);
+
+      // assert
+      const unchanged = { published: nutrition, draft: nutrition };
+      expect(started).toEqual(unchanged);
+      expect(afterTheEdit).toEqual(unchanged);
+      expect(afterTheDelete).toEqual(unchanged);
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        nutrition,
+        nutrition,
+      ]);
     });
 
     it("publishes a version without targets and starts the next draft without them", async () => {
@@ -741,6 +786,22 @@ async function publishedWithNutrition(
     ...beginnerPlan(squat.id),
     nutrition,
   });
+}
+
+/** The nutrition of her published version and of her draft, as the coach's pages open them. */
+async function openedNutritionOf(clientId: string) {
+  const { reading } = await pageDataIn<{
+    reading: { content: { nutrition?: unknown } };
+  }>(
+    await rig.requestAs(COACH_SESSION, `${programPage(clientId)}.data`),
+    PROGRAM_PAGE_ROUTE,
+  );
+  const { content } = await pageDataIn<{ content: { nutrition?: unknown } }>(
+    await programs.openBuilderData(COACH_SESSION, clientId),
+    BUILDER_PAGE_ROUTE,
+  );
+
+  return { published: reading.content.nutrition, draft: content.nutrition };
 }
 
 async function nutritionByVersionOf(clientId: string): Promise<unknown[]> {

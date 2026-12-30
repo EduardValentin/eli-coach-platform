@@ -74,6 +74,14 @@ const SETUP = {
   equipment: ["Bodyweight only"],
 };
 
+const OWN_FORMULA = {
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+};
+
 describe("composeTrainingProgramsFeature", () => {
   it("reads the card from the client's identity, her coaching standing, her coaching and the programs table, asking each owner", async () => {
     // arrange
@@ -214,6 +222,30 @@ describe("composeTrainingProgramsFeature", () => {
     );
     expect(handles.clientCoachingFacade.saveEquipment).not.toHaveBeenCalled();
   });
+
+  it("reports an own formula that could not reach the own formulas table to the logger it is handed", async () => {
+    // arrange
+    const handles = createHandles();
+    const feature = composeTrainingProgramsFeature(handles);
+
+    // act
+    const response = await feature.ownFormulasController.create(
+      coachArgs(
+        new Request("https://evoa.fit/api/coach/resting-rate-formulas", {
+          body: JSON.stringify(OWN_FORMULA),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        }),
+      ),
+    );
+
+    // assert
+    expect(response.status).toBe(500);
+    expect(handles.loggerPort.error).toHaveBeenCalledWith(
+      "Own formula could not be created.",
+      { errorCategory: "own_formula_creation_failure", errorClass: "Error" },
+    );
+  });
 });
 
 describe("composeTrainingProgramsFacades", () => {
@@ -345,19 +377,23 @@ function databaseHoldingPublishedProgram(): DatabaseClient {
 
 function createDatabaseWithoutProgramsThatRefusesWrites(): DatabaseClient {
   const noRows = {
-    from: () => ({ where: () => ({ limit: async () => [] }) }),
+    from: () => ({
+      where: () => ({ limit: async () => [], orderBy: async () => [] }),
+    }),
+  };
+  const insert = () => {
+    throw new Error("database down");
   };
   const transaction = {
     select: () => noRows,
-    insert: () => {
-      throw new Error("database down");
-    },
+    insert,
     transaction: (work: (executor: unknown) => Promise<unknown>) =>
       work(transaction),
   };
 
   return {
     select: () => noRows,
+    insert,
     transaction: transaction.transaction,
   } as unknown as DatabaseClient;
 }
