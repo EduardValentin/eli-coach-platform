@@ -58,7 +58,7 @@ const STANDING_NOTES: Record<OwnFormulaStanding, string | null> = {
 };
 
 /** How the draft's copy stands against her saved formulas. */
-export function ownFormulaStanding(
+function ownFormulaStanding(
   copy: OwnFormulaCopy | undefined,
   ownFormulas: OwnFormulaView[],
 ): OwnFormulaStanding {

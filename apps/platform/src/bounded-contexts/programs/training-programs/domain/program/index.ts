@@ -47,9 +47,8 @@ export {
   EditOwnFormulaUseCase,
   type EditOwnFormulaResult,
 } from "./edit-own-formula-use-case";
-export { OwnFormula, type OwnFormulaSnapshot } from "./own-formula";
+export { OwnFormula } from "./own-formula";
 export {
-  OwnFormulaDraft,
   type OwnFormulaDraftInput,
   type OwnFormulaDraftProblems,
 } from "./own-formula-draft";
