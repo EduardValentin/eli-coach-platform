@@ -1120,17 +1120,18 @@ describe("the Cycle phases card", () => {
   );
 
   it.each([
-    { missing: { lastPeriodStart: null }, name: "Add last period" },
-    { missing: { cycleLengthDays: null }, name: "Add cycle length" },
+    { unusable: { lastPeriodStart: null }, name: "Add last period" },
+    { unusable: { cycleLengthDays: null }, name: "Add cycle length" },
+    { unusable: { cycleLengthDays: 28.5 }, name: "Add cycle length" },
     {
-      missing: { lastPeriodStart: null, cycleLengthDays: null },
+      unusable: { lastPeriodStart: null, cycleLengthDays: null },
       name: "Add last period",
     },
-  ])("offers only $name for $missing", ({ missing, name }) => {
+  ])("offers only $name for $unusable", ({ unusable, name }) => {
     // arrange, act
     renderPage({
       dailyCalories: 2160,
-      cycle: { ...ADAPTED_CYCLE, ...missing },
+      cycle: { ...ADAPTED_CYCLE, ...unusable },
       calorieChanges: { luteal: 180 },
     });
 

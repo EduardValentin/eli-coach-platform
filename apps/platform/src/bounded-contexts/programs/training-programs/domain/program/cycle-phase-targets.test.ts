@@ -83,6 +83,38 @@ describe("CyclePhaseTargeting.cycleInUse", () => {
     expect(cycle).toEqual(GENERAL);
   });
 
+  it.each<[string, Partial<ClientCycle>, Partial<PublishedCycle>]>([
+    [
+      "a fractional length",
+      { cycleLengthDays: 28.5 },
+      { cycleLengthDays: null },
+    ],
+    ["a length of 14 days", { cycleLengthDays: 14 }, { cycleLengthDays: null }],
+    ["a length of 91 days", { cycleLengthDays: 91 }, { cycleLengthDays: null }],
+    [
+      "a last period on a day that does not exist",
+      { lastPeriodStart: "2026-02-30" },
+      { lastPeriodStart: null },
+    ],
+  ])(
+    "holds %s as unknown and keeps the other fact",
+    (_case, facts, unknown) => {
+      // act
+      const cycle = CyclePhaseTargeting.cycleInUse(undefined, {
+        ...ADAPTED,
+        ...facts,
+      });
+
+      // assert
+      expect(cycle).toEqual({
+        cycleMode: "adapted",
+        lastPeriodStart: "2026-12-09",
+        cycleLengthDays: 28,
+        ...unknown,
+      });
+    },
+  );
+
   it("keeps the last period when only the length is missing", () => {
     // arrange
     const client: ClientCycle = { ...ADAPTED, cycleLengthDays: null };

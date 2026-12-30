@@ -53,7 +53,15 @@ export class CyclePhaseTargeting {
     const { lastPeriodStart, cycleLengthDays } =
       targets?.correctedCycle ?? client;
 
-    return { cycleMode: "adapted", lastPeriodStart, cycleLengthDays };
+    return {
+      cycleMode: "adapted",
+      lastPeriodStart: CyclePhaseTargeting.isRealDay(lastPeriodStart)
+        ? lastPeriodStart
+        : null,
+      cycleLengthDays: CyclePhaseTargeting.isUsableLength(cycleLengthDays)
+        ? cycleLengthDays
+        : null,
+    };
   }
 
   static detailsOf({
@@ -159,8 +167,16 @@ export class CyclePhaseTargeting {
     cycleLengthDays,
   }: CycleDetails): boolean {
     return (
-      CalendarDay.fromIso(lastPeriodStart) !== null &&
-      CycleEstimate.allowsCycleLength(cycleLengthDays)
+      CyclePhaseTargeting.isRealDay(lastPeriodStart) &&
+      CyclePhaseTargeting.isUsableLength(cycleLengthDays)
     );
+  }
+
+  private static isRealDay(isoDay: string | null): boolean {
+    return isoDay !== null && CalendarDay.fromIso(isoDay) !== null;
+  }
+
+  private static isUsableLength(days: number | null): boolean {
+    return days !== null && CycleEstimate.allowsCycleLength(days);
   }
 }
