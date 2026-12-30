@@ -27,6 +27,7 @@ export type AcquisitionFlowEffect =
   | { type: "clear-cart" }
   | { type: "open-checkout"; checkoutUrl: string }
   | { type: "reconcile-products"; availableProductSlugs: readonly string[] }
+  | { type: "report-free-request" }
   | { type: "reset-form" }
   | { type: "reset-challenge" }
   | { type: "show-email-error"; message: string };
@@ -211,6 +212,7 @@ function reduceAcquisitionResponse(
   if (response.success) {
     return {
       effects: [
+        { type: "report-free-request" },
         { type: "clear-cart" },
         { type: "reset-form" },
         { type: "reset-challenge" },

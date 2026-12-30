@@ -14,6 +14,7 @@ import { JoinWaitlistUseCase } from "./join-waitlist-use-case";
 import { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-case";
 import {
   Waitlist,
+  type WaitlistAdSource,
   type WaitlistConsentVersions,
   type WaitlistOffer,
 } from "./waitlist";
@@ -60,6 +61,14 @@ function createWaitlistIncidents() {
     waitlistModeReadFailed: vi.fn(),
   };
 }
+
+const adSource: WaitlistAdSource = {
+  utmSource: "instagram",
+  utmMedium: "paid",
+  utmCampaign: "launch",
+  utmContent: null,
+  utmTerm: null,
+};
 
 function enabledWaitlistMode(): WaitlistModePort {
   return { isEnabled: vi.fn().mockResolvedValue(true) };
@@ -315,12 +324,14 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: " ELI@Example.COM ",
     });
 
     // assert
     expect(result).toEqual({ status: "registered" });
     expect(waitlistEntriesPort.register).toHaveBeenCalledWith({
+      adSource,
       consentVersions,
       normalizedEmail: "eli@example.com",
       offer: activeOffer,
@@ -333,7 +344,7 @@ describe("JoinWaitlistUseCase", () => {
     const joinWaitlistUseCase = createJoinWaitlist({ confirmationLinksPort });
 
     // act
-    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+    await joinWaitlistUseCase.execute({ adSource, email: "eli@example.com" });
 
     // assert
     expect(confirmationLinksPort.issue).toHaveBeenCalledWith({
@@ -363,7 +374,7 @@ describe("JoinWaitlistUseCase", () => {
       });
 
       // act
-      await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+      await joinWaitlistUseCase.execute({ adSource, email: "eli@example.com" });
       await settleBackgroundDelivery();
 
       // assert
@@ -390,6 +401,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
     await settleBackgroundDelivery();
@@ -414,6 +426,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
     await settleBackgroundDelivery();
@@ -440,6 +453,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
     await settleBackgroundDelivery();
@@ -463,6 +477,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
     await settleBackgroundDelivery();
@@ -484,7 +499,7 @@ describe("JoinWaitlistUseCase", () => {
     });
 
     // act
-    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+    await joinWaitlistUseCase.execute({ adSource, email: "eli@example.com" });
     await settleBackgroundDelivery();
 
     // assert
@@ -511,6 +526,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
     await settleBackgroundDelivery();
@@ -534,7 +550,7 @@ describe("JoinWaitlistUseCase", () => {
     });
 
     // act
-    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+    await joinWaitlistUseCase.execute({ adSource, email: "eli@example.com" });
     await settleBackgroundDelivery();
 
     // assert
@@ -568,6 +584,7 @@ describe("JoinWaitlistUseCase", () => {
 
       // act
       const result = await joinWaitlistUseCase.execute({
+        adSource,
         email: "eli@example.com",
       });
       await settleBackgroundDelivery();
@@ -594,6 +611,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "Eli+Launch@Example.com",
     });
     await settleBackgroundDelivery();
@@ -612,6 +630,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "eli@example.com",
     });
 
@@ -629,6 +648,7 @@ describe("JoinWaitlistUseCase", () => {
 
     // act
     const result = await joinWaitlistUseCase.execute({
+      adSource,
       email: "Eli+Launch@Example.com",
     });
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   type WaitlistJoinErrorCode,
+  waitlistAdSourceSchema,
   waitlistJoinErrorSchema,
   waitlistJoinRequestSchema,
   waitlistJoinSuccessSchema,
@@ -16,6 +17,7 @@ import type {
   GetWaitlistUseCase,
   JoinWaitlistResult,
   JoinWaitlistUseCase,
+  WaitlistAdSource,
   ResolveConfirmationLinkUseCase,
 } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import {
@@ -83,10 +85,10 @@ export class WaitlistController {
       request,
     });
 
-    const result = await joinWaitlistSafely(
-      this.options.joinWaitlistUseCase,
-      requestBody.data.email,
-    );
+    const result = await joinWaitlistSafely(this.options.joinWaitlistUseCase, {
+      adSource: resolveAdSource(formData),
+      email: requestBody.data.email,
+    });
 
     if (result.status === "subaddress_refused") {
       throwSubaddressRefusedError();
@@ -186,12 +188,22 @@ function resolveTurnstileToken(formData: FormData): string | null {
   return typeof token === "string" && token.trim() ? token : null;
 }
 
+function resolveAdSource(formData: FormData): WaitlistAdSource {
+  return waitlistAdSourceSchema.parse({
+    utmSource: formData.get("utm_source"),
+    utmMedium: formData.get("utm_medium"),
+    utmCampaign: formData.get("utm_campaign"),
+    utmContent: formData.get("utm_content"),
+    utmTerm: formData.get("utm_term"),
+  });
+}
+
 async function joinWaitlistSafely(
   joinWaitlistUseCase: JoinWaitlistUseCase,
-  email: string,
+  command: { adSource: WaitlistAdSource; email: string },
 ): Promise<JoinWaitlistResult> {
   try {
-    return await joinWaitlistUseCase.execute({ email });
+    return await joinWaitlistUseCase.execute(command);
   } catch {
     console.error("Waitlist signup failed.", {
       errorCategory: "waitlist_join_failure",

@@ -1,3 +1,5 @@
+import { ELI_COACH_CONTACT_EMAIL } from "~/shared/brand";
+
 import type { LegalDocument, LegalLink } from "./legal-document";
 
 type PaidDigitalDeliveryConsent = Readonly<{
@@ -7,11 +9,9 @@ type PaidDigitalDeliveryConsent = Readonly<{
   withdrawalTermsLinkLabel: string;
 }>;
 
-const EVOA_FITNESS_TERMS_SUPPORT_EMAIL = "support@evoa.com";
-
 const supportEmailLink = {
-  href: `mailto:${EVOA_FITNESS_TERMS_SUPPORT_EMAIL}`,
-  label: EVOA_FITNESS_TERMS_SUPPORT_EMAIL,
+  href: `mailto:${ELI_COACH_CONTACT_EMAIL}`,
+  label: ELI_COACH_CONTACT_EMAIL,
   scope: "external",
 } as const satisfies LegalLink;
 
@@ -35,8 +35,8 @@ const anpcSalLink = {
 
 const WEBSITE_AND_STORE_TERMS_METADATA = {
   id: "website-and-store-terms",
-  version: "1.0",
-  effectiveDate: "2026-07-26",
+  version: "1.1",
+  effectiveDate: "2026-12-30",
   title: "Terms & Conditions",
   description:
     "Terms governing the Evoa Fitness website, waitlist, coaching plans, services, and free or paid digital Store products.",

@@ -99,8 +99,8 @@ describe("privacy policy content", () => {
     // arrange
     const expectedIdentity = {
       id: "privacy-policy",
-      version: "2.5",
-      effectiveDate: "2026-12-29",
+      version: "2.6",
+      effectiveDate: "2026-12-30",
     };
 
     // act
@@ -113,7 +113,7 @@ describe("privacy policy content", () => {
 
     // assert
     expect(identity).toEqual(expectedIdentity);
-    expect(PRIVACY_POLICY_VERSION).toBe("2.5");
+    expect(PRIVACY_POLICY_VERSION).toBe("2.6");
     expect(PRIVACY_POLICY.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(sectionIds).toEqual(EXPECTED_SECTION_IDS);
     expect(new Set(sectionIds).size).toBe(sectionIds.length);
@@ -154,7 +154,7 @@ describe("privacy policy content", () => {
 
     // assert
     expect(text).toContain(
-      "It is Privacy Policy version 2.5, effective 29 December 2026.",
+      "It is Privacy Policy version 2.6, effective 30 December 2026.",
     );
   });
 
@@ -250,9 +250,9 @@ describe("privacy policy content", () => {
     expect(retention).toContain(deletion);
   });
 
-  test("keeps version 2.5 and its effective date", () => {
+  test("keeps version 2.6 and its effective date", () => {
     // arrange
-    const expected = { version: "2.5", effectiveDate: "2026-12-29" };
+    const expected = { version: "2.6", effectiveDate: "2026-12-30" };
 
     // act
     const actual = {
@@ -262,6 +262,25 @@ describe("privacy policy content", () => {
 
     // assert
     expect(actual).toEqual(expected);
+  });
+
+  test("says the campaign tags of her link are kept with her first waitlist submission", () => {
+    // arrange
+    const collected =
+      "any campaign tags in the link that brought you to the website (source, medium, campaign, content and term)";
+    const explained =
+      "If the link that brought you to the website carried campaign tags, Evoa Fitness records them with your first submission, to know which ad or post led to it, on the basis of legitimate interests under Article 6(1)(f) GDPR.";
+
+    // act
+    const storedData = sectionText("personal-data-and-purposes");
+    const waitlist = sectionText("waitlist-and-marketing");
+
+    // assert
+    expect(storedData).toContain(collected);
+    expect(waitlist).toContain(explained);
+    expect(waitlist).toContain(
+      "or change the existing pricing eligibility or campaign tags",
+    );
   });
 
   test("describes the currency preference cookie beside the cart and limits the cart's server promise to the cart", () => {
@@ -382,6 +401,7 @@ describe("privacy policy content", () => {
       "how long a page stays open in view",
       "which sections of the home page are reached and for how long",
       "when the waitlist form is started and sent",
+      "when free Store resources are requested and which ones",
       "when a waitlist email address is confirmed",
       "These signals do not include what you type into a form.",
     ];

@@ -6,12 +6,17 @@ import type { ConfirmationLinkIdsPort } from "./confirmation-link-ids-port";
 import type { ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 import type { ConfirmationLinksPort } from "./confirmation-links-port";
 import type { ConsentVersionsPort } from "./consent-versions-port";
-import type { Waitlist, WaitlistReducedPricing } from "./waitlist";
+import type {
+  Waitlist,
+  WaitlistAdSource,
+  WaitlistReducedPricing,
+} from "./waitlist";
 import type { WaitlistEmailsPort } from "./waitlist-emails-port";
 import type { WaitlistEntriesPort } from "./waitlist-entries-port";
 import type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 
 export type JoinWaitlistCommand = {
+  adSource: WaitlistAdSource;
   email: string;
 };
 
@@ -51,6 +56,7 @@ export class JoinWaitlistUseCase {
     }
 
     const registration = await this.options.waitlistEntriesPort.register({
+      adSource: command.adSource,
       consentVersions: this.options.consentVersionsPort.current(),
       normalizedEmail,
       offer: this.options.waitlist.offer,
