@@ -83,6 +83,7 @@ import {
 } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
+import { MealPanel } from "./meal-panel";
 import { MealsPanel } from "./meals-panel";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
@@ -541,6 +542,18 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 onChange={builder.updateMealPlan}
                 onClose={closeMeals}
                 presentation={presentation}
+              />
+            )}
+            {shownMeal && (
+              <MealPanel
+                dailyTargets={draft.content.nutrition?.dailyTargets}
+                mealPlan={builder.mealPlan}
+                nutritionLibrary={builder.nutritionLibrary}
+                onChange={builder.updateMealPlan}
+                onClose={builder.closeMeal}
+                onOpenMeal={openMealAt}
+                presentation={presentation}
+                slot={shownMeal}
               />
             )}
             {sidePanel.open && sidePanel.render(presentation)}

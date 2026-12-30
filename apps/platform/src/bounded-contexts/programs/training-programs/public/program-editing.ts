@@ -42,6 +42,7 @@ export {
   MealFilling,
   MealPlanEditing,
   MealSuggestion,
+  MOST_GRAMS,
   MOST_ITEMS_IN_A_MEAL,
   MOST_MEALS,
   MOST_RIR,

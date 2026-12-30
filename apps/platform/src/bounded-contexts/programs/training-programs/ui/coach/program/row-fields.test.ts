@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   parseCount,
+  parseGrams,
   parseRange,
   parseRest,
   parseRir,
@@ -45,6 +46,17 @@ describe("row fields", () => {
 
     // assert
     expect(counts).toEqual([3, 12, null, null, null, null, null]);
+  });
+
+  it("parses grams that are whole, from 1 to 99,999", () => {
+    // arrange
+    const typed = ["1", " 150 ", "99999", "", "0", "1.5", "100000"];
+
+    // act
+    const grams = typed.map(parseGrams);
+
+    // assert
+    expect(grams).toEqual([1, 150, 99_999, null, null, null, null]);
   });
 
   it("parses rest typed as m:ss or as plain seconds, zero included", () => {

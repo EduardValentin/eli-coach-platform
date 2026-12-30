@@ -133,6 +133,7 @@ export {
 export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
   MealFilling,
+  MOST_GRAMS,
   MOST_ITEMS_IN_A_MEAL,
   type FilledMeal,
   type FoodValuesPer100g,

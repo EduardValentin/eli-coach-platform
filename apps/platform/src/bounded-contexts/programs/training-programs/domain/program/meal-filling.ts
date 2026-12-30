@@ -44,10 +44,10 @@ export type Meal = { id: string; name: string; time: string };
 export type MealPlan = { meals: Meal[]; filledMeals?: FilledMeal[] };
 
 export const MOST_ITEMS_IN_A_MEAL = 8;
+export const MOST_GRAMS = 99_999;
 
 const LONGEST_PLACED_NAME = 80;
 const LONGEST_INSTRUCTIONS = 2_000;
-const MOST_GRAMS = 99_999;
 const MOST_MINUTES = 9_999;
 const MOST_PER_100G = 9_999.99;
 const COOKING_METHODS: readonly string[] = [

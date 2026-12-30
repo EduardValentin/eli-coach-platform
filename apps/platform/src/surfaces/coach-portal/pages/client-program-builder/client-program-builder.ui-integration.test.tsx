@@ -1516,6 +1516,106 @@ describe("the Meal plan in the program builder", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
+
+  describe("the panel of a meal", () => {
+    const FILLED_WEEK: MealPlan = {
+      ...STORED_MEALS,
+      filledMeals: [
+        {
+          day: "mon",
+          mealId: "meal-1",
+          items: [
+            {
+              id: "item-apple",
+              kind: "food",
+              foodId: "apple",
+              name: "Apple",
+              icon: "apple",
+              grams: 100,
+              per100g: { kcal: 48, protein: 0, carb: 12, fat: 0 },
+            },
+          ],
+        },
+      ],
+    };
+
+    function brunchCell(): HTMLElement {
+      return screen.getByRole("button", { name: /^Monday, Brunch:/ });
+    }
+
+    function pane(name: string): HTMLElement | null {
+      return screen.queryByRole("complementary", { name });
+    }
+
+    async function openBrunch() {
+      storedView = draftView({
+        content: { ...beginnerPlan(), nutrition: { mealPlan: FILLED_WEEK } },
+      });
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(brunchCell());
+
+      return user;
+    }
+
+    it("saves the grams she changes and shows them in the week", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openBrunch();
+      const grams = screen.getByRole("textbox", { name: "Grams of Apple" });
+
+      // act
+      await user.clear(grams);
+      await user.type(grams, "150");
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      expect(brunchCell()).toHaveAccessibleName(
+        "Monday, Brunch: Apple, 72 kcal",
+      );
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      expect(
+        saveRequests[0].content.nutrition?.mealPlan?.filledMeals?.[0].items[0],
+      ).toMatchObject({ foodId: "apple", grams: 150 });
+    });
+
+    it("shares its place with Meals & times and the check-in form", async () => {
+      // arrange
+      answerLatestForm(LATEST_FORM);
+      const user = await openBrunch();
+      const formToggle = screen.getByRole("button", { name: LATEST_FORM_NAME });
+      expect(pane("Monday · Brunch")).toBeInTheDocument();
+      expect(brunchCell()).toHaveAttribute("aria-current", "true");
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(pane(LATEST_FORM_NAME)).toBeInTheDocument();
+      expect(pane("Monday · Brunch")).toBeNull();
+      expect(brunchCell()).not.toHaveAttribute("aria-current");
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(pane("Monday · Brunch")).toBeInTheDocument();
+      expect(formToggle).toHaveFocus();
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Meals & times" }));
+
+      // assert
+      expect(pane("Meals & times")).toBeInTheDocument();
+      expect(pane("Monday · Brunch")).toBeNull();
+
+      // act
+      await user.click(brunchCell());
+
+      // assert
+      expect(pane("Meals & times")).toBeNull();
+      expect(pane("Monday · Brunch")).toBeInTheDocument();
+    });
+  });
 });
 
 describe("focus and title as the plan changes", () => {
