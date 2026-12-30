@@ -28,6 +28,8 @@ import type { ClockPort } from "~/bounded-contexts/programs/training-programs/do
 import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-usage-facade";
 import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-videos-facade";
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
+import type { NutritionUsageFacade } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-usage-facade";
+import type { PlaceableNutritionFacade } from "~/bounded-contexts/programs/nutrition-library/public/placeable-nutrition-facade";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
@@ -56,6 +58,8 @@ import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs
 import { ExerciseLibraryExerciseVideosAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-exercise-videos-adapter.server";
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
+import { NutritionLibraryNutritionUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-nutrition-usage-adapter.server";
+import { NutritionLibraryPlaceableNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-placeable-nutrition-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
 import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
@@ -70,6 +74,8 @@ type TrainingProgramsFeatureHandles = {
   libraryExercisesFacade: LibraryExercisesFacade;
   exerciseUsageFacade: ExerciseUsageFacade;
   exerciseVideosFacade: ExerciseVideosFacade;
+  placeableNutritionFacade: PlaceableNutritionFacade;
+  nutritionUsageFacade: NutritionUsageFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientBellFacade: ClientBellFacade;
   clientLookupFacade: Pick<
@@ -131,6 +137,12 @@ export function composeTrainingProgramsFeature(
       handles.exerciseUsageFacade,
     ),
   };
+  const placeableNutritionPort = new NutritionLibraryPlaceableNutritionAdapter(
+    handles.placeableNutritionFacade,
+  );
+  const nutritionUsagePort = new NutritionLibraryNutritionUsageAdapter(
+    handles.nutritionUsageFacade,
+  );
   const programReads = {
     clientIdentityPort: new ClientsClientIdentityAdapter(
       handles.clientLookupFacade,
@@ -218,6 +230,7 @@ export function composeTrainingProgramsFeature(
       startProgramUseCase: new StartProgramUseCase({
         ...programReads,
         ...exerciseLibrary,
+        nutritionUsagePort,
         programIdsPort: new RandomProgramIdsAdapter(),
         clockPort: handles.clockPort,
       }),
@@ -234,12 +247,15 @@ export function composeTrainingProgramsFeature(
         ),
         zonedDaysPort,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        placeableNutritionPort,
         ownFormulasPort: postgresOwnFormulasRepository,
         programWorkStartPort,
       }),
       saveProgramDraftUseCase: new SaveProgramDraftUseCase({
         ...programReads,
         ...exerciseLibrary,
+        placeableNutritionPort,
+        nutritionUsagePort,
         clockPort: handles.clockPort,
       }),
       publishProgramUseCase: new PublishProgramUseCase({
@@ -253,10 +269,12 @@ export function composeTrainingProgramsFeature(
       discardProgramDraftUseCase: new DiscardProgramDraftUseCase({
         ...programReads,
         exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
+        nutritionUsagePort,
       }),
       startNextVersionUseCase: new StartNextVersionUseCase({
         ...programReads,
         exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
+        nutritionUsagePort,
         clockPort: handles.clockPort,
       }),
       settlePaidCoachingUseCase: new SettlePaidCoachingUseCase({

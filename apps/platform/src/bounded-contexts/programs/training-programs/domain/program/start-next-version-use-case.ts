@@ -2,6 +2,7 @@ import type { ClockPort } from "../clock-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { ExerciseUsagePort } from "./exercise-usage-port";
+import type { NutritionUsagePort } from "./nutrition-usage-port";
 import type { ProgramStorePort } from "./program-store-port";
 
 type StartNextVersionCommand = { clientId: string; coachAccountId: string };
@@ -21,6 +22,7 @@ type StartNextVersionUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId" | "addDraft">;
   exerciseUsagePort: ExerciseUsagePort;
+  nutritionUsagePort: NutritionUsagePort;
   clockPort: ClockPort;
 };
 
@@ -36,6 +38,7 @@ export class StartNextVersionUseCase {
       coachingEndedPort,
       programStorePort,
       exerciseUsagePort,
+      nutritionUsagePort,
       clockPort,
     } = this.options;
 
@@ -67,6 +70,12 @@ export class StartNextVersionUseCase {
 
     if (usage) {
       await exerciseUsagePort.recordVersionUsage(usage);
+    }
+
+    const nutritionUsage = start.program.draftNutritionUsage(coachAccountId);
+
+    if (nutritionUsage) {
+      await nutritionUsagePort.recordVersionUsage(nutritionUsage);
     }
 
     return { status: "started" };

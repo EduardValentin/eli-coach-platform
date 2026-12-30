@@ -173,6 +173,7 @@ function draftView(
       mealHabits: null,
     },
     ownFormulas: [],
+    nutritionLibrary: { foods: [], recipes: [], mealTimeTags: [] },
     cycle: {
       cycleMode: null,
       lastPeriodStart: null,

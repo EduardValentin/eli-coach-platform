@@ -236,6 +236,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
       mealHabits: null,
     },
     ownFormulas: [],
+    nutritionLibrary: { foods: [], recipes: [], mealTimeTags: [] },
     cycle: {
       cycleMode: null,
       lastPeriodStart: null,

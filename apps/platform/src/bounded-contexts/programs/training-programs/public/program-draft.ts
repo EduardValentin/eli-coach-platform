@@ -10,6 +10,7 @@ import {
   type GuideTexts,
   type Equipment,
   type LibraryExercise,
+  type PlaceableNutrition,
   type ProgramContent,
   type ProgramLanguage,
   type SessionMinutes,
@@ -86,6 +87,7 @@ export type ProgramDraftView =
       updatedAt: string;
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
+      nutritionLibrary: PlaceableNutrition;
       clientProfile: ProgramDraftClientProfile | null;
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormulaView[];

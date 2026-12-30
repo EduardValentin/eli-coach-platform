@@ -16,6 +16,10 @@ import type {
 } from "./exercise-usage-port";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
+import type {
+  NutritionUsagePort,
+  VersionNutritionUsage,
+} from "./nutrition-usage-port";
 import type { ProgramSetupValues } from "./program-setup";
 import type { ProgramAddition, ProgramStorePort } from "./program-store-port";
 import {
@@ -150,6 +154,14 @@ class InMemoryClientCoachingAdapter implements ClientCoachingPort {
   }
 }
 
+class InMemoryNutritionUsageAdapter implements NutritionUsagePort {
+  readonly recorded: VersionNutritionUsage[] = [];
+
+  async recordVersionUsage(usage: VersionNutritionUsage): Promise<void> {
+    this.recorded.push(usage);
+  }
+}
+
 class InMemoryExerciseUsageAdapter implements ExerciseUsagePort {
   readonly recorded: VersionExerciseUsage[] = [];
 
@@ -183,6 +195,7 @@ function startProgram({
     listUsedByProgram: vi.fn(async () => []),
   };
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
+  const inMemoryNutritionUsageAdapter = new InMemoryNutritionUsageAdapter();
   const startProgramUseCase = new StartProgramUseCase({
     programStorePort,
     clientIdentityPort,
@@ -190,6 +203,7 @@ function startProgram({
     clientCoachingPort,
     libraryExercisesPort,
     exerciseUsagePort: inMemoryExerciseUsageAdapter,
+    nutritionUsagePort: inMemoryNutritionUsageAdapter,
     programIdsPort: { generate: () => `id-${(next += 1)}` },
     clockPort: { now: () => NOW },
   });
@@ -202,6 +216,7 @@ function startProgram({
     clientCoachingPort,
     libraryExercisesPort,
     inMemoryExerciseUsageAdapter,
+    inMemoryNutritionUsageAdapter,
   };
 }
 
@@ -407,6 +422,30 @@ describe("StartProgramUseCase", () => {
         programId: "id-1",
         versionNumber: 1,
         exerciseIds: ["bike"],
+      },
+    ]);
+  });
+
+  it("records, for the coach, that her new program's first draft places no food and no recipe", async () => {
+    // arrange
+    const { startProgramUseCase, inMemoryNutritionUsageAdapter } =
+      startProgram();
+
+    // act
+    await startProgramUseCase.execute({
+      coachAccountId: COACH_ACCOUNT_ID,
+      clientId: CLIENT_ID,
+      setup: SETUP,
+    });
+
+    // assert
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "id-1",
+        versionNumber: 1,
+        foodIds: [],
+        recipeIds: [],
       },
     ]);
   });

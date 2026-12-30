@@ -393,6 +393,7 @@ export class CoachProgramController {
           updatedAt: draft.updatedAt.toISOString(),
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
+          nutritionLibrary: reading.nutritionLibrary,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),

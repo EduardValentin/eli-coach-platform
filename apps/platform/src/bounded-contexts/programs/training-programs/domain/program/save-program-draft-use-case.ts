@@ -2,6 +2,9 @@ import type { ClockPort } from "../clock-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { ExerciseUsagePort } from "./exercise-usage-port";
 import type { LibraryExercisesPort } from "./library-exercises-port";
+import type { NutritionUsagePort } from "./nutrition-usage-port";
+import type { PlaceableNutritionPort } from "./placeable-nutrition-port";
+import { PlacedNutritionIds } from "./placed-nutrition-ids";
 import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
@@ -35,7 +38,9 @@ type SaveProgramDraftUseCaseOptions = {
   clientIdentityPort: ClientIdentityPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId" | "saveDraft">;
   libraryExercisesPort: LibraryExercisesPort;
+  placeableNutritionPort: Pick<PlaceableNutritionPort, "ownsAll">;
   exerciseUsagePort: ExerciseUsagePort;
+  nutritionUsagePort: NutritionUsagePort;
   clockPort: ClockPort;
 };
 
@@ -52,6 +57,7 @@ export class SaveProgramDraftUseCase {
       clientIdentityPort,
       programStorePort,
       exerciseUsagePort,
+      nutritionUsagePort,
       clockPort,
     } = this.options;
 
@@ -80,6 +86,9 @@ export class SaveProgramDraftUseCase {
     if (!(await this.namesOnlyHerExercises(changes.content, coachAccountId))) {
       return { status: "not-well-formed" };
     }
+    if (!(await this.placesOnlyHerNutrition(changes.content, coachAccountId))) {
+      return { status: "not-well-formed" };
+    }
 
     const outcome = await programStorePort.saveDraft({
       program: saving.program,
@@ -94,6 +103,12 @@ export class SaveProgramDraftUseCase {
 
     if (usage) {
       await exerciseUsagePort.recordVersionUsage(usage);
+    }
+
+    const nutritionUsage = saving.program.draftNutritionUsage(coachAccountId);
+
+    if (nutritionUsage) {
+      await nutritionUsagePort.recordVersionUsage(nutritionUsage);
     }
 
     return {
@@ -116,5 +131,15 @@ export class SaveProgramDraftUseCase {
     return ProgramExerciseIds.usedBy(content).every((id) =>
       herExerciseIds.has(id),
     );
+  }
+
+  private placesOnlyHerNutrition(
+    content: ProgramContent,
+    coachAccountId: string,
+  ): Promise<boolean> {
+    return this.options.placeableNutritionPort.ownsAll({
+      coachAccountId,
+      ...PlacedNutritionIds.usedBy(content),
+    });
   }
 }

@@ -1,0 +1,52 @@
+export type PlaceableFood = {
+  foodId: string;
+  name: string;
+  category: string;
+  icon: string;
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  defaultPortionGrams: number;
+};
+
+export type PlaceableIngredient = {
+  foodId: string;
+  name: string;
+  grams: number;
+  method: string;
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+};
+
+export type PlaceableRecipe = {
+  recipeId: string;
+  name: string;
+  icon: string | null;
+  prepMinutes: number;
+  cookMinutes: number;
+  instructions: string;
+  tagIds: string[];
+  ingredients: PlaceableIngredient[];
+};
+
+export type MealTimeTag = { id: string; label: string };
+
+export type PlaceableNutrition = {
+  foods: PlaceableFood[];
+  recipes: PlaceableRecipe[];
+  mealTimeTags: MealTimeTag[];
+};
+
+export type NutritionOwnershipQuestion = {
+  coachAccountId: string;
+  foodIds: readonly string[];
+  recipeIds: readonly string[];
+};
+
+export interface PlaceableNutritionPort {
+  listFor(coachAccountId: string): Promise<PlaceableNutrition>;
+  ownsAll(question: NutritionOwnershipQuestion): Promise<boolean>;
+}

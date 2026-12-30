@@ -19,6 +19,7 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { FoodLibraryJourney } from "~integration-test-config/food-library-journey";
 import { MeasurementsJourney } from "~integration-test-config/measurements-journey";
 import { pageDataIn } from "~integration-test-config/page-data";
 import {
@@ -28,6 +29,7 @@ import {
   PlatformRig,
   type AccountSession,
 } from "~integration-test-config/platform-rig";
+import { RecipeLibraryJourney } from "~integration-test-config/recipe-library-journey";
 import {
   textNodesOf,
   visibleDocument,
@@ -38,14 +40,18 @@ import {
 } from "~integration-test-config/subscription-lifecycle-journey";
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
+  BANANA,
   BUILDER_PAGE_ROUTE,
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
   MEAL_PLAN,
+  mealPlanFilledWith,
   NO_TEXTS,
   ownFormulaTargets,
+  placedFoodOf,
   planWithSession,
+  porridgeOf,
   programBuilderPage,
   programSetupPage,
   SIGNED_OUT,
@@ -62,6 +68,8 @@ const sales = new SubscriptionsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
+const foods = new FoodLibraryJourney(rig);
+const recipes = new RecipeLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 const measurements = new MeasurementsJourney(rig);
 
@@ -1643,6 +1651,155 @@ describe("a client's training program, from her profile", () => {
     });
   });
 
+  describe("filling a meal", () => {
+    it("saves the recipes and foods placed in a meal and reads them back beside what her library holds", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { banana, oats, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content, nutritionLibrary } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual({ mealPlan });
+      expect(nutritionLibrary.foods.map(({ foodId }) => foodId).sort()).toEqual(
+        [banana.id, oats.id].sort(),
+      );
+      expect(nutritionLibrary.recipes).toEqual([
+        expect.objectContaining({
+          recipeId: porridge.id,
+          name: "Porridge",
+          ingredients: [
+            expect.objectContaining({ foodId: oats.id, name: "Oats" }),
+          ],
+        }),
+      ]);
+    });
+
+    it("leaves what is placed as it was when the library's recipe and food change", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { banana, oats, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+      const fields = porridgeOf(oats.id);
+
+      // act
+      const edits = [
+        await recipes.edit(COACH_SESSION, porridge.id, {
+          ...fields,
+          ingredients: [{ ...fields.ingredients[0], grams: 90 }],
+        }),
+        await foods.edit(COACH_SESSION, banana.id, {
+          ...BANANA,
+          name: "Ripe banana",
+        }),
+      ];
+
+      // assert
+      const { content, nutritionLibrary } = await openedDraftOf(clientId);
+
+      expect(edits.map(({ status }) => status)).toEqual([200, 200]);
+      expect(content.nutrition).toEqual({ mealPlan });
+      expect(nutritionLibrary.foods).toContainEqual(
+        expect.objectContaining({ foodId: banana.id, name: "Ripe banana" }),
+      );
+      expect(nutritionLibrary.recipes).toEqual([
+        expect.objectContaining({
+          ingredients: [expect.objectContaining({ grams: 90 })],
+        }),
+      ]);
+    });
+
+    it("keeps saving a placed food that was archived since, and no longer offers it", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { banana, oats, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+      await foods.archive(banana.id);
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content, nutritionLibrary } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual({ mealPlan });
+      expect(nutritionLibrary.foods.map(({ foodId }) => foodId)).toEqual([
+        oats.id,
+      ]);
+    });
+
+    it("refuses a placed food of another coach as not well formed and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      await rig.provisionOtherCoach();
+      const othersBanana = await foods.createAccepted(
+        OTHER_COACH_SESSION,
+        BANANA,
+      );
+
+      // act
+      const response = await saveNutrition(clientId, {
+        mealPlan: mealPlanFilledWith([placedFoodOf(othersBanana)]),
+      });
+
+      // assert
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("not well formed");
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("keeps a placed food and a placed recipe from being deleted", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { banana, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+
+      // act
+      const deletingFood = suite.postgres.executeSql({
+        sql: "delete from app.foods where id = $1",
+        values: [banana.id],
+      });
+      const deletingRecipe = suite.postgres.executeSql({
+        sql: "delete from app.recipes where id = $1",
+        values: [porridge.id],
+      });
+
+      // assert
+      const [food, recipe] = await Promise.allSettled([
+        deletingFood,
+        deletingRecipe,
+      ]);
+
+      expect(food).toMatchObject({
+        status: "rejected",
+        reason: {
+          message: expect.stringContaining("food_program_usages_food_id"),
+        },
+      });
+      expect(recipe).toMatchObject({
+        status: "rejected",
+        reason: {
+          message: expect.stringContaining("recipe_program_usages_recipe_id"),
+        },
+      });
+    });
+  });
+
   describe("an intervals segment", () => {
     it("saves a cardio day with an intervals segment as sent and reads it back equal, and refuses a segment of an unknown kind or with a missing field, keeping the stored draft", async () => {
       // arrange
@@ -1976,6 +2133,20 @@ async function saveNutrition(
     language: "en",
     updatedAt: updatedAt.toISOString(),
   });
+}
+
+/** Her draft's nutrition and the coach's nutrition library, as the builder is given them. */
+async function openedDraftOf(clientId: string) {
+  return pageDataIn<{
+    content: { nutrition?: unknown };
+    nutritionLibrary: {
+      foods: { foodId: string; name: string }[];
+      recipes: unknown[];
+    };
+  }>(
+    await programs.openBuilderData(COACH_SESSION, clientId),
+    BUILDER_PAGE_ROUTE,
+  );
 }
 
 async function storedDraftOf(clientId: string): Promise<DraftRow> {
