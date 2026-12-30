@@ -51,6 +51,13 @@ const FACTS: DraftView["nutritionFacts"] = {
   mealHabits: null,
 };
 
+const NO_CYCLE: DraftView["cycle"] = {
+  cycleMode: null,
+  lastPeriodStart: null,
+  cycleLengthDays: null,
+  today: "2026-11-22",
+};
+
 function targetsWith(
   facts: DraftView["nutritionFacts"],
   formula: OwnFormulaCopy,
@@ -80,11 +87,14 @@ export async function renderOwnFormulasPage({
       <EditorAnnouncerProvider>
         <DailyTargetsPage
           client={MARA}
+          cycle={NO_CYCLE}
+          cyclePhases={undefined}
           facts={facts}
           onChange={(targets) => {
             onChange(targets);
             setStored(targets);
           }}
+          onCyclePhasesChange={vi.fn()}
           ownFormulas={ownFormulas}
           stored={stored}
         />

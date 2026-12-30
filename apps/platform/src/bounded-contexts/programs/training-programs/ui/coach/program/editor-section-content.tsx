@@ -119,9 +119,14 @@ function StructureSection({
     return (
       <DailyTargetsPage
         client={view.client}
+        cycle={view.cycle}
+        cyclePhases={draft.content.nutrition?.cyclePhases}
         facts={view.nutritionFacts}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
         ownFormulas={view.ownFormulas}
+        onCyclePhasesChange={(cyclePhases) =>
+          builder.updateCyclePhases(() => cyclePhases)
+        }
         stored={draft.content.nutrition?.dailyTargets}
       />
     );

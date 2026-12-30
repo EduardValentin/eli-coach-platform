@@ -173,6 +173,12 @@ function draftView(
       mealHabits: null,
     },
     ownFormulas: [],
+    cycle: {
+      cycleMode: null,
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+      today: "2026-11-22",
+    },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
@@ -1185,6 +1191,115 @@ describe("the Meal plan in the program builder", () => {
     expect(saveRequests[0].content.nutrition).toEqual({
       dailyTargets: expect.objectContaining({ dailyCalories: 2100 }),
       mealPlan: STORED_MEALS,
+    });
+  });
+
+  describe("the cycle phases in the draft", () => {
+    const STORED_TARGETS = new DailyTargetsCalculation({
+      ...nutritionFacts({}),
+      gender: "female",
+    });
+    const STORED_NUTRITION = {
+      dailyTargets: STORED_TARGETS.withDailyCalories(
+        STORED_TARGETS.shown(undefined),
+        2160,
+      ),
+      mealPlan: STORED_MEALS,
+    };
+
+    async function renderDailyTargets() {
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      storedView = draftView({
+        content: { ...beginnerPlan(), nutrition: STORED_NUTRITION },
+        cycle: {
+          cycleMode: "adapted",
+          lastPeriodStart: "2026-11-09",
+          cycleLengthDays: 28,
+          today: "2026-11-23",
+        },
+      });
+
+      return renderBuilder({ hash: "#daily-targets" });
+    }
+
+    it("saves a phase's calories beside the untouched targets and meals", async () => {
+      // arrange
+      const user = await renderDailyTargets();
+      const luteal = screen.getByRole("textbox", {
+        name: "Luteal, calories to add or remove",
+      });
+
+      // act
+      await user.clear(luteal);
+      await user.type(luteal, "180");
+      await user.tab();
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      expect(saveRequests[0].content.nutrition).toEqual({
+        ...STORED_NUTRITION,
+        cyclePhases: {
+          calorieChanges: {
+            menstrual: 0,
+            follicular: 0,
+            ovulatory: 0,
+            luteal: 180,
+          },
+        },
+      });
+    });
+
+    it("saves a corrected cycle beside the untouched targets and meals", async () => {
+      // arrange
+      const user = await renderDailyTargets();
+      await user.click(
+        screen.getByRole("button", { name: /^Last period · 9 Nov 2026/ }),
+      );
+      const length = await screen.findByRole("textbox", {
+        name: "Cycle length (days)",
+      });
+
+      // act
+      await user.clear(length);
+      await user.type(length, "30{Enter}");
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      expect(saveRequests[0].content.nutrition).toEqual({
+        ...STORED_NUTRITION,
+        cyclePhases: {
+          calorieChanges: {
+            menstrual: 0,
+            follicular: 0,
+            ovulatory: 0,
+            luteal: 0,
+          },
+          correctedCycle: {
+            lastPeriodStart: "2026-11-09",
+            cycleLengthDays: 30,
+          },
+        },
+      });
+    });
+
+    it("sends no cycle phases when the card was never touched", async () => {
+      // arrange
+      const user = await renderDailyTargets();
+      const calories = screen.getByRole("textbox", { name: "Daily calories" });
+
+      // act
+      await user.clear(calories);
+      await user.type(calories, "2100");
+      await user.tab();
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      expect(saveRequests[0].content.nutrition).not.toHaveProperty(
+        "cyclePhases",
+      );
     });
   });
 

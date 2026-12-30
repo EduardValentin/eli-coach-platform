@@ -1,3 +1,8 @@
+import { CYCLE_PHASES, type CyclePhase } from "./cycle-phase-port";
+import {
+  CyclePhaseTargeting,
+  type PhaseCalorieChanges,
+} from "./cycle-phase-targets";
 import type { DailyTargets } from "./daily-targets";
 
 export type HealthFlags = {
@@ -17,7 +22,8 @@ type HealthWarningCode =
 
 export type TargetWarning =
   | { code: HealthWarningCode | "under-18" }
-  | { code: "below-resting-rate"; kcal: number };
+  | { code: "below-resting-rate"; kcal: number }
+  | { code: "phases-below-resting-rate"; phases: CyclePhase[] };
 
 type WarnedClient = { healthFlags: HealthFlags; ageYears: number };
 
@@ -32,13 +38,17 @@ const ADULT_FROM_YEARS = 18;
 
 export class TargetWarnings {
   /** Her health reasons first, then her age, then the calories. */
-  static of(client: WarnedClient, targets: DailyTargets): TargetWarning[] {
+  static of(
+    client: WarnedClient,
+    targets: DailyTargets,
+    phasesInUse: PhaseCalorieChanges | null,
+  ): TargetWarning[] {
     return [
       ...HEALTH_WARNINGS.filter(([flag]) => client.healthFlags[flag]).map(
         ([, code]): TargetWarning => ({ code }),
       ),
       ...TargetWarnings.ofAge(client.ageYears),
-      ...TargetWarnings.ofCalories(targets),
+      ...TargetWarnings.ofCalories(targets, phasesInUse),
     ];
   }
 
@@ -46,20 +56,32 @@ export class TargetWarnings {
     return ageYears < ADULT_FROM_YEARS ? [{ code: "under-18" }] : [];
   }
 
-  private static ofCalories({
-    dailyCalories,
-    restingRateKcal,
-  }: DailyTargets): TargetWarning[] {
-    if (
-      dailyCalories === null ||
-      restingRateKcal === null ||
-      dailyCalories >= restingRateKcal
-    ) {
+  private static ofCalories(
+    { dailyCalories, restingRateKcal }: DailyTargets,
+    phasesInUse: PhaseCalorieChanges | null,
+  ): TargetWarning[] {
+    if (dailyCalories === null || restingRateKcal === null) {
       return [];
     }
+    if (dailyCalories < restingRateKcal) {
+      return [
+        { code: "below-resting-rate", kcal: restingRateKcal - dailyCalories },
+      ];
+    }
+    if (phasesInUse === null) {
+      return [];
+    }
+    const phases = CYCLE_PHASES.filter((phase) => {
+      const calories = CyclePhaseTargeting.caloriesWith(
+        dailyCalories,
+        phasesInUse[phase],
+      );
 
-    return [
-      { code: "below-resting-rate", kcal: restingRateKcal - dailyCalories },
-    ];
+      return calories !== null && calories < restingRateKcal;
+    });
+
+    return phases.length > 0
+      ? [{ code: "phases-below-resting-rate", phases }]
+      : [];
   }
 }

@@ -396,6 +396,7 @@ export class CoachProgramController {
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),
+          cycle: reading.cycle,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,

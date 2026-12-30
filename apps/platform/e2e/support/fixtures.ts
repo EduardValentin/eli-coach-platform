@@ -216,8 +216,8 @@ type PlatformFixtures = {
   openWaitlistConfirmation: (link: string) => Promise<WaitlistConfirmationPage>;
   liveRegions: LiveRegions;
   coachCheckIns: CoachCheckInsPage;
-  coachDashboard: CoachDashboardPage;
   coachDailyTargets: CoachDailyTargetsPage;
+  coachDashboard: CoachDashboardPage;
   coachMealPlan: CoachMealPlanPage;
   coachMeetingRoom: CoachMeetingRoom;
   coachAvailability: CoachAvailability;
@@ -793,7 +793,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   coachDailyTargets: async ({ page }, use) => {
     await use(new CoachDailyTargetsPage(page));
   },
-
   coachMealPlan: async ({ page }, use) => {
     await use(new CoachMealPlanPage(page));
   },

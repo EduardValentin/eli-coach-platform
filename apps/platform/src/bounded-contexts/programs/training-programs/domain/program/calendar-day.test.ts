@@ -72,4 +72,31 @@ describe("CalendarDay", () => {
     // assert
     expect(build).toThrow(RangeError);
   });
+
+  it("reads a day written as YYYY-MM-DD", () => {
+    // act
+    const parts = CalendarDay.fromIso("2026-12-09")?.parts();
+
+    // assert
+    expect(parts).toEqual({ year: 2026, month: 12, day: 9 });
+  });
+
+  it.each(["2026-02-30", "2026-1-1", "", "2026-12-09T00:00"])(
+    "reads no day from %j",
+    (text) => {
+      // act
+      const day = CalendarDay.fromIso(text);
+
+      // assert
+      expect(day).toBeNull();
+    },
+  );
+
+  it("writes itself as YYYY-MM-DD", () => {
+    // act
+    const text = CalendarDay.of(2026, 1, 5).toIso();
+
+    // assert
+    expect(text).toBe("2026-01-05");
+  });
 });

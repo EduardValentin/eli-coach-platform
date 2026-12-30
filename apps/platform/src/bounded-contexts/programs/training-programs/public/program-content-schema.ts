@@ -2,6 +2,7 @@ import {
   ACTIVITY_LEVELS,
   BLOCK_TYPES,
   CARDIO_INTENSITIES,
+  CYCLE_PHASES,
   DAILY_STEP_TARGETS,
   FORMULA_VERSIONS,
   LAST_SET_TECHNIQUES,
@@ -14,6 +15,7 @@ import {
   OwnFormulaRules,
   TRAINING_DAY_OPTIONS,
   WEEKDAYS,
+  type CyclePhase,
   type ProgramContent,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -202,6 +204,24 @@ const mealPlanSchema = z.strictObject({
   ),
 });
 
+const cyclePhasesSchema = z.strictObject({
+  calorieChanges: z.strictObject(
+    Object.fromEntries(
+      CYCLE_PHASES.map((phase) => [phase, z.number()]),
+    ) as Record<CyclePhase, z.ZodNumber>,
+  ),
+  correctedCycle: z
+    .strictObject({ lastPeriodStart: z.string(), cycleLengthDays: z.number() })
+    .optional(),
+  publishedCycle: z
+    .strictObject({
+      cycleMode: z.enum(["adapted", "general"]),
+      lastPeriodStart: z.string().nullable(),
+      cycleLengthDays: z.number().nullable(),
+    })
+    .optional(),
+});
+
 export const programContentSchema = z.strictObject({
   header: z.strictObject({
     title: z.string(),
@@ -215,6 +235,7 @@ export const programContentSchema = z.strictObject({
     .strictObject({
       dailyTargets: dailyTargetsSchema.optional(),
       mealPlan: mealPlanSchema.optional(),
+      cyclePhases: cyclePhasesSchema.optional(),
     })
     .optional(),
 }) satisfies z.ZodType<ProgramContent>;

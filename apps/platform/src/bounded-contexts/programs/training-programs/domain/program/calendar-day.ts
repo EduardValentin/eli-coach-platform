@@ -1,6 +1,7 @@
 import { type Weekday } from "./vocabulary";
 
 const MS_PER_DAY = 86_400_000;
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const WEEKDAY_BY_UTC_DAY: readonly Weekday[] = [
   "sun",
   "mon",
@@ -15,14 +16,39 @@ export class CalendarDay {
   private constructor(private readonly epochMs: number) {}
 
   static of(year: number, month: number, day: number): CalendarDay {
-    const epochMs = Date.UTC(year, month - 1, day);
-    const built = new CalendarDay(epochMs);
-    const parts = built.parts();
-    if (parts.year !== year || parts.month !== month || parts.day !== day) {
+    const built = CalendarDay.onCalendar(year, month, day);
+    if (!built) {
       throw new RangeError(`${year}-${month}-${day} is not a calendar day`);
     }
 
     return built;
+  }
+
+  static fromIso(text: string): CalendarDay | null {
+    const match = ISO_DAY.exec(text);
+    if (!match) {
+      return null;
+    }
+    const [, year, month, day] = match.map(Number);
+
+    return CalendarDay.onCalendar(year, month, day);
+  }
+
+  private static onCalendar(
+    year: number,
+    month: number,
+    day: number,
+  ): CalendarDay | null {
+    const built = new CalendarDay(Date.UTC(year, month - 1, day));
+    const parts = built.parts();
+    const exists =
+      parts.year === year && parts.month === month && parts.day === day;
+
+    return exists ? built : null;
+  }
+
+  toIso(): string {
+    return new Date(this.epochMs).toISOString().slice(0, 10);
   }
 
   addDays(count: number): CalendarDay {

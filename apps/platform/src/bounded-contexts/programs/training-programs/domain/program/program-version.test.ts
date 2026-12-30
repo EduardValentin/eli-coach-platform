@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_CALORIE_CHANGES } from "./cycle-phase-targets";
 import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import type { MealPlan } from "./meal-plan";
 import type {
@@ -530,6 +531,12 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
       { dailyTargets: targetsFromAnOwnFormula() },
     ],
     ["a nutrition part that holds nothing yet", {}],
+    [
+      "calories by cycle phase and no daily targets",
+      {
+        cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 } },
+      },
+    ],
   ])("is well formed with %s", (_case, nutrition) => {
     // arrange
     const content: ProgramContent = { ...suggestedContent(), nutrition };
@@ -568,6 +575,13 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
       {
         dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
         mealPlan: threeMeals(),
+      },
+    ],
+    [
+      "a fractional change in a cycle phase beside daily targets that add up",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 1.5 } },
       },
     ],
   ])("is not well formed with %s", (_case, nutrition) => {

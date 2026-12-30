@@ -1,9 +1,11 @@
 import type { ClockPort } from "../clock-port";
+import { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
   ClientCoachingPort,
 } from "./client-coaching-port";
+import type { ClientCycleFacts, ClientCyclePort } from "./client-cycle-port";
 import type {
   ClientIdentity,
   ClientIdentityPort,
@@ -12,6 +14,7 @@ import type {
   ClientNutritionFacts,
   ClientNutritionPort,
 } from "./client-nutrition-port";
+import type { ClientTimeZonePort } from "./client-time-zone-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
@@ -26,6 +29,7 @@ import type { ProgramWorkStartPort } from "./program-work-start-port";
 import type { BlockSetup } from "./program-suggestions";
 import type { DraftReading } from "./program-version";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
+import type { ZonedDaysPort } from "./zoned-days-port";
 
 type PublishedPlanReading = {
   plan: PublishedPlan;
@@ -35,6 +39,8 @@ type PublishedPlanReading = {
 export type DraftNutritionFacts = Omit<ClientNutritionFacts, "dateOfBirth"> & {
   ageYears: number;
 };
+
+export type DraftCycle = ClientCycleFacts & { today: string };
 
 type ReadProgramDraftCommand = { clientId: string; coachAccountId: string };
 
@@ -53,6 +59,7 @@ export type ProgramDraftReading =
       coachingFacts: ClientCoachingFacts | null;
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormula[];
+      cycle: DraftCycle;
       libraryEquipment: Equipment[];
       publishOpensAt: Date | null;
       now: Date;
@@ -65,6 +72,9 @@ type ReadProgramDraftUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   clientNutritionPort: ClientNutritionPort;
+  clientCyclePort: ClientCyclePort;
+  clientTimeZonePort: ClientTimeZonePort;
+  zonedDaysPort: ZonedDaysPort;
   libraryExercisesPort: LibraryExercisesPort;
   ownFormulasPort: Pick<OwnFormulasPort, "list">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
@@ -138,6 +148,7 @@ export class ReadProgramDraftUseCase {
         await clientNutritionPort.factsOf(clientId),
       ),
       ownFormulas: await ownFormulasPort.list(coachAccountId),
+      cycle: await this.cycleAt(now, clientId),
       libraryEquipment: LibraryEquipment.coveredBy(
         coachingFacts?.equipment ?? [],
       ),
@@ -168,6 +179,30 @@ export class ReadProgramDraftUseCase {
     { dateOfBirth, ...facts }: ClientNutritionFacts,
   ): DraftNutritionFacts {
     return { ...facts, ageYears: this.completedYears(dateOfBirth, now) };
+  }
+
+  private async cycleAt(now: Date, clientId: string): Promise<DraftCycle> {
+    const { clientCyclePort, clientTimeZonePort } = this.options;
+    const facts = await clientCyclePort.factsOf(clientId);
+    const timeZone = await clientTimeZonePort.timeZoneOf(clientId);
+
+    return { ...facts, today: this.dayIn(timeZone, now).toIso() };
+  }
+
+  private dayIn(timeZone: string | null, instant: Date): CalendarDay {
+    const zonedDay =
+      timeZone === null
+        ? null
+        : this.options.zonedDaysPort.dayOf(instant, timeZone);
+
+    return (
+      zonedDay ??
+      CalendarDay.of(
+        instant.getUTCFullYear(),
+        instant.getUTCMonth() + 1,
+        instant.getUTCDate(),
+      )
+    );
   }
 
   private completedYears(dateOfBirth: string, now: Date): number {

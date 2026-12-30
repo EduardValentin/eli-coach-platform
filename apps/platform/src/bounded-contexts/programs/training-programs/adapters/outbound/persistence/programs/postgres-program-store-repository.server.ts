@@ -3,7 +3,11 @@ import {
   type DatabaseClient,
   type DatabaseExecutor,
 } from "~/shared/database";
-import { executorOf, inSavepoint } from "~/shared/database/index.server";
+import {
+  executorOf,
+  inSavepoint,
+  withoutQueryParameters,
+} from "~/shared/database/index.server";
 import {
   Program,
   type DraftAddition,
@@ -64,11 +68,13 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       return null;
     }
 
-    const versions = await this.executor
-      .select()
-      .from(programVersionsTable)
-      .where(eq(programVersionsTable.programId, program.id))
-      .orderBy(asc(programVersionsTable.number));
+    const versions = await withoutQueryParameters(
+      this.executor
+        .select()
+        .from(programVersionsTable)
+        .where(eq(programVersionsTable.programId, program.id))
+        .orderBy(asc(programVersionsTable.number)),
+    );
 
     return Program.reconstitute({
       ...program,
@@ -104,17 +110,19 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     const { versions, ...row } = program.toSnapshot();
 
     try {
-      await inSavepoint(this.executor, async (savepoint) => {
-        await savepoint.insert(programsTable).values(row);
+      await withoutQueryParameters(
+        inSavepoint(this.executor, async (savepoint) => {
+          await savepoint.insert(programsTable).values(row);
 
-        if (versions.length > 0) {
-          await savepoint
-            .insert(programVersionsTable)
-            .values(
-              versions.map((version) => ({ programId: row.id, ...version })),
-            );
-        }
-      });
+          if (versions.length > 0) {
+            await savepoint
+              .insert(programVersionsTable)
+              .values(
+                versions.map((version) => ({ programId: row.id, ...version })),
+              );
+          }
+        }),
+      );
 
       return "added";
     } catch (error) {
@@ -131,15 +139,17 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     }
 
     try {
-      await inSavepoint(this.executor, async (savepoint) => {
-        await savepoint
-          .insert(programVersionsTable)
-          .values({ programId: id, ...draft });
-        await savepoint
-          .update(programsTable)
-          .set({ updatedAt })
-          .where(eq(programsTable.id, id));
-      });
+      await withoutQueryParameters(
+        inSavepoint(this.executor, async (savepoint) => {
+          await savepoint
+            .insert(programVersionsTable)
+            .values({ programId: id, ...draft });
+          await savepoint
+            .update(programsTable)
+            .set({ updatedAt })
+            .where(eq(programsTable.id, id));
+        }),
+      );
 
       return "added";
     } catch (error) {
@@ -158,23 +168,25 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     }
 
     const { id, level, language, updatedAt } = program.toSnapshot();
-    const savedVersions = await this.executor
-      .update(programVersionsTable)
-      .set({
-        content: draft.content,
-        guideTexts: draft.guideTexts,
-        changeNote: draft.changeNote,
-        updatedAt: draft.updatedAt,
-      })
-      .where(
-        and(
-          eq(programVersionsTable.programId, id),
-          eq(programVersionsTable.number, draft.versionNumber),
-          eq(programVersionsTable.status, "draft"),
-          eq(programVersionsTable.updatedAt, expectedUpdatedAt),
-        ),
-      )
-      .returning({ number: programVersionsTable.number });
+    const savedVersions = await withoutQueryParameters(
+      this.executor
+        .update(programVersionsTable)
+        .set({
+          content: draft.content,
+          guideTexts: draft.guideTexts,
+          changeNote: draft.changeNote,
+          updatedAt: draft.updatedAt,
+        })
+        .where(
+          and(
+            eq(programVersionsTable.programId, id),
+            eq(programVersionsTable.number, draft.versionNumber),
+            eq(programVersionsTable.status, "draft"),
+            eq(programVersionsTable.updatedAt, expectedUpdatedAt),
+          ),
+        )
+        .returning({ number: programVersionsTable.number }),
+    );
 
     if (savedVersions.length === 0) {
       return "changed-elsewhere";
@@ -208,34 +220,37 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       .map((version) => version.number);
 
     try {
-      await inSavepoint(this.executor, async (savepoint) => {
-        await this.supersedeVersions(savepoint, id, supersededNumbers);
-        const publishedVersions = await savepoint
-          .update(programVersionsTable)
-          .set({
-            status: published.status,
-            publishedAt: published.publishedAt,
-            updatedAt: published.updatedAt,
-          })
-          .where(
-            and(
-              eq(programVersionsTable.programId, id),
-              eq(programVersionsTable.number, published.number),
-              eq(programVersionsTable.status, "draft"),
-              eq(programVersionsTable.updatedAt, expectedUpdatedAt),
-            ),
-          )
-          .returning({ number: programVersionsTable.number });
+      await withoutQueryParameters(
+        inSavepoint(this.executor, async (savepoint) => {
+          await this.supersedeVersions(savepoint, id, supersededNumbers);
+          const publishedVersions = await savepoint
+            .update(programVersionsTable)
+            .set({
+              status: published.status,
+              content: published.content,
+              publishedAt: published.publishedAt,
+              updatedAt: published.updatedAt,
+            })
+            .where(
+              and(
+                eq(programVersionsTable.programId, id),
+                eq(programVersionsTable.number, published.number),
+                eq(programVersionsTable.status, "draft"),
+                eq(programVersionsTable.updatedAt, expectedUpdatedAt),
+              ),
+            )
+            .returning({ number: programVersionsTable.number });
 
-        if (publishedVersions.length === 0) {
-          return savepoint.rollback();
-        }
+          if (publishedVersions.length === 0) {
+            return savepoint.rollback();
+          }
 
-        await savepoint
-          .update(programsTable)
-          .set({ dayOne, updatedAt })
-          .where(eq(programsTable.id, id));
-      });
+          await savepoint
+            .update(programsTable)
+            .set({ dayOne, updatedAt })
+            .where(eq(programsTable.id, id));
+        }),
+      );
 
       return "published";
     } catch (error) {

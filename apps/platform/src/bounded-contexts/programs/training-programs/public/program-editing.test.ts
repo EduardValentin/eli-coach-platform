@@ -8,6 +8,9 @@ import {
   BlockWeeks,
   CalendarDay,
   CardioTiming,
+  CYCLE_PHASES,
+  CycleEstimate,
+  CyclePhaseTargeting,
   DailyTargetsCalculation,
   FORMULA_VERSIONS,
   LONGEST_MEAL_NAME,
@@ -19,6 +22,7 @@ import {
   MOST_MEALS,
   OWN_FORMULA_NUMBER_KEYS,
   OwnFormulaRules,
+  NO_CALORIE_CHANGES,
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
@@ -28,7 +32,14 @@ import {
   TargetWarnings,
   type ActivityLevel,
   type BlockSetup,
+  type ClientCycle,
   type ClientTargetFacts,
+  type CycleDay,
+  type CycleDetails,
+  type CycleMode,
+  type CyclePhase,
+  type CyclePhasePort,
+  type CyclePhaseTargets,
   type DailyTargets,
   type DayChoice,
   type FormulaVersion,
@@ -43,7 +54,9 @@ import {
   type MealPlan,
   type MissingFact,
   type OwnFormulaCopy,
+  type PhaseCalorieChanges,
   type ProposedBlock,
+  type PublishedCycle,
   type PublishWarning,
   type SequenceProblem,
   type TargetFacts,
@@ -221,6 +234,7 @@ describe("the daily targets, as the browser reaches them", () => {
     const warnings: TargetWarning[] = TargetWarnings.of(
       { healthFlags, ageYears: client.ageYears },
       targets,
+      null,
     );
 
     // assert
@@ -282,6 +296,47 @@ describe("an own formula, as the browser reaches it", () => {
     ]);
     expect(nameProblem).toBe("too-long");
     expect(targets.restingRateKcal).toBe(1700);
+  });
+});
+
+describe("the cycle phases, as the browser reaches them", () => {
+  it("corrects a cycle, changes a phase's calories and finds today's phase", () => {
+    // arrange
+    const mode: CycleMode = "adapted";
+    const client: ClientCycle = {
+      gender: "female",
+      cycleMode: mode,
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+    };
+    const correction: CycleDetails = {
+      lastPeriodStart: "2026-12-09",
+      cycleLengthDays: 28,
+    };
+    const estimate: CyclePhasePort = new CycleEstimate();
+
+    // act
+    const targets: CyclePhaseTargets = CyclePhaseTargeting.withCorrectedCycle(
+      CyclePhaseTargeting.withCalorieChange(undefined, "luteal", 180),
+      correction,
+    );
+    const changes: PhaseCalorieChanges = targets.calorieChanges;
+    const inUse: PublishedCycle = CyclePhaseTargeting.cycleInUse(
+      targets,
+      client,
+    );
+    const today: CycleDay | null = estimate.cycleDayOn(
+      CyclePhaseTargeting.detailsOf(inUse),
+      CalendarDay.of(2026, 12, 28),
+    );
+    const calories = CYCLE_PHASES.map((phase: CyclePhase) =>
+      CyclePhaseTargeting.caloriesWith(2160, changes[phase]),
+    );
+
+    // assert
+    expect(changes).toEqual({ ...NO_CALORIE_CHANGES, luteal: 180 });
+    expect(today).toEqual({ day: 20, phase: "luteal" });
+    expect(calories).toEqual([2160, 2160, 2160, 2340]);
   });
 });
 

@@ -571,7 +571,7 @@ describe("ResponsiveSheetDialog media width", () => {
 });
 
 describe("ResponsiveSheetDialog form width", () => {
-  it("narrows the dialog for a short form on a wide screen", async () => {
+  it("narrows the dialog to a short form on a wide screen", async () => {
     // arrange
     // act
     renderMediaSheet(DESKTOP_WIDTH, { width: "form" });

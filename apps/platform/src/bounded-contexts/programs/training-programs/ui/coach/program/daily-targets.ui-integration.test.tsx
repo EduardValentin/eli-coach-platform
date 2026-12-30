@@ -16,8 +16,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   DailyTargetsCalculation,
+  NO_CALORIE_CHANGES,
+  type CyclePhaseTargets,
   type DailyTargets,
   type OwnFormulaCopy,
+  type PhaseCalorieChanges,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { stubBrowserApis } from "~test-support/program-session-harness";
 
@@ -28,6 +31,7 @@ import type { DraftView } from "./use-builder-state";
 
 type Client = DraftView["client"];
 type Facts = DraftView["nutritionFacts"];
+type Cycle = DraftView["cycle"];
 type User = ReturnType<typeof userEvent.setup>;
 
 const MARA: Client = {
@@ -84,6 +88,20 @@ const STRENGTH_COPY: OwnFormulaCopy = {
 const RECOMMENDED = "Mifflin-St Jeor (recommended)";
 const REFUSAL =
   "This formula gives -120 kcal for Mara Ionescu. A resting rate must be above zero.";
+const NO_CYCLE: Cycle = {
+  cycleMode: null,
+  lastPeriodStart: null,
+  cycleLengthDays: null,
+  today: "2026-12-28",
+};
+
+const ADAPTED_CYCLE: Cycle = {
+  ...NO_CYCLE,
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-12-09",
+  cycleLengthDays: 28,
+};
+
 const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";
 const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
 const PERCENT_PROBLEM =
@@ -97,33 +115,48 @@ type Arrangement = {
   stored?: DailyTargets;
   ownFormula?: OwnFormulaCopy;
   ownFormulas?: OwnFormulaView[];
+  cycle?: Partial<Cycle>;
+  calorieChanges?: Partial<PhaseCalorieChanges>;
 };
 
 function HeldPage({
   client,
   facts,
+  cycle,
   initial,
   ownFormulas,
+  initialPhases,
   onChange,
+  onCyclePhasesChange,
 }: {
   client: Client;
   facts: Facts;
+  cycle: Cycle;
   initial: DailyTargets | undefined;
   ownFormulas: OwnFormulaView[];
+  initialPhases: CyclePhaseTargets | undefined;
   onChange: (targets: DailyTargets) => void;
+  onCyclePhasesChange: (cyclePhases: CyclePhaseTargets) => void;
 }) {
   const [stored, setStored] = useState(initial);
+  const [cyclePhases, setCyclePhases] = useState(initialPhases);
 
   return (
     <EditorAnnouncerProvider>
       <DailyTargetsPage
         client={client}
+        cycle={cycle}
+        cyclePhases={cyclePhases}
         facts={facts}
         onChange={(targets) => {
           onChange(targets);
           setStored(targets);
         }}
         ownFormulas={ownFormulas}
+        onCyclePhasesChange={(next) => {
+          onCyclePhasesChange(next);
+          setCyclePhases(next);
+        }}
         stored={stored}
       />
     </EditorAnnouncerProvider>
@@ -159,26 +192,36 @@ function renderPage({
   stored,
   ownFormula,
   ownFormulas = [LOW_ENERGY_DAYS, STRENGTH_CLIENTS],
+  cycle = {},
+  calorieChanges,
 }: Arrangement = {}) {
   const client = { ...MARA, gender };
   const facts = { ...FACTS, ...known };
   const onChange = vi.fn<(targets: DailyTargets) => void>();
   const chosen = ownFormula && chosenWith(client, facts, ownFormula);
+  const onCyclePhasesChange = vi.fn<(cyclePhases: CyclePhaseTargets) => void>();
   render(
     <HeldPage
       client={client}
+      cycle={{ ...NO_CYCLE, ...cycle }}
       facts={facts}
       initial={
         dailyCalories === undefined
           ? (stored ?? chosen)
           : savedWith(client, facts, dailyCalories)
       }
+      initialPhases={
+        calorieChanges && {
+          calorieChanges: { ...NO_CALORIE_CHANGES, ...calorieChanges },
+        }
+      }
       onChange={onChange}
       ownFormulas={ownFormulas}
+      onCyclePhasesChange={onCyclePhasesChange}
     />,
   );
 
-  return { onChange, user: userEvent.setup() };
+  return { onChange, onCyclePhasesChange, user: userEvent.setup() };
 }
 
 function adjustmentField(): HTMLElement {
@@ -1316,6 +1359,360 @@ describe("the target warnings", () => {
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Warning cleared."),
     );
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the Cycle phases card", () => {
+  const PHASES = ["Menstrual", "Follicular", "Ovulatory", "Luteal"] as const;
+  type Phase = (typeof PHASES)[number];
+  const RANGE_PROBLEM = "Enter a number that gives this phase 1 to 9,999 kcal.";
+  const WHOLE_PROBLEM =
+    "Enter whole calories to add or remove, such as 150 or -150.";
+  const LAST_PERIOD_ACTION = "Last period · 9 Dec 2026 edit cycle details";
+
+  function card(): HTMLElement {
+    return screen.getByRole("region", { name: "Cycle phases" });
+  }
+
+  function phaseField(phase: Phase): HTMLElement {
+    return within(card()).getByRole("textbox", {
+      name: `${phase}, calories to add or remove`,
+    });
+  }
+
+  function phaseItem(phase: Phase): HTMLElement {
+    return phaseField(phase).closest("li") as HTMLElement;
+  }
+
+  function action(): HTMLElement {
+    return within(card()).getByRole("button");
+  }
+
+  function expectOnlyTheAction(name: string) {
+    expect(action()).toHaveAccessibleName(name);
+    expect(within(card()).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(within(card()).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(card()).toHaveTextContent(new RegExp(`^Cycle phases${name}$`));
+  }
+
+  it("lists the four phases in order, each on the daily calories", () => {
+    // arrange, act
+    renderPage({ dailyCalories: 2160, cycle: ADAPTED_CYCLE });
+
+    // assert
+    const items = within(card()).getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    PHASES.forEach((phase, index) => {
+      expect(items[index]).toContainElement(phaseField(phase));
+      expect(phaseField(phase)).toHaveValue("0");
+      expect(items[index]).toHaveTextContent(`${phase} calories: 2,160 kcal`);
+    });
+    expect(action()).toHaveAccessibleName(LAST_PERIOD_ACTION);
+  });
+
+  it("adds calories to one phase and leaves the macros as they were", async () => {
+    // arrange
+    const { onChange, onCyclePhasesChange, user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+    });
+
+    // act
+    await enter(user, phaseField("Luteal"), "180");
+
+    // assert
+    expect(phaseField("Luteal")).toHaveValue("+180");
+    expect(phaseItem("Luteal")).toHaveTextContent("2,340 kcal");
+    expect(phaseItem("Menstrual")).toHaveTextContent("2,160 kcal");
+    expect(onCyclePhasesChange.mock.calls).toEqual([
+      [{ calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 } }],
+    ]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(shareField("Protein")).toHaveValue("30");
+    expect(tiles()).toEqual(["2,160", "162g", "216g", "72g"]);
+  });
+
+  it("takes an emptied field as no change", async () => {
+    // arrange
+    const { onCyclePhasesChange, user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { luteal: 180 },
+    });
+
+    // act
+    await enter(user, phaseField("Luteal"), "");
+
+    // assert
+    expect(phaseField("Luteal")).toHaveValue("0");
+    expect(phaseItem("Luteal")).toHaveTextContent("2,160 kcal");
+    expect(onCyclePhasesChange).toHaveBeenCalledExactlyOnceWith({
+      calorieChanges: NO_CALORIE_CHANGES,
+    });
+  });
+
+  it.each([
+    { text: "-2160", problem: RANGE_PROBLEM },
+    { text: "abc", problem: WHOLE_PROBLEM },
+  ])(
+    "refuses $text in the field and reports nothing",
+    async ({ text, problem }) => {
+      // arrange
+      const { onCyclePhasesChange, user } = renderPage({
+        dailyCalories: 2160,
+        cycle: ADAPTED_CYCLE,
+      });
+
+      // act
+      await enter(user, phaseField("Luteal"), text);
+
+      // assert
+      expect(phaseField("Luteal")).toHaveValue(text);
+      expect(phaseField("Luteal")).toBeInvalid();
+      expect(phaseField("Luteal")).toHaveAccessibleDescription(
+        `kcal ${problem}`,
+      );
+      expect(phaseItem("Luteal")).toHaveTextContent("2,160 kcal");
+      expect(onCyclePhasesChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("marks a phase that lower daily calories push out of range, until they rise again", async () => {
+    // arrange
+    const { onCyclePhasesChange, user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { menstrual: -500 },
+    });
+
+    // act
+    await enter(user, caloriesField(), "400");
+
+    // assert
+    expect(caloriesField()).toHaveValue("400");
+    expect(phaseField("Menstrual")).toHaveValue("-500");
+    expect(phaseField("Menstrual")).toHaveAccessibleDescription(
+      `kcal ${RANGE_PROBLEM}`,
+    );
+    expect(phaseItem("Menstrual")).toHaveTextContent("Not known");
+    expect(phaseItem("Follicular")).toHaveTextContent("400 kcal");
+    expect(phaseField("Follicular")).toBeValid();
+
+    // act
+    await user.click(phaseField("Menstrual"));
+    await enter(user, caloriesField(), "2160");
+
+    // assert
+    expect(phaseField("Menstrual")).toBeValid();
+    expect(phaseItem("Menstrual")).toHaveTextContent("1,660 kcal");
+    expect(screen.queryByText(RANGE_PROBLEM)).not.toBeInTheDocument();
+    expect(onCyclePhasesChange).not.toHaveBeenCalled();
+  });
+
+  it("takes phase calories before there are daily calories", async () => {
+    // arrange
+    const { user } = renderPage({ cycle: ADAPTED_CYCLE });
+
+    // act
+    await enter(user, phaseField("Menstrual"), "-150");
+
+    // assert
+    expect(phaseField("Menstrual")).toHaveValue("-150");
+    for (const phase of PHASES) {
+      expect(phaseItem(phase)).toHaveTextContent("Not known");
+      expect(phaseField(phase)).toBeValid();
+    }
+    expect(within(card()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { who: "a male client", gender: "male", cycle: ADAPTED_CYCLE },
+    {
+      who: "general mode",
+      gender: "female",
+      cycle: { ...ADAPTED_CYCLE, cycleMode: "general" },
+    },
+    {
+      who: "no mode",
+      gender: "female",
+      cycle: { ...ADAPTED_CYCLE, cycleMode: null },
+    },
+  ] as const)(
+    "shows no card for $who, with or without phase calories",
+    ({ gender, cycle }) => {
+      for (const calorieChanges of [undefined, { luteal: 180 }]) {
+        // arrange, act
+        renderPage({ gender, cycle, calorieChanges, dailyCalories: 2160 });
+
+        // assert
+        expect(
+          screen.queryByRole("region", { name: "Cycle phases" }),
+        ).not.toBeInTheDocument();
+        cleanup();
+      }
+    },
+  );
+
+  it.each([
+    { unusable: { lastPeriodStart: null }, name: "Add last period" },
+    { unusable: { cycleLengthDays: null }, name: "Add cycle length" },
+    { unusable: { cycleLengthDays: 28.5 }, name: "Add cycle length" },
+    {
+      unusable: { lastPeriodStart: null, cycleLengthDays: null },
+      name: "Add last period",
+    },
+  ])("offers only $name for $unusable", ({ unusable, name }) => {
+    // arrange, act
+    renderPage({
+      dailyCalories: 2160,
+      cycle: { ...ADAPTED_CYCLE, ...unusable },
+      calorieChanges: { luteal: 180 },
+    });
+
+    // assert
+    expectOnlyTheAction(name);
+  });
+
+  it("shows the phases once the missing last period is saved, with focus on the action", async () => {
+    // arrange
+    const { onCyclePhasesChange, user } = renderPage({
+      dailyCalories: 2160,
+      cycle: { ...ADAPTED_CYCLE, lastPeriodStart: null },
+      calorieChanges: { luteal: 180 },
+    });
+    await user.click(action());
+    const dialog = await screen.findByRole("dialog", { name: "Cycle details" });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Last period started" }),
+    );
+    await user.click(screen.getByRole("button", { name: /December 9th/ }));
+
+    // act
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    // assert
+    await waitFor(() => expect(action()).toHaveFocus());
+    expect(action()).toHaveAccessibleName(LAST_PERIOD_ACTION);
+    expect(within(card()).getAllByRole("listitem")).toHaveLength(4);
+    expect(phaseField("Luteal")).toHaveValue("+180");
+    expect(onCyclePhasesChange).toHaveBeenCalledExactlyOnceWith({
+      calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 },
+      correctedCycle: { lastPeriodStart: "2026-12-09", cycleLengthDays: 28 },
+    });
+  });
+
+  it("works the phases and their warning out from an own formula she chooses", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 1600,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { menstrual: -95 },
+    });
+
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await choose(user, formulaSelect(), "Low energy days");
+
+    // assert
+    expect(row("Resting rate")).toHaveTextContent("1,363 kcal");
+    expect(phaseItem("Menstrual")).toHaveTextContent("1,359 kcal");
+    expect(screen.getByRole("list", { name: "Warnings" })).toHaveTextContent(
+      /^Calories in the menstrual phase are below the resting rate\.$/,
+    );
+  });
+
+  it("warns of a phase below the resting rate, and says when that is cleared", async () => {
+    // arrange
+    const warning = "Calories in the luteal phase are below the resting rate.";
+    const { user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+    });
+
+    // act
+    await enter(user, phaseField("Luteal"), "-700");
+
+    // assert
+    expect(
+      within(screen.getByRole("list", { name: "Warnings" })).getByText(warning),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(warning),
+    );
+
+    // act
+    await enter(user, phaseField("Luteal"), "0");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Warning cleared."),
+    );
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("announces the warning again when another phase falls below the resting rate", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { luteal: -700 },
+    });
+
+    // act
+    await enter(user, phaseField("Follicular"), "-700");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Calories in the follicular and luteal phases are below the resting rate.",
+      ),
+    );
+  });
+
+  it("says nothing while another phase stays below the resting rate", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 2160,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { follicular: -700, luteal: -700 },
+    });
+
+    // act
+    await enter(user, phaseField("Follicular"), "0");
+
+    // assert
+    expect(
+      within(screen.getByRole("list", { name: "Warnings" })).getByText(
+        "Calories in the luteal phase are below the resting rate.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      /resting rate|Warning cleared/,
+    );
+  });
+
+  it.each([
+    { unused: "in general mode", cycle: { cycleMode: "general" } },
+    { unused: "without a cycle length", cycle: { cycleLengthDays: null } },
+  ] as const)("does not warn of phase calories $unused", ({ cycle }) => {
+    // arrange, act
+    renderPage({
+      dailyCalories: 2160,
+      cycle: { ...ADAPTED_CYCLE, ...cycle },
+      calorieChanges: { luteal: -700 },
+    });
+
+    // assert
     expect(
       screen.queryByRole("list", { name: "Warnings" }),
     ).not.toBeInTheDocument();

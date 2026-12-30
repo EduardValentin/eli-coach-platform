@@ -288,6 +288,12 @@ function createHandles() {
     },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
+      cycleFactsOf: vi.fn().mockResolvedValue({
+        clientId: CLIENT_ID,
+        cycleMode: null,
+        lastPeriodStart: null,
+        cycleLengthDays: null,
+      }),
       nutritionFactsOf: vi.fn().mockResolvedValue({
         clientId: CLIENT_ID,
         weightKg: null,
@@ -306,6 +312,9 @@ function createHandles() {
     },
     clientLookupFacade: {
       identityOf: vi.fn().mockResolvedValue(ANA_IDENTITY),
+      reachOf: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, timeZone: "Europe/London" }),
       reachOfSubject: vi
         .fn()
         .mockResolvedValue({ clientId: CLIENT_ID, timeZone: "Europe/London" }),

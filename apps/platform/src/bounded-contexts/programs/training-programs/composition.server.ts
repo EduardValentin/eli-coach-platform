@@ -47,7 +47,9 @@ import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/trainin
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
 import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
+import { ClientsClientCycleAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-cycle-adapter.server";
 import { ClientsClientNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-nutrition-adapter.server";
+import { ClientsClientTimeZoneAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-time-zone-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsClientIdentityAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-identity-adapter.server";
 import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-exercise-usage-adapter.server";
@@ -70,7 +72,10 @@ type TrainingProgramsFeatureHandles = {
   exerciseVideosFacade: ExerciseVideosFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientBellFacade: ClientBellFacade;
-  clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
+  clientLookupFacade: Pick<
+    ClientLookupFacade,
+    "identityOf" | "reachOf" | "reachOfSubject"
+  >;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   paidPeriodFacade: PaidPeriodFacade;
@@ -144,6 +149,7 @@ export function composeTrainingProgramsFeature(
   const paidCoachingPort = new SalesPaidCoachingAdapter(
     handles.paidPeriodFacade,
   );
+  const zonedDaysPort = new WallClockZonedDaysAdapter();
   const planReads = {
     clockPort: handles.clockPort,
   };
@@ -151,6 +157,9 @@ export function composeTrainingProgramsFeature(
   const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
 
   const ownClientPort = new ClientsOwnClientAdapter(handles.clientLookupFacade);
+  const clientCyclePort = new ClientsClientCycleAdapter(
+    handles.clientCoachingFacade,
+  );
 
   return {
     ownProgramController: new OwnProgramController({
@@ -219,6 +228,11 @@ export function composeTrainingProgramsFeature(
           clientLookupFacade: handles.clientLookupFacade,
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
+        clientCyclePort,
+        clientTimeZonePort: new ClientsClientTimeZoneAdapter(
+          handles.clientLookupFacade,
+        ),
+        zonedDaysPort,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         ownFormulasPort: postgresOwnFormulasRepository,
         programWorkStartPort,
@@ -230,9 +244,10 @@ export function composeTrainingProgramsFeature(
       }),
       publishProgramUseCase: new PublishProgramUseCase({
         ...programReads,
+        clientCyclePort,
         programWorkStartPort,
         paidCoachingPort,
-        zonedDaysPort: new WallClockZonedDaysAdapter(),
+        zonedDaysPort,
         clockPort: handles.clockPort,
       }),
       discardProgramDraftUseCase: new DiscardProgramDraftUseCase({

@@ -4,6 +4,7 @@ import {
   type Block,
   type DiscardProgramDraftResult,
   type DiscardProgramDraftUseCase,
+  type DraftCycle,
   type DraftSummary,
   type LibraryExercise,
   type ProgramCardReading,
@@ -151,6 +152,13 @@ const WALKING: LibraryExercise = {
   archived: true,
 };
 
+const CYCLE: DraftCycle = {
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-11-02",
+  cycleLengthDays: 29,
+  today: "2026-11-22",
+};
+
 const NUTRITION_FACTS = {
   ageYears: 34,
   weightKg: 64.2,
@@ -219,6 +227,7 @@ const DRAFT_READING: ProgramDraftReading = {
       updatedAt: SAVED_AT,
     }),
   ],
+  cycle: CYCLE,
   libraryEquipment: ["Dumbbells", "Bench"],
   publishOpensAt: WORK_START,
   now: NOW,
@@ -1086,6 +1095,7 @@ describe("CoachProgramController loadDraft", () => {
       },
       nutritionFacts: NUTRITION_FACTS,
       ownFormulas: [STRENGTH_CLIENTS],
+      cycle: CYCLE,
       libraryEquipment: ["Dumbbells", "Bench"],
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",

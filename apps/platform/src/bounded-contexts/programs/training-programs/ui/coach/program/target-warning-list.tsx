@@ -1,8 +1,19 @@
 import { TriangleAlert } from "lucide-react";
 
-import type { TargetWarning } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  CyclePhase,
+  TargetWarning,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { formatCalories } from "./target-figures";
+
+const PHASE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+function phasesText(phases: readonly CyclePhase[]): string {
+  const noun = phases.length === 1 ? "phase" : "phases";
+
+  return `${PHASE_LIST.format(phases)} ${noun}`;
+}
 
 export function targetWarningText(
   warning: TargetWarning,
@@ -23,6 +34,8 @@ export function targetWarningText(
       return `${firstName} is under 18.`;
     case "below-resting-rate":
       return `Daily calories are ${formatCalories(warning.kcal)} kcal below the resting rate.`;
+    case "phases-below-resting-rate":
+      return `Calories in the ${phasesText(warning.phases)} are below the resting rate.`;
   }
 }
 

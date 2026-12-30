@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { CalendarDay } from "./calendar-day";
 import type { ClientCoaching } from "./client-coaching-port";
+import type { ClientCycleFacts } from "./client-cycle-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { ClientNutritionFacts } from "./client-nutrition-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
@@ -113,6 +115,33 @@ const NUTRITION_FACTS: ClientNutritionFacts = {
   },
 };
 
+const CYCLE_FACTS: ClientCycleFacts = {
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-11-02",
+  cycleLengthDays: 29,
+};
+
+const HOURS_EAST_OF_UTC: Record<string, number> = {
+  "Europe/Bucharest": 2,
+  "America/Los_Angeles": -8,
+};
+
+function dayAtFixedOffset(instant: Date, timeZone: string): CalendarDay | null {
+  const hours = HOURS_EAST_OF_UTC[timeZone];
+
+  if (hours === undefined) {
+    return null;
+  }
+
+  const shifted = new Date(instant.getTime() + hours * 3_600_000);
+
+  return CalendarDay.of(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth() + 1,
+    shifted.getUTCDate(),
+  );
+}
+
 const CONTENT: ProgramContent = {
   header: { title: "", focus: "", personalNote: "" },
   plan: { blocks: [] },
@@ -207,6 +236,7 @@ type Arrangement = {
   programs?: Program[];
   workStart?: Date | null;
   factsOf?: (clientId: string) => Promise<ClientNutritionFacts>;
+  timeZone?: string | null;
   now?: Date;
 };
 
@@ -217,6 +247,7 @@ function readDraft({
   programs = [],
   workStart = null,
   factsOf = async () => NUTRITION_FACTS,
+  timeZone = "Europe/Bucharest",
   now = NOW,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
@@ -227,6 +258,9 @@ function readDraft({
     coachingEndedPort: { hasEnded: async () => coachingEnded },
     clientCoachingPort: { find: async () => clientCoaching },
     clientNutritionPort: { factsOf },
+    clientCyclePort: { factsOf: async () => CYCLE_FACTS },
+    clientTimeZonePort: { timeZoneOf: async () => timeZone },
+    zonedDaysPort: { dayOf: dayAtFixedOffset },
     libraryExercisesPort: {
       listFor: async (coachAccountId) =>
         coachAccountId === COACH_ACCOUNT_ID ? [WALKING, ARCHIVED_SQUAT] : [],
@@ -301,6 +335,7 @@ describe("ReadProgramDraftUseCase", () => {
         mealHabits: NUTRITION_FACTS.mealHabits,
       },
       ownFormulas: [STRENGTH_CLIENTS],
+      cycle: { ...CYCLE_FACTS, today: "2026-11-22" },
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,
       now: NOW,
@@ -475,6 +510,35 @@ describe("ReadProgramDraftUseCase", () => {
       expect(reading).toMatchObject({
         status: "draft",
         nutritionFacts: { ageYears },
+      });
+    },
+  );
+
+  it.each([
+    ["the next day east of UTC", "Europe/Bucharest", "2026-12-29"],
+    ["the same day west of UTC", "America/Los_Angeles", "2026-12-28"],
+    ["the UTC day in an unknown time zone", "Nowhere/Zone", "2026-12-28"],
+    ["the UTC day without a time zone", null, "2026-12-28"],
+  ])(
+    "carries her cycle facts with her own day, %s",
+    async (_case, timeZone, today) => {
+      // arrange
+      const readProgramDraftUseCase = readDraft({
+        programs: [anasProgram([DRAFT_VERSION])],
+        timeZone,
+        now: new Date("2026-12-28T23:30:00.000Z"),
+      });
+
+      // act
+      const reading = await readProgramDraftUseCase.execute({
+        clientId: CLIENT_ID,
+        coachAccountId: COACH_ACCOUNT_ID,
+      });
+
+      // assert
+      expect(reading).toMatchObject({
+        status: "draft",
+        cycle: { ...CYCLE_FACTS, today },
       });
     },
   );
