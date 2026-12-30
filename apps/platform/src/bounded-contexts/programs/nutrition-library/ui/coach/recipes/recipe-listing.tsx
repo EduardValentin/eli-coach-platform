@@ -2,7 +2,6 @@ import {
   CountedSelect,
   ListingToolbar,
   ListPager,
-  NoMatches,
   SortControl,
   type SortOption,
 } from "~/shared/design-system/filters";
@@ -12,7 +11,7 @@ import {
   useTypedSearchText,
   type SortChoice,
 } from "~/shared/design-system/lib";
-import { EmptyState } from "~/shared/design-system/portal";
+import { EmptyState, NoMatches } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { ChefHat } from "lucide-react";
 import type { ReactNode } from "react";

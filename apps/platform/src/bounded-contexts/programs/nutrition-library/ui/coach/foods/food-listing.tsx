@@ -1,8 +1,4 @@
-import {
-  ListingToolbar,
-  ListPager,
-  NoMatches,
-} from "~/shared/design-system/filters";
+import { ListingToolbar, ListPager } from "~/shared/design-system/filters";
 import {
   headerSort,
   pageOf,
@@ -10,7 +6,7 @@ import {
   useTypedSearchText,
   type SortChoice,
 } from "~/shared/design-system/lib";
-import { EmptyState } from "~/shared/design-system/portal";
+import { EmptyState, NoMatches } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { Utensils } from "lucide-react";
 import type { ReactNode } from "react";

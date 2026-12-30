@@ -1,7 +1,7 @@
 import { SearchX } from "lucide-react";
 
-import { EmptyState } from "../portal/empty-state";
 import { Button } from "../primitives/button";
+import { EmptyState } from "./empty-state";
 
 type NoMatchesProps = {
   onClearFilters?: () => void;
