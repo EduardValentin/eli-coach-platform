@@ -387,6 +387,7 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       if (event.target !== frame.current) return;
       event.preventDefault();
       entry.current?.focus();
+      setExpanded(true);
     };
 
     return (
@@ -441,7 +442,7 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
               onBlur={leaveField}
               onChange={(event) => changeText(event.target.value)}
               onClick={() => setExpanded(true)}
-              onFocus={() => setExpanded(true)}
+              onFocus={() => setExpanded(normalizeTag(text).length === 0)}
               onKeyDown={handleKeyDown}
               placeholder={value.length === 0 ? placeholder : undefined}
               ref={setEntry}

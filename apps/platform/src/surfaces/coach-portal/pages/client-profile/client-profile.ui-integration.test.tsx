@@ -694,6 +694,7 @@ describe("her food allergens on the coach's profile page", () => {
       `${NOT_ASKED} ${UNFINISHED}`,
     );
     expect(allergensField()).toHaveValue("pea");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(saves).toEqual([]);
   });
 
