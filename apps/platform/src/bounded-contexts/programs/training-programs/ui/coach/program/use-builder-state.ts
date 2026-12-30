@@ -20,6 +20,7 @@ import {
   type Block,
   type BlockSetup,
   type BlockType,
+  type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
   type PlaceRefusal,
@@ -287,6 +288,21 @@ export function useBuilderState(view: DraftView) {
     }));
   }
 
+  function updateCyclePhases(
+    update: (current: CyclePhaseTargets | undefined) => CyclePhaseTargets,
+  ) {
+    change((current) => ({
+      ...current,
+      content: {
+        ...current.content,
+        nutrition: {
+          ...current.content.nutrition,
+          cyclePhases: update(current.content.nutrition?.cyclePhases),
+        },
+      },
+    }));
+  }
+
   function updateMealPlan(update: (current: MealPlan) => MealPlan) {
     change((current) => ({
       ...current,
@@ -357,6 +373,7 @@ export function useBuilderState(view: DraftView) {
     resetText,
     updateBlocks,
     updateDailyTargets,
+    updateCyclePhases,
     mealPlan: mealPlanOf(draft),
     updateMealPlan,
     changeSettings,
