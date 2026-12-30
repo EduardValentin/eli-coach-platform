@@ -11,6 +11,7 @@ import {
   SLOTS,
   SPLIT_SHAPES,
   GUIDE_TEXT_KEYS,
+  OwnFormulaRules,
   TRAINING_DAY_OPTIONS,
   WEEKDAYS,
   type ProgramContent,
@@ -162,6 +163,19 @@ const blockSchema = z.strictObject({
   missedDayNote: z.string(),
 });
 
+const ownFormulaNumberSchema = z
+  .number()
+  .refine((value) => OwnFormulaRules.numberProblemOf(value) === undefined);
+
+const ownFormulaSchema = z.strictObject({
+  formulaId: z.uuid(),
+  name: z.string(),
+  weightMultiplier: ownFormulaNumberSchema,
+  heightMultiplier: ownFormulaNumberSchema,
+  ageMultiplier: ownFormulaNumberSchema,
+  constant: ownFormulaNumberSchema,
+});
+
 const dailyTargetsSchema = z.strictObject({
   facts: z.strictObject({
     weightKg: z.number().nullable(),
@@ -169,6 +183,7 @@ const dailyTargetsSchema = z.strictObject({
     ageYears: z.number(),
   }),
   formulaVersion: z.enum(FORMULA_VERSIONS).nullable(),
+  ownFormula: ownFormulaSchema.optional(),
   restingRateKcal: z.number().nullable(),
   activityLevel: z.enum(ACTIVITY_LEVELS).nullable(),
   maintenanceKcal: z.number().nullable(),

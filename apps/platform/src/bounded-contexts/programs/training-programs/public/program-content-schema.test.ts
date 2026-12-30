@@ -6,6 +6,7 @@ import {
   ProgramSuggestions,
   type DailyTargets,
   type MealPlan,
+  type OwnFormulaCopy,
   type ProgramContent,
 } from "./program-editing";
 
@@ -37,6 +38,15 @@ function targetsAtTenBelow(): DailyTargets {
   return calculation.withAdjustment(calculation.shown(undefined), -10);
 }
 
+const OWN_FORMULA: OwnFormulaCopy = {
+  formulaId: "5f0c7a52-6a3e-4c55-9f0b-0f5f0c1f7a11",
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6.25,
+  ageMultiplier: -4,
+  constant: 0,
+};
+
 function threeMeals(): MealPlan {
   return {
     meals: [
@@ -66,6 +76,7 @@ describe("programContentSchema", () => {
 
   it.each<[string, DailyTargets]>([
     ["a set target", targetsAtTenBelow()],
+    ["an own formula", { ...targetsAtTenBelow(), ownFormula: OWN_FORMULA }],
     [
       "nothing known yet",
       new DailyTargetsCalculation({
@@ -163,6 +174,33 @@ describe("programContentSchema", () => {
         dailyTargets: {
           ...targetsAtTenBelow(),
           formulaVersion: "prefer_not_to_say",
+        },
+      },
+    ],
+    [
+      "an unknown key in the own formula",
+      {
+        dailyTargets: {
+          ...targetsAtTenBelow(),
+          ownFormula: { ...OWN_FORMULA, bodyFatMultiplier: 1 },
+        },
+      },
+    ],
+    [
+      "an own formula whose id is not a uuid",
+      {
+        dailyTargets: {
+          ...targetsAtTenBelow(),
+          ownFormula: { ...OWN_FORMULA, formulaId: "formula-1" },
+        },
+      },
+    ],
+    [
+      "an own formula number out of range",
+      {
+        dailyTargets: {
+          ...targetsAtTenBelow(),
+          ownFormula: { ...OWN_FORMULA, weightMultiplier: 10000.01 },
         },
       },
     ],

@@ -7,6 +7,7 @@ import {
   type ClientTargetFacts,
   type DailyTargets,
   type MacroShares,
+  type OwnFormulaCopy,
 } from "./daily-targets";
 
 const MARA: ClientTargetFacts = {
@@ -708,6 +709,311 @@ describe("DailyTargetsCalculation.isWellFormed", () => {
     [
       "an age that is not whole",
       calculationFor({ ageYears: 34.5 }).shown(undefined),
+    ],
+  ])("refuses %s", (_case, targets) => {
+    // act
+    const wellFormed = DailyTargetsCalculation.isWellFormed(targets);
+
+    // assert
+    expect(wellFormed).toBe(false);
+  });
+});
+
+const OWN_FORMULA: OwnFormulaCopy = {
+  formulaId: "5f0c7a52-6a3e-4c55-9f0b-0f5f0c1f7a11",
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+};
+const BELOW_ZERO_FORMULA: OwnFormulaCopy = { ...OWN_FORMULA, constant: -1770 };
+const HIGHER_FORMULA: OwnFormulaCopy = { ...OWN_FORMULA, constant: 50 };
+
+describe("DailyTargetsCalculation.ownRestingRateFor", () => {
+  it.each<[string, OwnFormulaCopy, number]>([
+    ["a resting rate of 1,500", OWN_FORMULA, 1500],
+    ["a figure below zero as it is", BELOW_ZERO_FORMULA, -120],
+    [
+      "a whole number of kcal",
+      { ...OWN_FORMULA, weightMultiplier: 10.01 },
+      1501,
+    ],
+  ])("gives %s", (_case, numbers, kcal) => {
+    // arrange
+    const calculation = calculationFor();
+
+    // act
+    const restingRate = calculation.ownRestingRateFor(
+      calculation.shown(undefined),
+      numbers,
+    );
+
+    // assert
+    expect(restingRate).toBe(kcal);
+  });
+
+  it.each<[string, Partial<ClientTargetFacts>, OwnFormulaCopy]>([
+    ["a weight", { weightKg: null }, OWN_FORMULA],
+    ["a height", { heightCm: null }, OWN_FORMULA],
+    [
+      "a height the formula multiplies by 0",
+      { heightCm: null },
+      { ...OWN_FORMULA, heightMultiplier: 0 },
+    ],
+  ])("is not known without %s", (_case, changes, numbers) => {
+    // arrange
+    const calculation = calculationFor(changes);
+
+    // act
+    const restingRate = calculation.ownRestingRateFor(
+      calculation.shown(undefined),
+      numbers,
+    );
+
+    // assert
+    expect(restingRate).toBeNull();
+  });
+
+  it("uses her latest weight, and the saved facts when her weight has gone missing", () => {
+    // arrange
+    const stored = calculationFor().shown(undefined);
+
+    // act
+    const atNewWeight = calculationFor({ weightKg: 68 }).ownRestingRateFor(
+      stored,
+      OWN_FORMULA,
+    );
+    const atSavedWeight = calculationFor({ weightKg: null }).ownRestingRateFor(
+      stored,
+      OWN_FORMULA,
+    );
+
+    // assert
+    expect(atNewWeight).toBe(1474);
+    expect(atSavedWeight).toBe(1500);
+  });
+});
+
+describe("DailyTargetsCalculation.withOwnFormula", () => {
+  it("keeps a copy of the formula and works out the resting rate and the maintenance from it", () => {
+    // arrange
+    const calculation = calculationFor();
+    const recommended = calculation.shown(undefined);
+
+    // act
+    const targets = calculation.withOwnFormula(recommended, HIGHER_FORMULA);
+
+    // assert
+    expect(targets).toEqual({
+      ...recommended,
+      ownFormula: HIGHER_FORMULA,
+      restingRateKcal: 1700,
+      maintenanceKcal: 2635,
+    });
+    expect(targets.formulaVersion).toBe("female");
+  });
+
+  it("needs no female or male version when the client prefers not to say", () => {
+    // arrange
+    const calculation = calculationFor({ gender: "prefer_not_to_say" });
+
+    // act
+    const targets = calculation.withOwnFormula(
+      calculation.shown(undefined),
+      OWN_FORMULA,
+    );
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: null,
+      restingRateKcal: 1500,
+      maintenanceKcal: 2325,
+    });
+  });
+
+  it.each<[string, number]>([
+    ["below zero", -1770],
+    ["of zero", -1650],
+  ])(
+    "stores no resting rate for a figure %s and keeps typed calories",
+    (_case, constant) => {
+      // arrange
+      const calculation = calculationFor();
+      const typed = calculation.withDailyCalories(
+        calculation.shown(undefined),
+        1900,
+      );
+      const formula: OwnFormulaCopy = { ...OWN_FORMULA, constant };
+
+      // act
+      const targets = calculation.withOwnFormula(typed, formula);
+
+      // assert
+      expect(targets).toMatchObject({
+        ownFormula: formula,
+        restingRateKcal: null,
+        maintenanceKcal: null,
+        adjustmentPercent: null,
+        dailyCalories: 1900,
+      });
+    },
+  );
+
+  it("still works from the copy when the activity and the adjustment change", () => {
+    // arrange
+    const calculation = calculationFor();
+    const chosen = calculation.withOwnFormula(
+      calculation.shown(undefined),
+      HIGHER_FORMULA,
+    );
+
+    // act
+    const moved = calculation.withActivity(chosen, "Mostly sitting");
+    const adjusted = calculation.withAdjustment(chosen, -10);
+
+    // assert
+    expect(moved).toMatchObject({
+      ownFormula: HIGHER_FORMULA,
+      restingRateKcal: 1700,
+      maintenanceKcal: 2040,
+    });
+    expect(adjusted).toMatchObject({
+      ownFormula: HIGHER_FORMULA,
+      restingRateKcal: 1700,
+      maintenanceKcal: 2635,
+      dailyCalories: 2372,
+    });
+  });
+
+  it("is shown as saved when her weight is new", () => {
+    // arrange
+    const calculation = calculationFor();
+    const stored = calculation.withOwnFormula(
+      calculation.shown(undefined),
+      HIGHER_FORMULA,
+    );
+
+    // act
+    const targets = calculationFor({ weightKg: 68 }).shown(stored);
+
+    // assert
+    expect(targets).toEqual(stored);
+  });
+
+  it("works out the resting rate from the copy once a missing weight is known", () => {
+    // arrange
+    const withoutWeight = calculationFor({ weightKg: null });
+    const stored = withoutWeight.withOwnFormula(
+      withoutWeight.shown(undefined),
+      HIGHER_FORMULA,
+    );
+
+    // act
+    const targets = calculationFor().shown(stored);
+
+    // assert
+    expect(stored.restingRateKcal).toBeNull();
+    expect(targets).toMatchObject({
+      ownFormula: HIGHER_FORMULA,
+      restingRateKcal: 1700,
+    });
+  });
+});
+
+describe("DailyTargetsCalculation.withRecommendedFormula", () => {
+  it("removes the copy and works out the resting rate from the version chosen before", () => {
+    // arrange
+    const calculation = calculationFor({ gender: "prefer_not_to_say" });
+    const male = calculation.withFormulaVersion(
+      calculation.shown(undefined),
+      "male",
+    );
+    const own = calculation.withOwnFormula(male, HIGHER_FORMULA);
+
+    // act
+    const targets = calculation.withRecommendedFormula(own);
+
+    // assert
+    expect(targets).toStrictEqual(male);
+    expect(targets).not.toHaveProperty("ownFormula");
+    expect(targets.restingRateKcal).toBe(1666);
+  });
+});
+
+describe("DailyTargetsCalculation.isWellFormed with an own formula", () => {
+  const calculation = calculationFor();
+  const unset = calculation.shown(undefined);
+  const own = calculation.withOwnFormula(unset, OWN_FORMULA);
+  const withoutActivity = calculationFor({ activityLevel: null });
+  const ownWithoutActivity = withoutActivity.withOwnFormula(
+    withoutActivity.shown(undefined),
+    OWN_FORMULA,
+  );
+  const belowZero = withoutActivity.withOwnFormula(
+    withoutActivity.shown(undefined),
+    BELOW_ZERO_FORMULA,
+  );
+  const withoutWeight = calculationFor({ weightKg: null });
+
+  it.each<[string, DailyTargets]>([
+    ["a resting rate that follows from the copy", own],
+    ["no resting rate for a figure below zero", belowZero],
+    [
+      "no resting rate without a weight",
+      withoutWeight.withOwnFormula(withoutWeight.shown(undefined), OWN_FORMULA),
+    ],
+  ])("accepts %s", (_case, targets) => {
+    // act
+    const wellFormed = DailyTargetsCalculation.isWellFormed(targets);
+
+    // assert
+    expect(wellFormed).toBe(true);
+  });
+
+  it.each<[string, DailyTargets]>([
+    [
+      "a resting rate one off",
+      { ...ownWithoutActivity, restingRateKcal: 1501 },
+    ],
+    ["a resting rate below zero", { ...belowZero, restingRateKcal: -120 }],
+    [
+      "a resting rate of zero",
+      {
+        ...belowZero,
+        ownFormula: { ...OWN_FORMULA, constant: -1650 },
+        restingRateKcal: 0,
+      },
+    ],
+    [
+      "no resting rate where the copy gives 1,500",
+      { ...ownWithoutActivity, restingRateKcal: null },
+    ],
+    [
+      "a number out of range",
+      calculation.withOwnFormula(unset, { ...OWN_FORMULA, constant: 10000.01 }),
+    ],
+    [
+      "a number with three decimals",
+      calculation.withOwnFormula(unset, {
+        ...OWN_FORMULA,
+        heightMultiplier: 6.255,
+      }),
+    ],
+    [
+      "an empty name",
+      calculation.withOwnFormula(unset, { ...OWN_FORMULA, name: "" }),
+    ],
+    [
+      "a name with spaces around it",
+      calculation.withOwnFormula(unset, { ...OWN_FORMULA, name: " Strength " }),
+    ],
+    [
+      "a name of 81 characters",
+      calculation.withOwnFormula(unset, {
+        ...OWN_FORMULA,
+        name: "n".repeat(81),
+      }),
     ],
   ])("refuses %s", (_case, targets) => {
     // act

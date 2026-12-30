@@ -460,6 +460,25 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
     return calculation.withAdjustment(calculation.shown(undefined), -10);
   }
 
+  function targetsFromAnOwnFormula(): DailyTargets {
+    const calculation = new DailyTargetsCalculation({
+      weightKg: 70.6,
+      heightCm: 180,
+      ageYears: 34,
+      gender: "female",
+      activityLevel: null,
+    });
+
+    return calculation.withOwnFormula(calculation.shown(undefined), {
+      formulaId: "5f0c7a52-6a3e-4c55-9f0b-0f5f0c1f7a11",
+      name: "Strength clients",
+      weightMultiplier: 10,
+      heightMultiplier: 6,
+      ageMultiplier: -4,
+      constant: 50,
+    });
+  }
+
   function threeMeals(): MealPlan {
     return {
       meals: [
@@ -506,6 +525,10 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
       "the meals of the day beside daily targets",
       { dailyTargets: targetsAtTenBelow(), mealPlan: threeMeals() },
     ],
+    [
+      "daily targets worked out from an own formula",
+      { dailyTargets: targetsFromAnOwnFormula() },
+    ],
     ["a nutrition part that holds nothing yet", {}],
   ])("is well formed with %s", (_case, nutrition) => {
     // arrange
@@ -533,6 +556,12 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
     [
       "meals that break a rule beside daily targets that add up",
       { dailyTargets: targetsAtTenBelow(), mealPlan: { meals: [] } },
+    ],
+    [
+      "a resting rate one off what its own formula gives",
+      {
+        dailyTargets: { ...targetsFromAnOwnFormula(), restingRateKcal: 1701 },
+      },
     ],
     [
       "daily targets that do not add up beside well formed meals",

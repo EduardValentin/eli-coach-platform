@@ -24,8 +24,17 @@ export {
   type MacroAmount,
   type MacroShares,
   type MissingFact,
+  type OwnFormulaCopy,
   type TargetFacts,
 } from "./daily-targets";
+export {
+  MAX_OWN_FORMULA_NAME_LENGTH,
+  OWN_FORMULA_NUMBER_KEYS,
+  OWN_FORMULA_NUMBER_LIMIT,
+  OwnFormulaRules,
+  type OwnFormulaNumberProblem,
+  type OwnFormulaNumbers,
+} from "./own-formula-rules";
 export {
   DismissWhatChangedUseCase,
   type DismissWhatChangedResult,

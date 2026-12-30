@@ -12,10 +12,13 @@ import {
   FORMULA_VERSIONS,
   LONGEST_MEAL_NAME,
   MACROS,
+  MAX_OWN_FORMULA_NAME_LENGTH,
   MEAL_TIMES,
   MealPlanEditing,
   MealSuggestion,
   MOST_MEALS,
+  OWN_FORMULA_NUMBER_KEYS,
+  OwnFormulaRules,
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
@@ -39,6 +42,7 @@ import {
   type MealHabits,
   type MealPlan,
   type MissingFact,
+  type OwnFormulaCopy,
   type ProposedBlock,
   type PublishWarning,
   type SequenceProblem,
@@ -236,6 +240,48 @@ describe("the daily targets, as the browser reaches them", () => {
       { code: "pregnant" },
       { code: "below-resting-rate", kcal: 60 },
     ]);
+  });
+});
+
+describe("an own formula, as the browser reaches it", () => {
+  it("checks a formula's name and numbers, then works out the resting rate from it", () => {
+    // arrange
+    const formula: OwnFormulaCopy = {
+      formulaId: "5f0c7a52-6a3e-4c55-9f0b-0f5f0c1f7a11",
+      name: "Strength clients",
+      weightMultiplier: 10,
+      heightMultiplier: 6,
+      ageMultiplier: -4,
+      constant: 50,
+    };
+    const calculation = new DailyTargetsCalculation({
+      weightKg: 70.6,
+      heightCm: 180,
+      ageYears: 34,
+      gender: "female",
+      activityLevel: "Active",
+    });
+
+    // act
+    const numberProblems = OWN_FORMULA_NUMBER_KEYS.map((key) =>
+      OwnFormulaRules.numberProblemOf(formula[key]),
+    );
+    const longName = "n".repeat(MAX_OWN_FORMULA_NAME_LENGTH + 1);
+    const nameProblem = OwnFormulaRules.nameProblemOf(longName);
+    const targets = calculation.withOwnFormula(
+      calculation.shown(undefined),
+      formula,
+    );
+
+    // assert
+    expect(numberProblems).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(nameProblem).toBe("too-long");
+    expect(targets.restingRateKcal).toBe(1700);
   });
 });
 

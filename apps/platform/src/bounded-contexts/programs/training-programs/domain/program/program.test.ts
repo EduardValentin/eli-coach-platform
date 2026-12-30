@@ -15,7 +15,11 @@ import type {
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
-import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
+import {
+  DailyTargetsCalculation,
+  type DailyTargets,
+  type OwnFormulaCopy,
+} from "./daily-targets";
 import type { MealPlan } from "./meal-plan";
 import {
   planPublishedAt,
@@ -1344,6 +1348,36 @@ describe("Program startNextVersion", () => {
       dailyTargets: targetsAtTenBelow(),
     });
     expect(draft.content.nutrition).not.toBe(first.content.nutrition);
+  });
+
+  it("starts the next draft with its own copy of the published version's own formula", () => {
+    // arrange
+    const ownFormula: OwnFormulaCopy = {
+      formulaId: "5f0c7a52-6a3e-4c55-9f0b-0f5f0c1f7a11",
+      name: "Strength clients",
+      weightMultiplier: 10,
+      heightMultiplier: 6,
+      ageMultiplier: -4,
+      constant: 50,
+    };
+    const published: ProgramVersionSnapshot = {
+      ...versionOnePublished(),
+      content: {
+        ...beginnerPlan(),
+        nutrition: { dailyTargets: { ...targetsAtTenBelow(), ownFormula } },
+      },
+    };
+    const program = programWith([published], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const [first, draft] = start.program.toSnapshot().versions;
+    const copied = draft.content.nutrition?.dailyTargets?.ownFormula;
+    expect(copied).toEqual(ownFormula);
+    expect(copied).not.toBe(first.content.nutrition?.dailyTargets?.ownFormula);
   });
 
   it("starts the next draft with the published version's meals, ids included", () => {
