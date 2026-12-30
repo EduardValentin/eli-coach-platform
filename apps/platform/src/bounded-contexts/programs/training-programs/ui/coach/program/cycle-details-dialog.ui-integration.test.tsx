@@ -22,6 +22,7 @@ import { CycleDetailsDialog } from "./cycle-details-dialog";
 
 const DESKTOP_WIDTH = 1280;
 const TODAY = "2026-12-28";
+const FAR_AHEAD_OF_UTC = "Pacific/Auckland";
 const DATE_PROBLEM = "Pick the day her last period started.";
 const LENGTH_PROBLEM = "Enter whole days from 15 to 90.";
 
@@ -341,6 +342,26 @@ describe("the days the picker offers", () => {
     // assert
     expect(screen.getByRole("button", { name: offered })).toBeEnabled();
     expect(screen.getByRole("button", { name: refused })).toBeDisabled();
+  });
+
+  it("are the same for a coach far ahead of UTC", async () => {
+    // arrange
+    vi.stubEnv("TZ", FAR_AHEAD_OF_UTC);
+    const { user } = await openDialog({ lastPeriodStart: "2026-12-09" });
+
+    // act
+    await user.click(dateField());
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: /December 9th, 2026, selected/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /December 28th, 2026/ }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: /December 29th, 2026/ }),
+    ).toBeDisabled();
   });
 
   it("open on today's month while no day is chosen", async () => {

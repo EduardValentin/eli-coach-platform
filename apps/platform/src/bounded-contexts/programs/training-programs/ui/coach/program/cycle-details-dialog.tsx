@@ -63,11 +63,11 @@ function noonUtcOf(isoDay: string): Date {
   return new Date(`${isoDay}T12:00:00.000Z`);
 }
 
-function yearBefore(day: Date): Date {
-  const earlier = new Date(day);
-  earlier.setUTCFullYear(day.getUTCFullYear() - 1);
+function yearBefore(isoDay: string): string {
+  const earlier = noonUtcOf(isoDay);
+  earlier.setUTCFullYear(earlier.getUTCFullYear() - 1);
 
-  return earlier;
+  return earlier.toISOString().slice(0, isoDay.length);
 }
 
 function TodayRow({
@@ -115,7 +115,6 @@ function CycleDetailsForm({
     start && length !== null
       ? { lastPeriodStart: start, cycleLengthDays: length }
       : null;
-  const latestDay = noonUtcOf(today);
 
   function pickStart(isoDay: string) {
     setStart(isoDay);
@@ -160,11 +159,8 @@ function CycleDetailsForm({
                     controlAttributes["aria-describedby"],
                   )}
                   calendarLabel={START_LABEL}
-                  defaultMonth={latestDay}
-                  disabledDays={[
-                    { before: yearBefore(latestDay) },
-                    { after: latestDay },
-                  ]}
+                  firstDay={yearBefore(today)}
+                  lastDay={today}
                   onChange={pickStart}
                   ref={startField}
                   value={start}
@@ -238,14 +234,12 @@ export function CycleDetailsDialog({
       width="form"
     >
       <SheetDialogHeader title={TITLE} />
-      {open && (
-        <CycleDetailsForm
-          {...startingPoint}
-          lengthField={lengthField}
-          onClose={() => onOpenChange(false)}
-          startField={startField}
-        />
-      )}
+      <CycleDetailsForm
+        {...startingPoint}
+        lengthField={lengthField}
+        onClose={() => onOpenChange(false)}
+        startField={startField}
+      />
     </ResponsiveSheetDialog>
   );
 }
