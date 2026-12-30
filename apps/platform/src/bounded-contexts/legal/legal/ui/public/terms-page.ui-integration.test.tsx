@@ -94,7 +94,7 @@ describe("TermsRoute UI integration", () => {
       within(article).getByText(formattedEffectiveDate),
     ).toBeInTheDocument();
     expect(
-      within(article).getAllByRole("link", { name: "support@evoa.com" }),
+      within(article).getAllByRole("link", { name: "contact@evoa.fit" }),
     ).not.toHaveLength(0);
     expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
     expect(
@@ -138,7 +138,7 @@ describe("TermsRoute UI integration", () => {
     expect(
       within(article).getByText(`Version ${terms.version}`),
     ).toBeInTheDocument();
-    expect(terms.version).toBe("1.0");
+    expect(terms.version).toBe("1.1");
   });
 
   it("describes the waitlist as unconfirmed until the email is confirmed", async () => {
@@ -186,7 +186,7 @@ describe("TermsRoute UI integration", () => {
       within(article).getByText(`Version ${terms.version}`),
     ).toBeInTheDocument();
     expect(
-      within(article).getAllByRole("link", { name: "support@evoa.com" }),
+      within(article).getAllByRole("link", { name: "contact@evoa.fit" }),
     ).not.toHaveLength(0);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

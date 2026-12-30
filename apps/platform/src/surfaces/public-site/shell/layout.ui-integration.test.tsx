@@ -150,7 +150,7 @@ function createWaitlist(
 }
 
 function renderPublicShell(
-  initialEntry: "/" | "/pricing" | "/terms",
+  initialEntry: "/" | "/pricing" | "/terms" | `/?${string}`,
   waitlist: WaitlistSnapshot,
   visitorAnalytics: VisitorAnalyticsConfig = null,
 ) {
@@ -302,6 +302,48 @@ function getLinksByHref(container: HTMLElement, href: string) {
 }
 
 describe("public layout UI integration", () => {
+  it("sends the campaign tags of the landing link with a signup made on another page, storing none in the browser", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    mockWaitlistSubmit(async (request) => {
+      submissions.push(await request.formData());
+
+      return HttpResponse.json({ success: true }, { status: 201 });
+    });
+    const router = renderPublicShell(
+      "/?utm_source=instagram&utm_campaign=launch%20week&fbclid=abc",
+      createWaitlist(),
+    );
+    await screen.findByRole("contentinfo", {}, uiIntegrationWait);
+
+    // act
+    await user.click(screen.getAllByRole("link", { name: "Pricing" })[0]!);
+    await waitFor(() => expect(getWaitlistForms()).toHaveLength(1));
+    const [form] = getWaitlistForms();
+    await user.type(getFormEmailInput(form!), "eli@example.com");
+    await user.click(getSubmitButton(form!));
+    await screen.findByText("One more step.");
+
+    // assert
+    expect(router.state.location).toMatchObject({
+      pathname: "/pricing",
+      search: "",
+    });
+    expect(
+      [...submissions[0]!].filter(([name]) => name !== "cf-turnstile-response"),
+    ).toEqual([
+      ["email", "eli@example.com"],
+      ["utm_source", "instagram"],
+      ["utm_campaign", "launch week"],
+    ]);
+    expect(submissions).toHaveLength(1);
+    expect(
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    ).not.toContain("instagram");
+    expect(document.cookie).not.toContain("instagram");
+  });
+
   it("watches landing sections only on the landing page and only with analytics configured", async () => {
     // arrange
     vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);

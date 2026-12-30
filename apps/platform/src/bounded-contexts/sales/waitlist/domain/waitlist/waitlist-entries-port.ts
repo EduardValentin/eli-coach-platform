@@ -1,4 +1,5 @@
 import type {
+  WaitlistAdSource,
   WaitlistConsentVersions,
   WaitlistOffer,
   WaitlistSignupPricing,
@@ -19,6 +20,7 @@ export interface WaitlistEntriesPort {
     campaignSlug: string;
   }): Promise<number>;
   register(options: {
+    adSource: WaitlistAdSource;
     consentVersions: WaitlistConsentVersions;
     normalizedEmail: string;
     offer: WaitlistOffer;

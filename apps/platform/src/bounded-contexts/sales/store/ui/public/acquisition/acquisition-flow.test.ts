@@ -31,6 +31,7 @@ describe("reduceAcquisitionFlow", () => {
       step: "success",
     });
     expect(result.effects).toEqual([
+      { type: "report-free-request" },
       { type: "clear-cart" },
       { type: "reset-form" },
       { type: "reset-challenge" },

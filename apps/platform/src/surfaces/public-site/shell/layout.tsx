@@ -10,6 +10,7 @@ import {
 } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
+import { AdSourceProvider } from "~/shared/visitor-analytics/ad-source";
 
 import { PublicFooterCta } from "~/surfaces/public-site/sections/footer-cta/footer-cta";
 import {
@@ -86,19 +87,21 @@ export default function PublicLayoutRoute() {
     ) : undefined;
 
   const publicSite = (
-    <PublicLayout
-      contentFrame={contentFrame}
-      homepageFooterCta={homepageFooterCta}
-      navigationActions={<StoreCartButton />}
-      scrollBehavior={scrollBehavior}
-      session={session}
-      storePath={storePath}
-      waitlist={waitlist}
-    >
-      <Outlet
-        context={{ botDetection, waitlist } satisfies PublicOutletContext}
-      />
-    </PublicLayout>
+    <AdSourceProvider>
+      <PublicLayout
+        contentFrame={contentFrame}
+        homepageFooterCta={homepageFooterCta}
+        navigationActions={<StoreCartButton />}
+        scrollBehavior={scrollBehavior}
+        session={session}
+        storePath={storePath}
+        waitlist={waitlist}
+      >
+        <Outlet
+          context={{ botDetection, waitlist } satisfies PublicOutletContext}
+        />
+      </PublicLayout>
+    </AdSourceProvider>
   );
 
   return (

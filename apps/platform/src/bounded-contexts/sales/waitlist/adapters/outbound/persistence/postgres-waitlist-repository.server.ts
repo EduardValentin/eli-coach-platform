@@ -239,6 +239,11 @@ export class PostgresWaitlistRepository
         privacy_policy_version,
         marketing_consent_version,
         marketing_consented_at,
+        utm_source,
+        utm_medium,
+        utm_campaign,
+        utm_content,
+        utm_term,
         updated_at,
         confirmed_at
       )
@@ -251,6 +256,11 @@ export class PostgresWaitlistRepository
         ${options.consentVersions.privacyPolicyVersion},
         ${options.consentVersions.marketingConsentVersion},
         now(),
+        ${options.adSource.utmSource},
+        ${options.adSource.utmMedium},
+        ${options.adSource.utmCampaign},
+        ${options.adSource.utmContent},
+        ${options.adSource.utmTerm},
         now(),
         null
       )

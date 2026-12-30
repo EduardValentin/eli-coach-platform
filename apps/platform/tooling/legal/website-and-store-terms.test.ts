@@ -355,7 +355,7 @@ describe("website and Store Terms content", () => {
     // assert
     expect(targets).toEqual(
       expect.arrayContaining([
-        "mailto:support@evoa.com",
+        "mailto:contact@evoa.fit",
         "https://eservicii.anpc.ro/",
         "https://reclamatiisal.anpc.ro/",
       ]),

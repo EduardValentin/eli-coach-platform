@@ -31,6 +31,7 @@ export { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-
 export {
   WAITLIST_REDUCED_PRICING_CAP,
   Waitlist,
+  type WaitlistAdSource,
   type WaitlistConsentVersions,
   type WaitlistOffer,
   type WaitlistReducedPricing,
