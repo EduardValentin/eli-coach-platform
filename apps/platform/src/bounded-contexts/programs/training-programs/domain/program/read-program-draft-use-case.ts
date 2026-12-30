@@ -19,6 +19,8 @@ import type { CoachingEndedPort } from "./coaching-ended-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
+import type { OwnFormula } from "./own-formula";
+import type { OwnFormulasPort } from "./own-formulas-port";
 import type { Program, PublishedPlan } from "./program";
 import type { Block } from "./program-content";
 import { ProgramSetup } from "./program-setup";
@@ -56,6 +58,7 @@ export type ProgramDraftReading =
       libraryExercises: LibraryExercise[];
       coachingFacts: ClientCoachingFacts | null;
       nutritionFacts: DraftNutritionFacts;
+      ownFormulas: OwnFormula[];
       cycle: DraftCycle;
       libraryEquipment: Equipment[];
       publishOpensAt: Date | null;
@@ -73,6 +76,7 @@ type ReadProgramDraftUseCaseOptions = {
   clientTimeZonePort: ClientTimeZonePort;
   zonedDaysPort: ZonedDaysPort;
   libraryExercisesPort: LibraryExercisesPort;
+  ownFormulasPort: Pick<OwnFormulasPort, "list">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   programWorkStartPort: ProgramWorkStartPort;
   clockPort: ClockPort;
@@ -101,6 +105,7 @@ export class ReadProgramDraftUseCase {
       clientCoachingPort,
       clientNutritionPort,
       libraryExercisesPort,
+      ownFormulasPort,
       programStorePort,
       programWorkStartPort,
       clockPort,
@@ -142,6 +147,7 @@ export class ReadProgramDraftUseCase {
         now,
         await clientNutritionPort.factsOf(clientId),
       ),
+      ownFormulas: await ownFormulasPort.list(coachAccountId),
       cycle: await this.cycleAt(now, clientId),
       libraryEquipment: LibraryEquipment.coveredBy(
         coachingFacts?.equipment ?? [],

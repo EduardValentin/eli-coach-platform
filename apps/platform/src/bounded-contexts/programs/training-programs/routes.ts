@@ -32,6 +32,14 @@ export const trainingProgramsApiRoutes = [
     "./adapters/inbound/http/coach/program-version-start.ts",
   ),
   route(
+    TRAINING_PROGRAMS_API_PATHS.ownFormulas.slice(1),
+    "./adapters/inbound/http/coach/own-formulas.ts",
+  ),
+  route(
+    TRAINING_PROGRAMS_API_PATHS.ownFormula.slice(1),
+    "./adapters/inbound/http/coach/own-formula.ts",
+  ),
+  route(
     TRAINING_PROGRAMS_API_PATHS.ownExerciseVideo.slice(1),
     "./adapters/inbound/http/client/own-exercise-video.ts",
   ),

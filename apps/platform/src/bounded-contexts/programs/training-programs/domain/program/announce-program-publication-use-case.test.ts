@@ -40,6 +40,11 @@ function announce({
         programPublicationBellFailed: bellFailed,
         draftSaved: vi.fn(),
         draftSaveRefused: vi.fn(),
+        ownFormulaSaved: vi.fn(),
+        ownFormulaDeleted: vi.fn(),
+        ownFormulaCreationFailed: vi.fn(),
+        ownFormulaEditFailed: vi.fn(),
+        ownFormulaDeletionFailed: vi.fn(),
       },
     });
 

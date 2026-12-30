@@ -45,8 +45,14 @@ import {
   coachLatestCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
+import { clientAction as ownFormulaAction } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/own-formula";
+import { clientAction as ownFormulasAction } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/own-formulas";
 import { clientAction as discardDraft } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-draft-discard";
 import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
+import type {
+  OwnFormulaRequest,
+  OwnFormulaView,
+} from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   programBuilderPath,
@@ -75,6 +81,11 @@ import {
   frameworkModeLoader,
 } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
+import {
+  chooseFormulaOption,
+  formulaSelect,
+} from "~test-support/own-formulas-page";
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 
 import ProgramBuilderRoute, {
   clientLoader as openBuilder,
@@ -161,6 +172,7 @@ function draftView(
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     cycle: {
       cycleMode: null,
       lastPeriodStart: null,
@@ -744,6 +756,247 @@ describe("Daily targets in the program builder", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nutrition" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the coach's own formulas in the program builder", () => {
+  const DAILY_TARGETS_HASH = "#daily-targets";
+  const PHONE_WIDTH = 390;
+  const OTHER_CLIENT_ID = "8c2d7b1f-0e64-4f0a-b7d5-2f9e6a3c4b12";
+  const STRENGTH_CLIENTS: OwnFormulaView = {
+    id: "9d5b3c1e-52f7-4c56-8f0e-6d2a7b9e4c02",
+    name: "Strength clients",
+    weightMultiplier: 10,
+    heightMultiplier: 6,
+    ageMultiplier: -4,
+    constant: -150,
+  };
+  const { id: STRENGTH_ID, ...STRENGTH_DRAFT } = STRENGTH_CLIENTS;
+  const STRENGTH_COPY = { formulaId: STRENGTH_ID, ...STRENGTH_DRAFT };
+  const HER_FACTS = nutritionFacts({
+    activityLevel: "Active",
+    heightCm: 180,
+    weightKg: 70.6,
+  });
+
+  function storeFormulas(ownFormulas: OwnFormulaView[]) {
+    if (storedView.state !== "draft") throw new Error("No draft is stored");
+    storedView = { ...structuredClone(storedView), ownFormulas };
+  }
+
+  function answerFormulaSaves() {
+    server.use(
+      http.post(
+        `*${TRAINING_PROGRAMS_API_PATHS.ownFormulas}`,
+        async ({ request }) => {
+          const draft = (await request.json()) as OwnFormulaRequest;
+          const formula = { ...draft, id: STRENGTH_ID };
+          storeFormulas([formula]);
+
+          return HttpResponse.json({ status: "saved", formula });
+        },
+      ),
+      http.put(
+        `*${TRAINING_PROGRAMS_API_PATHS.ownFormula}`,
+        async ({ params, request }) => {
+          const draft = (await request.json()) as OwnFormulaRequest;
+          const formula = { ...draft, id: String(params.formulaId) };
+          storeFormulas([formula]);
+
+          return HttpResponse.json({ status: "saved", formula });
+        },
+      ),
+    );
+  }
+
+  function field(name: string): HTMLElement {
+    return screen.getByRole("textbox", { name });
+  }
+
+  function savedTargets() {
+    return saveRequests.map(({ content }) => content.nutrition?.dailyTargets);
+  }
+
+  async function openNewFormula(
+    user: ReturnType<typeof userEvent.setup>,
+  ): Promise<HTMLElement> {
+    await chooseFormulaOption(user, "New formula");
+
+    return screen.findByRole("dialog", { name: "New formula" });
+  }
+
+  async function createStrengthFormula(
+    user: ReturnType<typeof userEvent.setup>,
+  ) {
+    const openings = builderOpenings;
+    await openNewFormula(user);
+    await user.type(field("Formula name"), "Strength clients");
+    await user.type(field("Weight (kg) ×"), "10");
+    await user.type(field("Height (cm) ×"), "6");
+    await user.type(field("Age (years) ×"), "-4");
+    await user.type(field("Constant"), "-150");
+    await user.click(screen.getByRole("button", { name: "Save and use" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(builderOpenings).toBe(openings + 1));
+  }
+
+  beforeEach(() => {
+    storedView = draftView({ nutritionFacts: HER_FACTS });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    answerFormulaSaves();
+  });
+
+  it("keeps an unsaved activity when a new formula is saved and used, and saves both", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await chooseOption(user, "Activity", "Mostly sitting × 1.2");
+
+    // act
+    await createStrengthFormula(user);
+
+    // assert
+    expect(
+      screen.getByRole("combobox", { name: "Activity" }),
+    ).toHaveTextContent("Mostly sitting × 1.2");
+    expect(formulaSelect()).toHaveTextContent("Strength clients");
+    await waitFor(() =>
+      expect(formulaSelect()).not.toHaveAccessibleDescription(),
+    );
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() =>
+      expect(savedTargets().at(-1)).toMatchObject({
+        activityLevel: "Mostly sitting",
+        ownFormula: STRENGTH_COPY,
+        restingRateKcal: 1500,
+      }),
+    );
+  });
+
+  it("offers a formula created on her draft when another client's draft is opened", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await createStrengthFormula(user);
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() =>
+      expect(savedTargets().at(-1)?.ownFormula).toEqual(STRENGTH_COPY),
+    );
+    storedView = draftView({
+      client: {
+        clientId: OTHER_CLIENT_ID,
+        firstName: "Ana",
+        lastName: "Pop",
+        gender: "female",
+      },
+      nutritionFacts: HER_FACTS,
+      ownFormulas: [STRENGTH_CLIENTS],
+    });
+
+    // act
+    await act(() => router.navigate(`/coach/clients/${OTHER_CLIENT_ID}`));
+    await act(() =>
+      router.navigate(
+        `${programBuilderPath(OTHER_CLIENT_ID)}${DAILY_TARGETS_HASH}`,
+      ),
+    );
+
+    // assert
+    expect(await screen.findByText(/^Ana Pop · v1 draft/)).toBeInTheDocument();
+    expect(formulaSelect()).toHaveTextContent("Mifflin-St Jeor (recommended)");
+    await user.click(formulaSelect());
+    expect(
+      await screen.findByRole("option", { name: "Strength clients" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved adjustment and the draft's copy when the formula is edited", async () => {
+    // arrange
+    const calculation = new DailyTargetsCalculation({
+      ...HER_FACTS,
+      gender: CLIENT.gender,
+    });
+    storedView = draftView({
+      content: {
+        ...beginnerPlan(),
+        nutrition: {
+          dailyTargets: calculation.withOwnFormula(
+            calculation.shown(undefined),
+            STRENGTH_COPY,
+          ),
+        },
+      },
+      nutritionFacts: HER_FACTS,
+      ownFormulas: [STRENGTH_CLIENTS],
+    });
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await user.type(field("Adjustment"), "10");
+    await user.tab();
+
+    // act
+    await chooseFormulaOption(user, "Manage formulas");
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Strength clients" }),
+    );
+    await user.clear(field("Constant"));
+    await user.type(field("Constant"), "-100");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("10 × weight + 6 × height − 4 × age − 100");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    // assert
+    expect(field("Adjustment")).toHaveValue("10");
+    expect(formulaSelect()).toHaveAccessibleDescription(
+      "Changed since you chose it",
+    );
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(saveRequests).not.toHaveLength(0));
+    for (const targets of savedTargets()) {
+      expect(targets).toMatchObject({
+        adjustmentPercent: -10,
+        ownFormula: STRENGTH_COPY,
+        restingRateKcal: 1500,
+      });
+    }
+  });
+
+  it("creates and uses a formula from the phone's section list", async () => {
+    // arrange
+    stubMatchMedia((query) => matchesNarrowerThan(query, PHONE_WIDTH));
+    const user = await renderBuilder();
+    await user.click(screen.getByRole("button", { name: "Program sections" }));
+    const outline = await screen.findByRole("dialog", {
+      name: "Program outline",
+    });
+    await user.click(
+      within(outline).getByRole("button", { name: "Daily targets" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Program outline" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    // act
+    const sheet = await openNewFormula(user);
+
+    // assert
+    expect(within(sheet).getByTestId("sheet-handle")).toBeInTheDocument();
+
+    // act
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    await createStrengthFormula(user);
+
+    // assert
+    expect(formulaSelect()).toHaveTextContent("Strength clients");
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() =>
+      expect(savedTargets().at(-1)?.ownFormula).toEqual(STRENGTH_COPY),
+    );
   });
 });
 
@@ -5472,6 +5725,14 @@ async function renderBuilder({
       {
         action: frameworkModeAction(discardDraft),
         path: TRAINING_PROGRAMS_API_PATHS.programDraftDiscard,
+      },
+      {
+        action: frameworkModeAction(ownFormulasAction),
+        path: TRAINING_PROGRAMS_API_PATHS.ownFormulas,
+      },
+      {
+        action: frameworkModeAction(ownFormulaAction),
+        path: TRAINING_PROGRAMS_API_PATHS.ownFormula,
       },
       {
         Component: () => <h1>Exercise page</h1>,

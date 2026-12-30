@@ -2,8 +2,11 @@ import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   AnnounceProgramPublicationUseCase,
+  CreateOwnFormulaUseCase,
+  DeleteOwnFormulaUseCase,
   DiscardProgramDraftUseCase,
   DismissWhatChangedUseCase,
+  EditOwnFormulaUseCase,
   FindPublishedProgramUseCase,
   ListPublishedProgramsUseCase,
   OpenOwnExerciseVideoUseCase,
@@ -37,6 +40,7 @@ import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 import { OwnProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/client/own-program-controller.server";
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
+import { OwnFormulasController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/own-formulas-controller.server";
 import type { TrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 import { PublishedProgramFacadeAdapter } from "~/bounded-contexts/programs/training-programs/adapters/inbound/facades/published-program-facade-adapter.server";
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
@@ -56,6 +60,8 @@ import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
 import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter";
+import { PostgresOwnFormulasRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/own-formulas/postgres-own-formulas-repository.server";
+import { RandomOwnFormulaIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/own-formulas/random-own-formula-ids-adapter.server";
 import { PostgresWhatChangedDismissalsRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-what-changed-dismissals-repository.server";
 import { PostgresProgramStoreRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-program-store-repository.server";
 import { RandomProgramIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/random-program-ids-adapter.server";
@@ -114,6 +120,9 @@ export function composeTrainingProgramsFeature(
   );
   const postgresWhatChangedDismissalsRepository =
     new PostgresWhatChangedDismissalsRepository(handles.database);
+  const postgresOwnFormulasRepository = new PostgresOwnFormulasRepository(
+    handles.database,
+  );
   const exerciseLibrary = {
     libraryExercisesPort: new ExerciseLibraryLibraryExercisesAdapter(
       handles.libraryExercisesFacade,
@@ -225,6 +234,7 @@ export function composeTrainingProgramsFeature(
         ),
         zonedDaysPort,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        ownFormulasPort: postgresOwnFormulasRepository,
         programWorkStartPort,
       }),
       saveProgramDraftUseCase: new SaveProgramDraftUseCase({
@@ -274,6 +284,23 @@ export function composeTrainingProgramsFeature(
       programIncidentsPort,
       publicAppUrl: handles.publicAppUrl,
       appBasePath: handles.appBasePath,
+    }),
+    ownFormulasController: new OwnFormulasController({
+      createOwnFormulaUseCase: new CreateOwnFormulaUseCase({
+        ownFormulasPort: postgresOwnFormulasRepository,
+        ownFormulaIdsPort: new RandomOwnFormulaIdsAdapter(),
+        clockPort: handles.clockPort,
+        programIncidentsPort,
+      }),
+      editOwnFormulaUseCase: new EditOwnFormulaUseCase({
+        ownFormulasPort: postgresOwnFormulasRepository,
+        clockPort: handles.clockPort,
+        programIncidentsPort,
+      }),
+      deleteOwnFormulaUseCase: new DeleteOwnFormulaUseCase({
+        ownFormulasPort: postgresOwnFormulasRepository,
+        programIncidentsPort,
+      }),
     }),
   };
 }

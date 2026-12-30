@@ -24,6 +24,8 @@ const PROGRAM_DOCUMENT_SEGMENT = `${PROGRAM_SEGMENT}/document`;
 
 const COACH_CLIENTS_API = "/api/coach/clients";
 
+const OWN_FORMULAS_API = "/api/coach/resting-rate-formulas";
+
 const CLIENT_PROGRAM_API = "/api/client/program";
 
 const WHAT_CHANGED_DISMISSAL_SEGMENT = "what-changed-dismissal";
@@ -63,6 +65,8 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   programPublication: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_PUBLICATION_SEGMENT}`,
   programDraftDiscard: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_DISCARD_SEGMENT}`,
   programVersionStart: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_VERSIONS_SEGMENT}`,
+  ownFormulas: OWN_FORMULAS_API,
+  ownFormula: `${OWN_FORMULAS_API}/:formulaId`,
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
   ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/${WHAT_CHANGED_DISMISSAL_SEGMENT}`,
 } as const;
@@ -104,6 +108,14 @@ export function programDraftDiscardPath(clientId: string): string {
 
 export function programVersionStartPath(clientId: string): string {
   return `${COACH_CLIENTS_API}/${encodeURIComponent(clientId)}/${PROGRAM_VERSIONS_SEGMENT}`;
+}
+
+export function ownFormulasPath(): string {
+  return OWN_FORMULAS_API;
+}
+
+export function ownFormulaPath(formulaId: string): string {
+  return `${OWN_FORMULAS_API}/${encodeURIComponent(formulaId)}`;
 }
 
 export function ownProgramDocumentPath(versionNumber?: number): string {

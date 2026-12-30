@@ -235,6 +235,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     cycle: {
       cycleMode: null,
       lastPeriodStart: null,

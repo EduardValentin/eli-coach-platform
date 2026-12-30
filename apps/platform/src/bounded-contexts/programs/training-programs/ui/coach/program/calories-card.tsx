@@ -1,5 +1,4 @@
-import { Info } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { ABSENT_VALUE, cn } from "~/shared/design-system/lib";
 import {
@@ -20,6 +19,8 @@ import {
   type MissingFact,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { FormulaSelect } from "./formula-select";
+import { InfoNote } from "./info-note";
 import { OptionSelect } from "./option-select";
 import { useRowTextField } from "./row-text-field";
 import {
@@ -29,16 +30,19 @@ import {
   parseCalories,
   type Figure,
 } from "./target-figures";
+import { ROW_CLASS, ROW_LABEL_CLASS } from "./target-row";
 import { UnknownFigure } from "./unknown-figure";
 
-type CaloriesCardProps = {
+type TargetProps = {
   calculation: DailyTargetsCalculation;
-  gender: ProgramDraftView["client"]["gender"];
   targets: DailyTargets;
   onChange: (targets: DailyTargets) => void;
 };
 
-type TargetProps = Omit<CaloriesCardProps, "gender">;
+type CaloriesCardProps = TargetProps & {
+  gender: ProgramDraftView["client"]["gender"];
+  formulaChoice: Omit<ComponentProps<typeof FormulaSelect>, keyof TargetProps>;
+};
 
 type Direction = "below" | "above";
 
@@ -48,10 +52,6 @@ const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";
 const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
 const PERCENT_PROBLEM =
   "Enter a percentage of 0 or more, with at most 2 decimals.";
-
-const ROW_CLASS =
-  "flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-default py-2.5";
-const ROW_LABEL_CLASS = "text-md text-text-primary";
 
 const ACTIVITY_OPTIONS = ACTIVITY_LEVELS.map((level) => ({
   value: level,
@@ -78,14 +78,9 @@ function MissingFactsNotice({ missing }: { missing: readonly MissingFact[] }) {
   if (missing.length === 0) return null;
 
   return (
-    <p className="mb-2 flex items-start gap-2 text-sm text-text-primary">
-      <Info
-        aria-hidden="true"
-        className="mt-0.5 shrink-0 text-text-secondary"
-        size={16}
-      />
+    <InfoNote className="mb-2">
       {`${missingText(missing)} You can still type the daily calories.`}
-    </p>
+    </InfoNote>
   );
 }
 
@@ -302,7 +297,11 @@ function DailyCaloriesBand({ calculation, targets, onChange }: TargetProps) {
 }
 
 /** Her daily calories, from the resting rate down to the number she eats by. */
-export function CaloriesCard({ gender, ...target }: CaloriesCardProps) {
+export function CaloriesCard({
+  gender,
+  formulaChoice,
+  ...target
+}: CaloriesCardProps) {
   const headingId = useId();
   const { targets } = target;
 
@@ -325,12 +324,11 @@ export function CaloriesCard({ gender, ...target }: CaloriesCardProps) {
           missing={DailyTargetsCalculation.missingFactsOf(targets.facts)}
         />
         <div className={ROW_CLASS}>
-          <span className={ROW_LABEL_CLASS}>Formula</span>
-          <span className="ml-auto text-right text-md text-text-primary">
-            Mifflin-St Jeor (recommended)
-          </span>
+          <FormulaSelect {...target} {...formulaChoice} />
         </div>
-        {gender === "prefer_not_to_say" && <FormulaVersionRow {...target} />}
+        {gender === "prefer_not_to_say" && !targets.ownFormula && (
+          <FormulaVersionRow {...target} />
+        )}
         <CaloriesRow kcal={targets.restingRateKcal} label="Resting rate" />
         <ActivityRow {...target} />
         <CaloriesRow kcal={targets.maintenanceKcal} label="Maintenance" />

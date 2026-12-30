@@ -38,11 +38,13 @@ import {
 } from "~integration-test-config/subscription-lifecycle-journey";
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
+  BUILDER_PAGE_ROUTE,
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
   MEAL_PLAN,
   NO_TEXTS,
+  ownFormulaTargets,
   planWithSession,
   programBuilderPage,
   programSetupPage,
@@ -69,10 +71,9 @@ const ANA_CLIENT: AccountSession = {
 };
 
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+const UNSAVED_FORMULA_ID = "7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928";
 const UNKNOWN_EXERCISE_ID = "5c1e9a3d-7b2f-4e8a-a6d4-3f0b9c2e8d71";
 
-const BUILDER_PAGE_ROUTE =
-  "/pages/client-program-builder/client-program-builder";
 const ANA_DATE_OF_BIRTH = "1994-03-14";
 const DAY_AFTER_ONBOARDING = new Date("2026-10-22T08:00:00.000Z");
 const AFTER_MIDNIGHT_IN_HER_ZONE = new Date("2026-10-22T23:30:00.000Z");
@@ -1159,6 +1160,71 @@ describe("a client's training program, from her profile", () => {
 
       // assert
       expect(responses.map((response) => response.status)).toEqual([400, 400]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("saves targets worked out with a copy of an own formula she no longer has saved, and reads them back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = { dailyTargets: ownFormulaTargets(UNSAVED_FORMULA_ID) };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content, ownFormulas } = await pageDataIn<{
+        content: { nutrition?: unknown };
+        ownFormulas: unknown;
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+      expect(ownFormulas).toEqual([]);
+    });
+
+    it("refuses a resting rate the own formula does not give, or one of zero or less, and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const targets = ownFormulaTargets(UNSAVED_FORMULA_ID);
+      const offByOne = {
+        ...targets,
+        restingRateKcal: 1345,
+        maintenanceKcal: 1849,
+        dailyCalories: 1572,
+      };
+      const belowZero = {
+        ...targets,
+        ownFormula: {
+          ...targets.ownFormula,
+          weightMultiplier: 0,
+          heightMultiplier: 0,
+          ageMultiplier: 0,
+          constant: -120,
+        },
+        restingRateKcal: -120,
+        activityLevel: null,
+        maintenanceKcal: null,
+        adjustmentPercent: null,
+        dailyCalories: null,
+      };
+
+      // act
+      const responses = [
+        await saveNutrition(clientId, { dailyTargets: offByOne }),
+        await saveNutrition(clientId, { dailyTargets: belowZero }),
+      ];
+
+      // assert
+      expect(responses.map(({ status }) => status)).toEqual([400, 400]);
+      for (const response of responses) {
+        expect(await response.text()).toContain("not well formed");
+      }
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 

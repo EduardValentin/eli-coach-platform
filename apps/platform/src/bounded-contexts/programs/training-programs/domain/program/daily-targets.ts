@@ -1,4 +1,9 @@
 import type { ClientGender } from "./client-identity-port";
+import {
+  OWN_FORMULA_NUMBER_KEYS,
+  OwnFormulaRules,
+  type OwnFormulaNumbers,
+} from "./own-formula-rules";
 
 export const ACTIVITY_LEVELS = [
   "Mostly sitting",
@@ -33,9 +38,17 @@ export type ClientTargetFacts = TargetFacts & {
   activityLevel: ActivityLevel | null;
 };
 
+/** The version's own copy, so a later change to the saved formula never moves its numbers. */
+export type OwnFormulaCopy = OwnFormulaNumbers & {
+  formulaId: string;
+  name: string;
+};
+
 export type DailyTargets = {
   facts: TargetFacts;
   formulaVersion: FormulaVersion | null;
+  /** Absent when the recommended formula is used. */
+  ownFormula?: OwnFormulaCopy;
   restingRateKcal: number | null;
   activityLevel: ActivityLevel | null;
   maintenanceKcal: number | null;
@@ -84,6 +97,28 @@ export class DailyTargetsCalculation {
     version: FormulaVersion,
   ): DailyTargets {
     return this.workedOut({ ...targets, formulaVersion: version });
+  }
+
+  /** Not limited to figures above zero, so a refused formula can be shown with what it gives. */
+  ownRestingRateFor(
+    targets: DailyTargets,
+    numbers: OwnFormulaNumbers,
+  ): number | null {
+    return DailyTargetsCalculation.ownRestingRateOf(
+      this.factsFor(targets),
+      numbers,
+    );
+  }
+
+  withOwnFormula(targets: DailyTargets, formula: OwnFormulaCopy): DailyTargets {
+    return this.workedOut({ ...targets, ownFormula: formula });
+  }
+
+  withRecommendedFormula(targets: DailyTargets): DailyTargets {
+    const recommended = { ...targets };
+    delete recommended.ownFormula;
+
+    return this.workedOut(recommended);
   }
 
   withAdjustment(targets: DailyTargets, percent: number | null): DailyTargets {
@@ -148,6 +183,22 @@ export class DailyTargetsCalculation {
     return missing;
   }
 
+  static ownRestingRateOf(
+    { weightKg, heightCm, ageYears }: TargetFacts,
+    numbers: OwnFormulaNumbers,
+  ): number | null {
+    if (weightKg === null || heightCm === null) {
+      return null;
+    }
+
+    return DailyTargetsCalculation.rounded(
+      numbers.weightMultiplier * weightKg +
+        numbers.heightMultiplier * heightCm +
+        numbers.ageMultiplier * ageYears +
+        numbers.constant,
+    );
+  }
+
   static allowsDailyCalories(kcal: number): boolean {
     return Number.isInteger(kcal) && kcal >= 1 && kcal <= MOST_DAILY_CALORIES;
   }
@@ -161,12 +212,19 @@ export class DailyTargetsCalculation {
   }
 
   static isWellFormed(targets: DailyTargets): boolean {
-    const { facts, restingRateKcal, maintenanceKcal, dailyCalories } = targets;
+    const {
+      facts,
+      ownFormula,
+      restingRateKcal,
+      maintenanceKcal,
+      dailyCalories,
+    } = targets;
 
     return (
       DailyTargetsCalculation.areFactsWellFormed(facts) &&
-      restingRateKcal ===
-        DailyTargetsCalculation.restingRateOf(facts, targets.formulaVersion) &&
+      (ownFormula === undefined ||
+        DailyTargetsCalculation.isOwnFormulaWellFormed(ownFormula)) &&
+      restingRateKcal === DailyTargetsCalculation.restingRateOf(targets) &&
       maintenanceKcal ===
         DailyTargetsCalculation.maintenanceOf(
           restingRateKcal,
@@ -197,10 +255,11 @@ export class DailyTargetsCalculation {
       this.client.gender === "prefer_not_to_say"
         ? targets.formulaVersion
         : this.client.gender;
-    const restingRateKcal = DailyTargetsCalculation.restingRateOf(
+    const restingRateKcal = DailyTargetsCalculation.restingRateOf({
       facts,
       formulaVersion,
-    );
+      ownFormula: targets.ownFormula,
+    });
     const maintenanceKcal = DailyTargetsCalculation.maintenanceOf(
       restingRateKcal,
       targets.activityLevel,
@@ -258,15 +317,33 @@ export class DailyTargetsCalculation {
     }
 
     return {
-      adjustmentPercent: DailyTargetsCalculation.rounded(
-        (dailyCalories / maintenanceKcal - 1) * 100,
-        2,
+      adjustmentPercent: DailyTargetsCalculation.percentAt(
+        maintenanceKcal,
+        dailyCalories,
       ),
       dailyCalories,
     };
   }
 
-  private static restingRateOf(
+  private static restingRateOf({
+    facts,
+    formulaVersion,
+    ownFormula,
+  }: Pick<DailyTargets, "facts" | "formulaVersion" | "ownFormula">):
+    number | null {
+    if (ownFormula === undefined) {
+      return DailyTargetsCalculation.recommendedRestingRateOf(
+        facts,
+        formulaVersion,
+      );
+    }
+
+    const kcal = DailyTargetsCalculation.ownRestingRateOf(facts, ownFormula);
+
+    return kcal !== null && kcal > 0 ? kcal : null;
+  }
+
+  private static recommendedRestingRateOf(
     { weightKg, heightCm, ageYears }: TargetFacts,
     version: FormulaVersion | null,
   ): number | null {
@@ -301,6 +378,16 @@ export class DailyTargetsCalculation {
     );
   }
 
+  private static percentAt(
+    maintenanceKcal: number,
+    dailyCalories: number,
+  ): number {
+    return DailyTargetsCalculation.rounded(
+      (dailyCalories / maintenanceKcal - 1) * 100,
+      2,
+    );
+  }
+
   private static amountOf(targets: DailyTargets, macro: Macro): MacroAmount {
     const { dailyCalories, macroShares, facts } = targets;
 
@@ -321,6 +408,7 @@ export class DailyTargetsCalculation {
     };
   }
 
+  /** On a high maintenance a percentage of two decimals is too coarse to give typed calories back, so either may follow from the other. */
   private static percentFollows({
     maintenanceKcal,
     adjustmentPercent,
@@ -332,8 +420,13 @@ export class DailyTargetsCalculation {
 
     return (
       adjustmentPercent !== null &&
-      dailyCalories ===
-        DailyTargetsCalculation.caloriesAt(maintenanceKcal, adjustmentPercent)
+      (dailyCalories ===
+        DailyTargetsCalculation.caloriesAt(
+          maintenanceKcal,
+          adjustmentPercent,
+        ) ||
+        adjustmentPercent ===
+          DailyTargetsCalculation.percentAt(maintenanceKcal, dailyCalories))
     );
   }
 
@@ -351,6 +444,16 @@ export class DailyTargetsCalculation {
       (heightCm === null || heightCm > 0) &&
       Number.isInteger(ageYears) &&
       ageYears >= 0
+    );
+  }
+
+  private static isOwnFormulaWellFormed(formula: OwnFormulaCopy): boolean {
+    return (
+      formula.name === formula.name.trim() &&
+      OwnFormulaRules.nameProblemOf(formula.name) === undefined &&
+      OWN_FORMULA_NUMBER_KEYS.every(
+        (key) => OwnFormulaRules.numberProblemOf(formula[key]) === undefined,
+      )
     );
   }
 

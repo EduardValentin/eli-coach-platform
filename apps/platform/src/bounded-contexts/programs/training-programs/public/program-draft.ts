@@ -17,6 +17,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { z } from "zod";
 
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   guideTextsSchema,
   programContentSchema,
@@ -87,6 +88,7 @@ export type ProgramDraftView =
       libraryExercises: LibraryExercise[];
       clientProfile: ProgramDraftClientProfile | null;
       nutritionFacts: DraftNutritionFacts;
+      ownFormulas: OwnFormulaView[];
       cycle: DraftCycle;
       libraryEquipment: Equipment[];
       now: string;

@@ -123,6 +123,7 @@ function StructureSection({
         cyclePhases={draft.content.nutrition?.cyclePhases}
         facts={view.nutritionFacts}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
+        ownFormulas={view.ownFormulas}
         onCyclePhasesChange={(cyclePhases) =>
           builder.updateCyclePhases(() => cyclePhases)
         }

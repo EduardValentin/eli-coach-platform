@@ -6,6 +6,7 @@ import type { ClientCycleFacts } from "./client-cycle-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { ClientNutritionFacts } from "./client-nutrition-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
+import { OwnFormula } from "./own-formula";
 import { Program } from "./program";
 import type { Block, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
@@ -71,6 +72,18 @@ const ARCHIVED_SQUAT = libraryExercise("exercise-squat", "Back squat", {
   type: "resistance",
   unit: "reps",
   archived: true,
+});
+
+const STRENGTH_CLIENTS = OwnFormula.reconstitute({
+  id: "formula-1",
+  ownerAccountId: COACH_ACCOUNT_ID,
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+  createdAt: CREATED,
+  updatedAt: SAVED,
 });
 
 const ANA: ClientIdentity = {
@@ -253,6 +266,10 @@ function readDraft({
         coachAccountId === COACH_ACCOUNT_ID ? [WALKING, ARCHIVED_SQUAT] : [],
       listUsedByProgram: async () => [],
     },
+    ownFormulasPort: {
+      list: async (ownerAccountId) =>
+        ownerAccountId === COACH_ACCOUNT_ID ? [STRENGTH_CLIENTS] : [],
+    },
     programStorePort: {
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
@@ -317,6 +334,7 @@ describe("ReadProgramDraftUseCase", () => {
         healthFlags: HEALTH_FLAGS,
         mealHabits: NUTRITION_FACTS.mealHabits,
       },
+      ownFormulas: [STRENGTH_CLIENTS],
       cycle: { ...CYCLE_FACTS, today: "2026-11-22" },
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,

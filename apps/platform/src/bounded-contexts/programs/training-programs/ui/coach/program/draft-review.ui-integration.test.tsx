@@ -226,6 +226,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
       },
       mealHabits: null,
     },
+    ownFormulas: [],
     cycle: {
       cycleMode: null,
       lastPeriodStart: null,

@@ -7,17 +7,18 @@ import {
 } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 
-type SwapGroupRequestHandling<Outcome extends { status: string }> = {
+type RequestHandling<Outcome extends { status: string }> = {
   outcomeOf: (answer: unknown) => Outcome;
   onSettled: (outcome: Outcome) => void;
+  /** Refusals that come from a change the page has not read. */
+  staleStatuses: readonly Outcome["status"][];
 };
 
-const STALE_PAGE_STATUSES = ["refused", "not-found"];
-
-export function useSwapGroupRequest<Outcome extends { status: string }>({
+export function useSettledRequest<Outcome extends { status: string }>({
   outcomeOf,
   onSettled,
-}: SwapGroupRequestHandling<Outcome>) {
+  staleStatuses,
+}: RequestHandling<Outcome>) {
   const { data, state, submit } = useFetcher<unknown>();
   const { revalidate } = useRevalidator();
   const [pending, setPending] = useState(false);
@@ -30,13 +31,13 @@ export function useSwapGroupRequest<Outcome extends { status: string }>({
 
   // The outcome is handed over once the page shows what the server holds. The
   // router has read the page again by the time a request that went through
-  // leaves the fetcher idle. It does not after a refusal, which comes from a
-  // change the page has not read. The router shows what it read again in a
-  // transition, so the outcome joins that transition rather than overtake it.
+  // leaves the fetcher idle. It does not after a refusal, so a stale page is
+  // read again here. The router shows what it read again in a transition, so
+  // the outcome joins that transition rather than overtake it.
   const readAnswer = useEffectEvent((answer: unknown) => {
     const outcome = outcomeOf(answer);
 
-    if (STALE_PAGE_STATUSES.includes(outcome.status)) {
+    if (staleStatuses.includes(outcome.status)) {
       void revalidate().finally(() => startTransition(() => settle(outcome)));
     } else {
       settle(outcome);

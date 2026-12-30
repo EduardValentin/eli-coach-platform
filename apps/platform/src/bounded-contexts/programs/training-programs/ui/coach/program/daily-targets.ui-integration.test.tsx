@@ -10,20 +10,23 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   DailyTargetsCalculation,
   NO_CALORIE_CHANGES,
   type CyclePhaseTargets,
   type DailyTargets,
+  type OwnFormulaCopy,
   type PhaseCalorieChanges,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { stubBrowserApis } from "~test-support/program-session-harness";
 
 import { DailyTargetsPage } from "./daily-targets";
 import { EditorAnnouncerProvider } from "./editor-announcer";
+import { FormulaSelect } from "./formula-select";
 import type { DraftView } from "./use-builder-state";
 
 type Client = DraftView["client"];
@@ -55,6 +58,36 @@ const FACTS: Facts = {
   mealHabits: null,
 };
 
+const LOW_ENERGY_DAYS: OwnFormulaView = {
+  id: "0d0f6f0e-3f63-4b0c-8a4e-5b7a1c1f2e01",
+  name: "Low energy days",
+  weightMultiplier: 8,
+  heightMultiplier: 5,
+  ageMultiplier: -3,
+  constant: 0,
+};
+
+const STRENGTH_CLIENTS: OwnFormulaView = {
+  id: "0d0f6f0e-3f63-4b0c-8a4e-5b7a1c1f2e02",
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+};
+
+const STRENGTH_COPY: OwnFormulaCopy = {
+  formulaId: STRENGTH_CLIENTS.id,
+  name: "Strength clients",
+  weightMultiplier: 10,
+  heightMultiplier: 6,
+  ageMultiplier: -4,
+  constant: -150,
+};
+
+const RECOMMENDED = "Mifflin-St Jeor (recommended)";
+const REFUSAL =
+  "This formula gives -120 kcal for Mara Ionescu. A resting rate must be above zero.";
 const NO_CYCLE: Cycle = {
   cycleMode: null,
   lastPeriodStart: null,
@@ -80,6 +113,8 @@ type Arrangement = {
   facts?: Partial<Facts>;
   dailyCalories?: number;
   stored?: DailyTargets;
+  ownFormula?: OwnFormulaCopy;
+  ownFormulas?: OwnFormulaView[];
   cycle?: Partial<Cycle>;
   calorieChanges?: Partial<PhaseCalorieChanges>;
 };
@@ -89,6 +124,7 @@ function HeldPage({
   facts,
   cycle,
   initial,
+  ownFormulas,
   initialPhases,
   onChange,
   onCyclePhasesChange,
@@ -97,6 +133,7 @@ function HeldPage({
   facts: Facts;
   cycle: Cycle;
   initial: DailyTargets | undefined;
+  ownFormulas: OwnFormulaView[];
   initialPhases: CyclePhaseTargets | undefined;
   onChange: (targets: DailyTargets) => void;
   onCyclePhasesChange: (cyclePhases: CyclePhaseTargets) => void;
@@ -115,6 +152,7 @@ function HeldPage({
           onChange(targets);
           setStored(targets);
         }}
+        ownFormulas={ownFormulas}
         onCyclePhasesChange={(next) => {
           onCyclePhasesChange(next);
           setCyclePhases(next);
@@ -134,17 +172,33 @@ function savedWith(client: Client, facts: Facts, kcal: number): DailyTargets {
   return calculation.withDailyCalories(calculation.shown(undefined), kcal);
 }
 
+function chosenWith(
+  client: Client,
+  facts: Facts,
+  formula: OwnFormulaCopy,
+): DailyTargets {
+  const calculation = new DailyTargetsCalculation({
+    ...facts,
+    gender: client.gender,
+  });
+
+  return calculation.withOwnFormula(calculation.shown(undefined), formula);
+}
+
 function renderPage({
   gender = "female",
   facts: known = {},
   dailyCalories,
   stored,
+  ownFormula,
+  ownFormulas = [LOW_ENERGY_DAYS, STRENGTH_CLIENTS],
   cycle = {},
   calorieChanges,
 }: Arrangement = {}) {
   const client = { ...MARA, gender };
   const facts = { ...FACTS, ...known };
   const onChange = vi.fn<(targets: DailyTargets) => void>();
+  const chosen = ownFormula && chosenWith(client, facts, ownFormula);
   const onCyclePhasesChange = vi.fn<(cyclePhases: CyclePhaseTargets) => void>();
   render(
     <HeldPage
@@ -153,7 +207,7 @@ function renderPage({
       facts={facts}
       initial={
         dailyCalories === undefined
-          ? stored
+          ? (stored ?? chosen)
           : savedWith(client, facts, dailyCalories)
       }
       initialPhases={
@@ -162,6 +216,7 @@ function renderPage({
         }
       }
       onChange={onChange}
+      ownFormulas={ownFormulas}
       onCyclePhasesChange={onCyclePhasesChange}
     />,
   );
@@ -175,6 +230,10 @@ function adjustmentField(): HTMLElement {
 
 function directionSelect(): HTMLElement {
   return screen.getByRole("combobox", { name: "Below or above maintenance" });
+}
+
+function formulaSelect(): HTMLElement {
+  return screen.getByRole("combobox", { name: "Formula" });
 }
 
 function caloriesField(): HTMLElement {
@@ -253,10 +312,7 @@ describe("the Calories card", () => {
     expect(adjustmentField()).toHaveValue("");
     expect(directionSelect()).toHaveTextContent("Below");
     expect(caloriesField()).toHaveValue("");
-    expect(row("Formula")).toHaveTextContent("Mifflin-St Jeor (recommended)");
-    expect(
-      screen.queryByRole("combobox", { name: "Formula" }),
-    ).not.toBeInTheDocument();
+    expect(formulaSelect()).toHaveTextContent(RECOMMENDED);
   });
 
   it("works out the daily calories from a percentage below, then above", async () => {
@@ -593,6 +649,387 @@ describe("the Calories card", () => {
       screen.getByRole("combobox", { name: "Activity" }),
     ).toHaveTextContent("Choose activity");
     expect(row("Maintenance")).toHaveTextContent("Not known");
+  });
+});
+
+describe("the Formula select", () => {
+  function optionNames(): (string | null)[] {
+    return screen.getAllByRole("option").map((option) => option.textContent);
+  }
+
+  function checkedOptions(): HTMLElement[] {
+    return screen
+      .getAllByRole("option")
+      .filter((option) => option.dataset.state === "checked");
+  }
+
+  function renderSelect(ownFormulas = [LOW_ENERGY_DAYS, STRENGTH_CLIENTS]) {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS,
+      gender: "female",
+    });
+    const listWhenCalled: (HTMLElement | null)[] = [];
+    const noteList = () => {
+      listWhenCalled.push(screen.queryByRole("listbox"));
+    };
+    const onChange = vi.fn();
+    const onNewFormula = vi.fn(noteList);
+    const onManageFormulas = vi.fn(noteList);
+    render(
+      <FormulaSelect
+        calculation={calculation}
+        clientName="Mara Ionescu"
+        onChange={onChange}
+        onManageFormulas={onManageFormulas}
+        onNewFormula={onNewFormula}
+        ownFormulas={ownFormulas}
+        targets={calculation.shown(undefined)}
+        triggerRef={createRef()}
+      />,
+    );
+
+    return {
+      callbacks: {
+        "New formula": onNewFormula,
+        "Manage formulas": onManageFormulas,
+      },
+      listWhenCalled,
+      onChange,
+      user: userEvent.setup(),
+    };
+  }
+
+  it("lists the recommended formula, her own, then the two actions", async () => {
+    // arrange
+    const { user } = renderPage();
+
+    // act
+    await user.click(formulaSelect());
+
+    // assert
+    expect(optionNames()).toEqual([
+      RECOMMENDED,
+      "Low energy days",
+      "Strength clients",
+      "New formula",
+      "Manage formulas",
+    ]);
+    const separator = screen
+      .getByRole("listbox")
+      .querySelector("[data-slot='select-separator']");
+    expect(separator?.previousElementSibling).toBe(
+      screen.getByRole("option", { name: "Strength clients" }),
+    );
+    expect(separator?.nextElementSibling).toBe(
+      screen.getByRole("option", { name: "New formula" }),
+    );
+    expect(checkedOptions()).toEqual([
+      screen.getByRole("option", { name: RECOMMENDED }),
+    ]);
+  });
+
+  it("offers nothing to manage while she has no formulas", async () => {
+    // arrange
+    const { user } = renderPage({ ownFormulas: [] });
+
+    // act
+    await user.click(formulaSelect());
+
+    // assert
+    expect(optionNames()).toEqual([RECOMMENDED, "New formula"]);
+  });
+
+  it("goes back to the recommended formula without a copy", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+    await choose(user, formulaSelect(), "Low energy days");
+    expect(formulaSelect()).toHaveTextContent("Low energy days");
+    expect(row("Resting rate")).toHaveTextContent("1,363 kcal");
+
+    // act
+    await choose(user, formulaSelect(), RECOMMENDED);
+
+    // assert
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange.mock.lastCall?.[0]).not.toHaveProperty("ownFormula");
+    expect(formulaSelect()).toHaveTextContent(RECOMMENDED);
+    expect(row("Resting rate")).toHaveTextContent("1,500 kcal");
+  });
+
+  it("copies the chosen formula with its numbers", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+
+    // act
+    await choose(user, formulaSelect(), "Strength clients");
+
+    // assert
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ownFormula: STRENGTH_COPY,
+        restingRateKcal: 1500,
+      }),
+    );
+    expect(row("Resting rate")).toHaveTextContent("1,500 kcal");
+    expect(formulaSelect()).not.toHaveAccessibleDescription();
+  });
+
+  it("puts the gender row away for an own formula and brings her pick back", async () => {
+    // arrange
+    const { user } = renderPage({ gender: "prefer_not_to_say" });
+    await user.click(screen.getByRole("radio", { name: "Male" }));
+
+    // act
+    await choose(user, formulaSelect(), "Strength clients");
+
+    // assert
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Gender/)).not.toBeInTheDocument();
+
+    // act
+    await choose(user, formulaSelect(), RECOMMENDED);
+
+    // assert
+    expect(screen.getByRole("radio", { name: "Male" })).toBeChecked();
+    expect(row("Resting rate")).toHaveTextContent("1,666 kcal");
+  });
+
+  describe("a formula that gives zero or less", () => {
+    const TOO_LOW: OwnFormulaView = {
+      ...STRENGTH_CLIENTS,
+      id: LOW_ENERGY_DAYS.id,
+      name: "Too low",
+      constant: -1770,
+    };
+
+    it.each([
+      { next: "Strength clients", saves: 1 },
+      { next: RECOMMENDED, saves: 0 },
+    ])(
+      "is refused with the reason until her next choice: $next",
+      async ({ next, saves }) => {
+        // arrange
+        const { onChange, user } = renderPage({
+          ownFormulas: [STRENGTH_CLIENTS, TOO_LOW],
+        });
+
+        // act
+        await choose(user, formulaSelect(), "Too low");
+
+        // assert
+        expect(onChange).not.toHaveBeenCalled();
+        expect(formulaSelect()).toHaveTextContent(RECOMMENDED);
+        expect(screen.getByRole("alert")).toHaveTextContent(REFUSAL);
+        expect(formulaSelect()).toHaveAccessibleDescription(REFUSAL);
+        expect(formulaSelect()).not.toHaveAttribute("aria-invalid");
+
+        // act
+        await choose(user, formulaSelect(), next);
+
+        // assert
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(formulaSelect()).not.toHaveAccessibleDescription();
+        expect(onChange).toHaveBeenCalledTimes(saves);
+      },
+    );
+
+    it("keeps the reason when she leaves the list without choosing", async () => {
+      // arrange
+      const { user } = renderPage({ ownFormulas: [TOO_LOW] });
+      await choose(user, formulaSelect(), "Too low");
+
+      // act
+      await user.click(formulaSelect());
+      await user.keyboard("{Escape}");
+
+      // assert
+      expect(screen.getByRole("alert")).toHaveTextContent(REFUSAL);
+    });
+
+    it("drops the reason when she chooses the current formula by keyboard", async () => {
+      // arrange
+      const { user } = renderPage({ ownFormulas: [TOO_LOW] });
+      await choose(user, formulaSelect(), "Too low");
+
+      // act
+      formulaSelect().focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Enter}");
+
+      // assert
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { latest: "the same weight", weightKg: 70.6 },
+      { latest: "a weight that would give more than zero", weightKg: 90 },
+    ])("stays explained once stored, with $latest", ({ weightKg }) => {
+      // arrange
+      const ownFormula = { ...STRENGTH_COPY, constant: -1770 };
+      const stored = chosenWith(MARA, FACTS, ownFormula);
+      expect(stored.restingRateKcal).toBeNull();
+
+      // act
+      renderPage({ facts: { weightKg }, ownFormulas: [], stored });
+
+      // assert
+      expect(row("Resting rate")).toHaveTextContent("Not known");
+      expect(formulaSelect()).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByRole("alert")).toHaveTextContent(REFUSAL);
+      expect(formulaSelect()).toHaveAccessibleDescription(
+        `Deleted since you chose it ${REFUSAL}`,
+      );
+    });
+
+    it("is not refused while her weight is missing", async () => {
+      // arrange
+      const { onChange, user } = renderPage({
+        facts: { weightKg: null },
+        ownFormulas: [TOO_LOW],
+      });
+
+      // act
+      await choose(user, formulaSelect(), "Too low");
+
+      // assert
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(formulaSelect()).toHaveTextContent("Too low");
+      expect(row("Resting rate")).toHaveTextContent("Not known");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(formulaSelect()).not.toHaveAttribute("aria-invalid");
+    });
+  });
+
+  it.each([
+    { change: "numbers", saved: { ...STRENGTH_CLIENTS, constant: -200 } },
+    { change: "name", saved: { ...STRENGTH_CLIENTS, name: "Lifters" } },
+  ])(
+    "says when the saved formula's $change changed, until she chooses it again",
+    async ({ saved }) => {
+      // arrange
+      const { onChange, user } = renderPage({
+        ownFormula: STRENGTH_COPY,
+        ownFormulas: [saved],
+      });
+      expect(formulaSelect()).toHaveTextContent("Strength clients");
+      expect(formulaSelect()).toHaveAccessibleDescription(
+        "Changed since you chose it",
+      );
+
+      // act
+      await user.click(formulaSelect());
+
+      // assert
+      expect(checkedOptions()).toEqual([]);
+
+      // act
+      await user.click(screen.getByRole("option", { name: saved.name }));
+
+      // assert
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          ownFormula: {
+            ...STRENGTH_COPY,
+            name: saved.name,
+            constant: saved.constant,
+          },
+        }),
+      );
+      expect(formulaSelect()).toHaveTextContent(saved.name);
+      expect(
+        screen.queryByText("Changed since you chose it"),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("says when the saved formula was deleted and keeps the name", async () => {
+    // arrange
+    const { user } = renderPage({
+      ownFormula: STRENGTH_COPY,
+      ownFormulas: [LOW_ENERGY_DAYS],
+    });
+    expect(formulaSelect()).toHaveTextContent("Strength clients");
+    expect(formulaSelect()).toHaveAccessibleDescription(
+      "Deleted since you chose it",
+    );
+
+    // act
+    await user.click(formulaSelect());
+
+    // assert
+    expect(checkedOptions()).toEqual([]);
+  });
+
+  it("checks the saved formula the copy still matches, without a note", async () => {
+    // arrange
+    const { user } = renderPage({ ownFormula: STRENGTH_COPY });
+    expect(formulaSelect()).not.toHaveAccessibleDescription();
+
+    // act
+    await user.click(formulaSelect());
+
+    // assert
+    expect(checkedOptions()).toEqual([
+      screen.getByRole("option", { name: "Strength clients" }),
+    ]);
+  });
+
+  it.each(["New formula", "Manage formulas"] as const)(
+    "runs %s once the list is closed and keeps the chosen formula",
+    async (action) => {
+      // arrange
+      const { callbacks, listWhenCalled, onChange, user } = renderSelect();
+
+      // act
+      await choose(user, formulaSelect(), action);
+
+      // assert
+      await waitFor(() => expect(callbacks[action]).toHaveBeenCalledOnce());
+      expect(listWhenCalled).toEqual([null]);
+      expect(formulaSelect()).toHaveTextContent(RECOMMENDED);
+      await waitFor(() => expect(formulaSelect()).toHaveFocus());
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reaches New formula by keyboard", async () => {
+    // arrange
+    const { callbacks, user } = renderSelect([]);
+
+    // act
+    await user.tab();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: RECOMMENDED })).toHaveFocus(),
+    );
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "New formula" })).toHaveFocus(),
+    );
+    await user.keyboard("{Enter}");
+
+    // assert
+    await waitFor(() =>
+      expect(callbacks["New formula"]).toHaveBeenCalledOnce(),
+    );
+  });
+
+  it("starts no action from letters typed on the closed select", async () => {
+    // arrange
+    const { callbacks, user } = renderSelect();
+
+    // act
+    await user.tab();
+    await user.keyboard("new");
+    await user.keyboard("{Enter}");
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(formulaSelect()).toHaveFocus());
+
+    // assert
+    expect(callbacks["New formula"]).not.toHaveBeenCalled();
+    expect(formulaSelect()).toHaveTextContent(RECOMMENDED);
   });
 });
 
@@ -1167,6 +1604,29 @@ describe("the Cycle phases card", () => {
       calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 },
       correctedCycle: { lastPeriodStart: "2026-12-09", cycleLengthDays: 28 },
     });
+  });
+
+  it("works the phases and their warning out from an own formula she chooses", async () => {
+    // arrange
+    const { user } = renderPage({
+      dailyCalories: 1600,
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { menstrual: -95 },
+    });
+
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await choose(user, formulaSelect(), "Low energy days");
+
+    // assert
+    expect(row("Resting rate")).toHaveTextContent("1,363 kcal");
+    expect(phaseItem("Menstrual")).toHaveTextContent("1,359 kcal");
+    expect(screen.getByRole("list", { name: "Warnings" })).toHaveTextContent(
+      /^Calories in the menstrual phase are below the resting rate\.$/,
+    );
   });
 
   it("warns of a phase below the resting rate, and says when that is cleared", async () => {

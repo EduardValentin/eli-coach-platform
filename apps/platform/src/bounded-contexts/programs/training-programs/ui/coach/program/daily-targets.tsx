@@ -1,3 +1,6 @@
+import { useRef, useState } from "react";
+
+import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   CyclePhaseTargeting,
   DailyTargetsCalculation,
@@ -5,6 +8,7 @@ import {
   TargetWarnings,
   type CyclePhaseTargets,
   type DailyTargets,
+  type OwnFormulaNumbers,
   type TargetFacts,
   type TargetWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -12,7 +16,10 @@ import {
 import { CaloriesCard } from "./calories-card";
 import { CyclePhasesCard } from "./cycle-phases-card";
 import { useEditorAnnouncer } from "./editor-announcer";
+import { copyOf } from "./formula-select";
 import { MacrosCard } from "./macros-card";
+import { ManageFormulasDialog } from "./manage-formulas-dialog";
+import { NewFormulaDialog } from "./new-formula-dialog";
 import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
 
@@ -21,10 +28,13 @@ type DailyTargetsPageProps = {
   facts: DraftView["nutritionFacts"];
   cycle: DraftView["cycle"];
   stored: DailyTargets | undefined;
+  ownFormulas: OwnFormulaView[];
   cyclePhases: CyclePhaseTargets | undefined;
   onChange: (targets: DailyTargets) => void;
   onCyclePhasesChange: (cyclePhases: CyclePhaseTargets) => void;
 };
+
+type FormulaDialog = "none" | "new" | "manage";
 
 type Fact = { name: string; amount: number | null; unit: string };
 
@@ -102,16 +112,27 @@ export function DailyTargetsPage({
   facts,
   cycle,
   stored,
+  ownFormulas,
   cyclePhases,
   onChange,
   onCyclePhasesChange,
 }: DailyTargetsPageProps) {
+  const [formulaDialog, setFormulaDialog] = useState<FormulaDialog>("none");
+  const formulaSelectRef = useRef<HTMLButtonElement>(null);
   const announce = useEditorAnnouncer();
   const calculation = new DailyTargetsCalculation({
     ...facts,
     gender: client.gender,
   });
   const targets = calculation.shown(stored);
+  const clientName = `${client.firstName} ${client.lastName}`;
+  const formulaDialogProps = {
+    client: { name: clientName },
+    onClose: () => setFormulaDialog("none"),
+    previewOf: (numbers: OwnFormulaNumbers) =>
+      calculation.ownRestingRateFor(targets, numbers),
+    returnFocusTo: formulaSelectRef,
+  };
   const cycleInUse = cycleInUseWith(cyclePhases);
   const warnings = warningsFor(targets, cyclePhases);
 
@@ -169,6 +190,13 @@ export function DailyTargetsPage({
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <CaloriesCard
           calculation={calculation}
+          formulaChoice={{
+            clientName,
+            onManageFormulas: () => setFormulaDialog("manage"),
+            onNewFormula: () => setFormulaDialog("new"),
+            ownFormulas,
+            triggerRef: formulaSelectRef,
+          }}
           gender={client.gender}
           onChange={change}
           targets={targets}
@@ -184,6 +212,18 @@ export function DailyTargetsPage({
           today={cycle.today}
         />
       )}
+      <NewFormulaDialog
+        {...formulaDialogProps}
+        onSavedAndUsed={(formula) =>
+          change(calculation.withOwnFormula(targets, copyOf(formula)))
+        }
+        open={formulaDialog === "new"}
+      />
+      <ManageFormulasDialog
+        {...formulaDialogProps}
+        open={formulaDialog === "manage"}
+        ownFormulas={ownFormulas}
+      />
     </div>
   );
 }

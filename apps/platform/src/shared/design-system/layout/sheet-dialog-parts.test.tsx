@@ -217,6 +217,22 @@ describe("SheetDialogBody", () => {
       "md:pb-8",
     );
   });
+
+  it("leaves no space under its last row when the sheet asks for none", () => {
+    // arrange
+    // act
+    render(
+      <SheetDialogBody endSpace="none">
+        <p>Fields</p>
+      </SheetDialogBody>,
+    );
+
+    // assert
+    const body = screen.getByText("Fields").parentElement;
+    expect(body).toHaveClass("px-5", "pt-5", "md:px-8", "md:pt-6");
+    expect(body).not.toHaveClass("pb-6");
+    expect(body).not.toHaveClass("md:pb-8");
+  });
 });
 
 describe("SheetDialogFooter", () => {

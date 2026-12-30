@@ -39,6 +39,7 @@ import {
   presentStillMissing,
   type ProgramCardView,
 } from "~/bounded-contexts/programs/training-programs/public/program-card";
+import { presentOwnFormula } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   PROGRAM_DRAFT_REFUSALS,
   programDraftRefusalSchema,
@@ -394,6 +395,7 @@ export class CoachProgramController {
           libraryExercises: reading.libraryExercises,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
+          ownFormulas: reading.ownFormulas.map(presentOwnFormula),
           cycle: reading.cycle,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
