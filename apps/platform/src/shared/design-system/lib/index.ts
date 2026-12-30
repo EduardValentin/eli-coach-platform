@@ -27,6 +27,7 @@ export {
   type DialogAfterAnswer,
 } from "./use-confirmed-fetcher-dialog";
 export { useSaveFetcher, type SaveOutcome } from "./use-save-fetcher";
+export { useSettledRequest } from "./use-settled-request";
 export { PhoneLink } from "./phone-link";
 export {
   CAPTION_CLASS,

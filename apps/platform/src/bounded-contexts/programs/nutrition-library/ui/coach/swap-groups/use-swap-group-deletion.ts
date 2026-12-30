@@ -1,10 +1,10 @@
+import { useSettledRequest } from "~/shared/design-system/lib";
+
 import { swapGroupPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import {
   swapGroupDeletedAnswerSchema,
   swapGroupNotFoundAnswerSchema,
 } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
-
-import { useSwapGroupRequest } from "./use-swap-group-request";
 
 export type SwapGroupDeletionOutcome =
   { status: "deleted" } | { status: "not-found" } | { status: "failed" };
@@ -24,9 +24,10 @@ function outcomeOf(answer: unknown): SwapGroupDeletionOutcome {
 export function useSwapGroupDeletion(
   onSettled: (outcome: SwapGroupDeletionOutcome) => void,
 ) {
-  const { pending: deleting, send } = useSwapGroupRequest({
+  const { pending: deleting, send } = useSettledRequest({
     outcomeOf,
     onSettled,
+    staleStatuses: ["not-found"],
   });
 
   const deleteSwapGroup = (swapGroupId: string) =>

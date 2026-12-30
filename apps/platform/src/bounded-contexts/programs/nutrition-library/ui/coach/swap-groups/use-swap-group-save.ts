@@ -1,4 +1,5 @@
 import type { SwapGroupDraftProblems } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
+import { useSettledRequest } from "~/shared/design-system/lib";
 
 import {
   NUTRITION_LIBRARY_API_PATHS,
@@ -10,8 +11,6 @@ import {
   swapGroupSavedAnswerSchema,
   type SwapGroupRequest,
 } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
-
-import { useSwapGroupRequest } from "./use-swap-group-request";
 
 export type SwapGroupSaveOutcome =
   | { status: "saved"; swapGroupId: string }
@@ -40,9 +39,10 @@ function outcomeOf(answer: unknown): SwapGroupSaveOutcome {
 export function useSwapGroupSave(
   onSettled: (outcome: SwapGroupSaveOutcome) => void,
 ) {
-  const { pending: saving, send } = useSwapGroupRequest({
+  const { pending: saving, send } = useSettledRequest({
     outcomeOf,
     onSettled,
+    staleStatuses: ["refused", "not-found"],
   });
 
   const save = (swapGroupId: string | null, request: SwapGroupRequest) => {
