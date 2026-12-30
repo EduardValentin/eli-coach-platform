@@ -16,7 +16,12 @@ import type {
 
 import { ClientAvatar } from "./client-avatar";
 import type { ClientAvatarsPort } from "./client-avatars-port";
-import { ClientProfile, type ClientProfileSnapshot } from "./client-profile";
+import {
+  ClientProfile,
+  type ClientProfileSnapshot,
+  type CoachProfileEdit,
+} from "./client-profile";
+import type { ClientProfileIncidentsPort } from "./client-profile-incidents-port";
 import type { ClientProfilesPort } from "./client-profiles-port";
 import type {
   CoachingFactsSnapshot,
@@ -57,6 +62,8 @@ const COACHING: CoachingFactsSnapshot = {
   dietaryRestrictions: "None",
   allergens: null,
 };
+
+const EDITED: CoachProfileEdit["coaching"] = { ...COACHING, allergens: null };
 
 const SHARED: SharedCoachingFacts = {
   heightCm: 170,
@@ -145,6 +152,9 @@ function createPorts(
       saveCoachFacts: vi.fn().mockResolvedValue(stored.saved ?? "saved"),
       recordPhotoConsent: vi.fn(),
     } satisfies ClientProfilesPort,
+    clientProfileIncidentsPort: {
+      clientAllergensChanged: vi.fn(),
+    } satisfies ClientProfileIncidentsPort,
     clientSettingsSourcePort: {
       findByClientId: vi
         .fn()
@@ -287,12 +297,14 @@ describe("UpdateClientProfileAsCoachUseCase", () => {
     const ports = createPorts();
     const updateClientProfileAsCoachUseCase =
       new UpdateClientProfileAsCoachUseCase(ports);
-    const coaching = { ...COACHING, level: "intermediate" as const };
 
     // act
     const result = await updateClientProfileAsCoachUseCase.execute({
       clientId: "client-1",
-      edit: { coaching, coachNotes: "Moved to four days." },
+      edit: {
+        coaching: { ...EDITED, level: "intermediate" },
+        coachNotes: "Moved to four days.",
+      },
     });
 
     // assert
@@ -301,7 +313,7 @@ describe("UpdateClientProfileAsCoachUseCase", () => {
     expect(save?.expectedUpdatedAt).toEqual(SEEDED_AT);
     expect(save?.profile.toSnapshot()).toEqual({
       ...SEEDED,
-      coaching,
+      coaching: { ...COACHING, level: "intermediate" },
       coachNotes: "Moved to four days.",
       updatedAt: NOW,
     });
@@ -325,7 +337,7 @@ describe("UpdateClientProfileAsCoachUseCase", () => {
     // act
     const result = await updateClientProfileAsCoachUseCase.execute({
       clientId: "client-1",
-      edit: { coaching: COACHING, coachNotes: null },
+      edit: { coaching: EDITED, coachNotes: null },
     });
 
     // assert
@@ -342,7 +354,7 @@ describe("UpdateClientProfileAsCoachUseCase", () => {
     // act
     const result = await updateClientProfileAsCoachUseCase.execute({
       clientId: "client-1",
-      edit: { coaching: { ...COACHING, heightCm: 20 }, coachNotes: null },
+      edit: { coaching: { ...EDITED, heightCm: 20 }, coachNotes: null },
     });
 
     // assert
@@ -362,11 +374,90 @@ describe("UpdateClientProfileAsCoachUseCase", () => {
     // act
     const result = await updateClientProfileAsCoachUseCase.execute({
       clientId: "client-1",
-      edit: { coaching: COACHING, coachNotes: null },
+      edit: { coaching: EDITED, coachNotes: null },
     });
 
     // assert
     expect(result).toEqual({ status: "changed-meanwhile" });
+  });
+
+  it("reports changed allergens by client only, once saved", async () => {
+    // arrange
+    const ports = createPorts();
+    const updateClientProfileAsCoachUseCase =
+      new UpdateClientProfileAsCoachUseCase(ports);
+
+    // act
+    const result = await updateClientProfileAsCoachUseCase.execute({
+      clientId: "client-1",
+      edit: {
+        coaching: { ...EDITED, allergens: ["Peanuts", "kiwi"] },
+        coachNotes: null,
+      },
+    });
+
+    // assert
+    const { clientAllergensChanged } = ports.clientProfileIncidentsPort;
+    expect(result).toEqual({ status: "saved" });
+    expect(clientAllergensChanged).toHaveBeenCalledExactlyOnceWith({
+      clientId: "client-1",
+    });
+    expect(clientAllergensChanged).toHaveBeenCalledAfter(
+      ports.clientProfilesPort.saveCoachFacts,
+    );
+  });
+
+  it("reports nothing when the allergens stay the same", async () => {
+    // arrange
+    const ports = createPorts({
+      profile: ClientProfile.reconstitute({
+        ...SEEDED,
+        coaching: {
+          ...COACHING,
+          allergens: { known: ["peanuts"], inOwnWords: ["kiwi", "mango"] },
+        },
+      }),
+    });
+    const updateClientProfileAsCoachUseCase =
+      new UpdateClientProfileAsCoachUseCase(ports);
+
+    // act
+    const result = await updateClientProfileAsCoachUseCase.execute({
+      clientId: "client-1",
+      edit: {
+        coaching: {
+          ...EDITED,
+          level: "advanced",
+          allergens: ["mango", "Peanuts", "kiwi"],
+        },
+        coachNotes: null,
+      },
+    });
+
+    // assert
+    expect(result).toEqual({ status: "saved" });
+    expect(
+      ports.clientProfileIncidentsPort.clientAllergensChanged,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing when the save is refused", async () => {
+    // arrange
+    const ports = createPorts({ saved: "changed-meanwhile" });
+    const updateClientProfileAsCoachUseCase =
+      new UpdateClientProfileAsCoachUseCase(ports);
+
+    // act
+    const result = await updateClientProfileAsCoachUseCase.execute({
+      clientId: "client-1",
+      edit: { coaching: { ...EDITED, allergens: [] }, coachNotes: null },
+    });
+
+    // assert
+    expect(result).toEqual({ status: "changed-meanwhile" });
+    expect(
+      ports.clientProfileIncidentsPort.clientAllergensChanged,
+    ).not.toHaveBeenCalled();
   });
 });
 

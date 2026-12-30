@@ -1,3 +1,4 @@
+import { clientAllergensNamed } from "./allergens";
 import {
   CoachingFacts,
   type ClientEquipment,
@@ -21,7 +22,9 @@ export type ClientProfileSnapshot = {
 };
 
 export type CoachProfileEdit = {
-  coaching: Omit<CoachingFactsEntry, "allergens">;
+  coaching: Omit<CoachingFactsEntry, "allergens"> & {
+    allergens: string[] | null;
+  };
   coachNotes: string | null;
 };
 
@@ -84,16 +87,16 @@ export class ClientProfile {
   }
 
   editCoachFacts(edit: CoachProfileEdit, now: Date): ClientProfileEditResult {
-    const { coaching } = this.snapshot;
-
-    if (!coaching) {
+    if (!this.snapshot.coaching) {
       return { status: "not-seeded" };
     }
+
+    const { allergens } = edit.coaching;
 
     return this.editedWith({
       factsResult: CoachingFacts.of({
         ...edit.coaching,
-        allergens: coaching.allergens,
+        allergens: allergens && clientAllergensNamed(allergens),
       }),
       coachNotes: edit.coachNotes?.trim() || null,
       now,
@@ -110,7 +113,7 @@ export class ClientProfile {
       return { status: "not-seeded" };
     }
 
-    if (this.holdsEquipment(coaching.equipment, equipment)) {
+    if (this.holdsSameEntries(coaching.equipment, equipment)) {
       return { status: "unchanged" };
     }
 
@@ -123,6 +126,20 @@ export class ClientProfile {
 
   hasPhotoConsent(): boolean {
     return this.snapshot.progressPhotosConsentedAt !== null;
+  }
+
+  holdsSameAllergensAs(other: ClientProfile): boolean {
+    const held = this.snapshot.coaching?.allergens ?? null;
+    const others = other.snapshot.coaching?.allergens ?? null;
+
+    if (held === null || others === null) {
+      return held === others;
+    }
+
+    return (
+      this.holdsSameEntries(held.known, others.known) &&
+      this.holdsSameEntries(held.inOwnWords, others.inOwnWords)
+    );
   }
 
   toSnapshot(): ClientProfileSnapshot {
@@ -141,15 +158,15 @@ export class ClientProfile {
     };
   }
 
-  private holdsEquipment(
-    held: readonly ClientEquipment[],
-    equipment: readonly ClientEquipment[],
+  private holdsSameEntries<Entry>(
+    held: readonly Entry[],
+    entries: readonly Entry[],
   ): boolean {
-    const chosen = new Set(equipment);
+    const given = new Set(entries);
 
     return (
-      chosen.size === new Set(held).size &&
-      held.every((item) => chosen.has(item))
+      given.size === new Set(held).size &&
+      held.every((entry) => given.has(entry))
     );
   }
 

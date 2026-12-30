@@ -56,7 +56,7 @@ const IDENTITY_VIEW = {
   phone: "+40712345678",
 };
 
-const EDITED_COACHING: Omit<CoachingFactsSnapshot, "allergens"> = {
+const OTHER_FACTS: Omit<CoachingFactsSnapshot, "allergens"> = {
   heightCm: 168,
   trainingDays: 3,
   sessionMinutes: 60,
@@ -71,10 +71,9 @@ const EDITED_COACHING: Omit<CoachingFactsSnapshot, "allergens"> = {
   dietaryRestrictions: "None",
 };
 
-const COACHING: CoachingFactsSnapshot = {
-  ...EDITED_COACHING,
-  allergens: null,
-};
+const EDITED_COACHING = { ...OTHER_FACTS, allergens: ["Milk", "kiwi"] };
+
+const COACHING: CoachingFactsSnapshot = { ...OTHER_FACTS, allergens: null };
 
 const SEEDED_READING: ClientProfileReading = {
   identity: IDENTITY,
@@ -202,7 +201,7 @@ describe("ClientProfileController load", () => {
 });
 
 describe("ClientProfileController save", () => {
-  it("saves her coaching facts and the coach's notes and answers that it is saved", async () => {
+  it("saves her coaching facts, her allergens by name and the coach's notes and answers that it is saved", async () => {
     // arrange
     const { clientProfileController, updateClientProfile } = createController({
       update: { status: "saved" },
@@ -267,6 +266,63 @@ describe("ClientProfileController save", () => {
     expect(response.status).toBe(400);
     expect(updateClientProfile).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["never asked", null, null],
+    ["no allergies", [], []],
+    ["names with space around them", ["  PEANUTS "], ["PEANUTS"]],
+  ])("hands on her allergens as %s", async (_label, allergens, handedOn) => {
+    // arrange
+    const { clientProfileController, updateClientProfile } = createController({
+      update: { status: "saved" },
+    });
+
+    // act
+    const response = await clientProfileController.save(
+      saveArgs({ coaching: { ...OTHER_FACTS, allergens }, coachNotes: null }),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(updateClientProfile).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      edit: {
+        coaching: { ...OTHER_FACTS, allergens: handedOn },
+        coachNotes: null,
+      },
+    });
+  });
+
+  it.each([
+    ["no allergens key", OTHER_FACTS],
+    ["a blank allergen name", { ...OTHER_FACTS, allergens: ["Milk", "  "] }],
+    [
+      "an allergen name past 200 characters",
+      { ...OTHER_FACTS, allergens: ["a".repeat(201)] },
+    ],
+    [
+      "allergens sorted by the sender",
+      { ...OTHER_FACTS, allergens: { known: ["milk"], inOwnWords: [] } },
+    ],
+  ])(
+    "refuses a request with %s without saving anything",
+    async (_label, coaching) => {
+      // arrange
+      const { clientProfileController, updateClientProfile } =
+        createController();
+
+      // act
+      const response = await clientProfileController.save(
+        saveArgs({ coaching, coachNotes: null }),
+        CLIENT_ID,
+      );
+
+      // assert
+      expect(response.status).toBe(400);
+      expect(updateClientProfile).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers not found to an id that is not a uuid without saving anything", async () => {
     // arrange

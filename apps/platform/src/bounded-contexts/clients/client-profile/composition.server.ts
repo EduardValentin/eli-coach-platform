@@ -273,6 +273,7 @@ export function composeClientProfileFeature(
         updateClientProfileAsCoachUseCase:
           new UpdateClientProfileAsCoachUseCase({
             clockPort,
+            clientProfileIncidentsPort: clientProfileIncidentsAdapter,
             clientProfilesPort: postgresClientProfilesRepository,
           }),
       }),

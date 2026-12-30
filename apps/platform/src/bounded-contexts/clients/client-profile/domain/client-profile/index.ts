@@ -22,6 +22,7 @@ export {
   type ClientProfileSnapshot,
 } from "./client-profile";
 export { type ClientProfileReading } from "./client-profile-composite";
+export { type ClientProfileIncidentsPort } from "./client-profile-incidents-port";
 export {
   type ClientProfileSave,
   type ClientProfileSaveOutcome,

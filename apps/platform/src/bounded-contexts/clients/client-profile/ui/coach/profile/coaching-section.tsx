@@ -7,6 +7,7 @@ import { SettingsBody, SettingsSection } from "~/shared/design-system/portal";
 import { toast } from "~/shared/design-system/toast";
 import { Dumbbell, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { z } from "zod";
 
 import { possessivePronoun } from "~/bounded-contexts/clients/client-profile/public/client-pronouns";
 import {
@@ -16,6 +17,8 @@ import {
   type ClientProfileView,
 } from "~/bounded-contexts/clients/client-profile/public/client-profile";
 import { coachClientProfileApiPath } from "~/bounded-contexts/clients/client-profile/public/paths";
+import { UNFINISHED_ALLERGEN_PROBLEM } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
+import { allergenNamesOf } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/client-allergens-text";
 import { ProfileFieldRows } from "~/bounded-contexts/clients/client-profile/ui/shared/profile/profile-field-control";
 import {
   canonicalMeasure,
@@ -40,6 +43,10 @@ import {
 } from "~/bounded-contexts/clients/client-profile/ui/shared/profile/profile-form-section";
 import { useProfileSectionSave } from "~/bounded-contexts/clients/client-profile/ui/shared/profile/use-profile-section-save";
 
+import {
+  ClientAllergensField,
+  type ClientAllergensValues,
+} from "./client-allergens-field";
 import { CycleModeInfo } from "./cycle-mode-info";
 
 type CoachingSectionProps = {
@@ -54,7 +61,7 @@ type CoachingFormProps = {
   profile: ClientProfileView & { coaching: CoachingFactsView };
 };
 
-type CoachingValues = SharedFactValues & {
+type CoachingFieldValues = SharedFactValues & {
   level: string;
   primaryGoal: string;
   goalWeight: string;
@@ -64,7 +71,9 @@ type CoachingValues = SharedFactValues & {
   coachNotes: string;
 };
 
-type CoachingField = ProfileField & { id: keyof CoachingValues };
+type CoachingValues = CoachingFieldValues & ClientAllergensValues;
+
+type CoachingField = ProfileField & { id: keyof CoachingFieldValues };
 
 type CoachingProblems = Parameters<typeof sharedFactProblemMessages>[0];
 
@@ -77,10 +86,22 @@ const COACH_ONLY_FIELDS = [
   COACHING_FIELDS.activityLevel,
 ] as const;
 
-const CLOSING_FIELDS = [
-  COACHING_FIELDS.dietaryRestrictions,
-  COACHING_FIELDS.coachNotes,
-] as const;
+const NOTES_FIELDS = [COACHING_FIELDS.coachNotes] as const;
+
+const allergensEntrySchema = z
+  .object({
+    allergens: z.array(z.string()).nullable(),
+    allergenText: z.string(),
+  })
+  .superRefine(({ allergenText }, context) => {
+    if (allergenText.trim() !== "") {
+      context.addIssue({
+        code: "custom",
+        message: UNFINISHED_ALLERGEN_PROBLEM,
+        path: ["allergens"],
+      });
+    }
+  }) satisfies z.ZodType<ClientAllergensValues>;
 
 const COACHING_ADORNMENTS = {
   cycleMode: <CycleModeInfo />,
@@ -89,7 +110,7 @@ const COACHING_ADORNMENTS = {
   ),
 };
 
-function coachingFieldsFor(profile: ClientProfileView): CoachingField[] {
+function factFieldsFor(profile: ClientProfileView): CoachingField[] {
   const cycleFields =
     profile.identity.gender === "male" ? [] : [COACHING_FIELDS.cycleMode];
 
@@ -97,7 +118,7 @@ function coachingFieldsFor(profile: ClientProfileView): CoachingField[] {
     ...SHARED_FACT_FIELDS,
     ...COACH_ONLY_FIELDS,
     ...cycleFields,
-    ...CLOSING_FIELDS,
+    COACHING_FIELDS.dietaryRestrictions,
   ];
 }
 
@@ -116,6 +137,8 @@ function coachingValues(
     cycleMode: coaching.cycleMode,
     dietaryRestrictions: coaching.dietaryRestrictions,
     coachNotes: profile.coachNotes ?? "",
+    allergens: allergenNamesOf(coaching.allergens),
+    allergenText: "",
   };
 }
 
@@ -129,6 +152,7 @@ function coachingOf(values: CoachingValues, units: MeasureUnits) {
       activityLevel: values.activityLevel || null,
       cycleMode: values.cycleMode,
       dietaryRestrictions: values.dietaryRestrictions.trim(),
+      allergens: values.allergens,
     },
     coachNotes: values.coachNotes.trim() || null,
   };
@@ -171,10 +195,15 @@ function coachingProblemMessages(
 
 function CoachingForm({ clientId, profile }: CoachingFormProps) {
   const units = CANONICAL_MEASURE_UNITS;
-  const fields = coachingFieldsFor(profile);
+  const factFields = factFieldsFor(profile);
   const form = useForm<CoachingValues>({
     defaultValues: coachingValues(profile, units),
-    resolver: zodResolver(profileFieldsSchema<CoachingValues>(fields, units)),
+    resolver: zodResolver(
+      profileFieldsSchema<CoachingFieldValues>(
+        [...factFields, ...NOTES_FIELDS],
+        units,
+      ).and(allergensEntrySchema),
+    ),
   });
   const { save, saving } = useProfileSectionSave({
     endpoint: {
@@ -213,7 +242,16 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
       <ProfileFieldRows
         adornments={COACHING_ADORNMENTS}
         control={form.control}
-        fields={fields}
+        fields={factFields}
+        units={units}
+      />
+      <SettingsBody>
+        <ClientAllergensField form={form} gender={profile.identity.gender} />
+      </SettingsBody>
+      <ProfileFieldRows
+        adornments={COACHING_ADORNMENTS}
+        control={form.control}
+        fields={NOTES_FIELDS}
         units={units}
       />
     </ProfileFormSection>

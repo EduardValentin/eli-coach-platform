@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ClientProfile, type ClientProfileSnapshot } from "./client-profile";
+import type { ClientAllergens } from "./allergens";
+import {
+  ClientProfile,
+  type ClientProfileSnapshot,
+  type CoachProfileEdit,
+} from "./client-profile";
 import type {
   CoachingFactsSnapshot,
   SharedCoachingFacts,
@@ -27,6 +32,11 @@ const COACHING: CoachingFactsSnapshot = {
   allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 
+const EDITED: CoachProfileEdit["coaching"] = {
+  ...COACHING,
+  allergens: ["Milk", "kiwi"],
+};
+
 const SHARED: SharedCoachingFacts = {
   heightCm: 170,
   trainingDays: 4,
@@ -45,6 +55,13 @@ const SEEDED: ClientProfileSnapshot = {
   createdAt: OPENED_AT,
   updatedAt: SEEDED_AT,
 };
+
+function profileHolding(allergens: ClientAllergens | null): ClientProfile {
+  return ClientProfile.reconstitute({
+    ...SEEDED,
+    coaching: { ...COACHING, allergens },
+  });
+}
 
 function unseeded(): ClientProfile {
   return ClientProfile.opened({ clientId: "client-1", now: OPENED_AT });
@@ -118,11 +135,13 @@ describe("ClientProfile#editCoachFacts", () => {
   it("replaces her coaching facts and the coach's private notes", () => {
     // arrange
     const profile = ClientProfile.reconstitute(SEEDED);
-    const coaching = { ...COACHING, level: "intermediate" as const };
 
     // act
     const outcome = profile.editCoachFacts(
-      { coaching, coachNotes: "  Prefers morning sessions.  " },
+      {
+        coaching: { ...EDITED, level: "intermediate" },
+        coachNotes: "  Prefers morning sessions.  ",
+      },
       NOW,
     );
 
@@ -130,26 +149,54 @@ describe("ClientProfile#editCoachFacts", () => {
     expect(outcome.status === "edited" && outcome.profile.toSnapshot()).toEqual(
       {
         ...SEEDED,
-        coaching,
+        coaching: { ...COACHING, level: "intermediate" },
         coachNotes: "Prefers morning sessions.",
         updatedAt: NOW,
       },
     );
   });
 
-  it("keeps her recorded allergens when the coach edits her other facts", () => {
+  it("sorts the names the coach gives into listed allergens and her own words", () => {
     // arrange
     const profile = ClientProfile.reconstitute(SEEDED);
-    const { allergens, ...coaching } = COACHING;
 
     // act
-    const outcome = profile.editCoachFacts({ coaching, coachNotes: null }, NOW);
+    const outcome = profile.editCoachFacts(
+      {
+        coaching: { ...EDITED, allergens: ["Sesame", "  PEANUTS ", "Kiwi"] },
+        coachNotes: null,
+      },
+      NOW,
+    );
 
     // assert
     expect(
       outcome.status === "edited" &&
         outcome.profile.toSnapshot().coaching?.allergens,
-    ).toEqual(allergens);
+    ).toEqual({ known: ["peanuts", "sesame"], inOwnWords: ["Kiwi"] });
+  });
+
+  it.each([
+    ["no allergies", [], { known: [], inOwnWords: [] }],
+    ["allergens never asked", null, null],
+  ] as const)("records %s as the coach gives it", (_label, named, recorded) => {
+    // arrange
+    const profile = ClientProfile.reconstitute(SEEDED);
+
+    // act
+    const outcome = profile.editCoachFacts(
+      {
+        coaching: { ...EDITED, allergens: named && [...named] },
+        coachNotes: null,
+      },
+      NOW,
+    );
+
+    // assert
+    expect(
+      outcome.status === "edited" &&
+        outcome.profile.toSnapshot().coaching?.allergens,
+    ).toEqual(recorded);
   });
 
   it("clears the notes when the coach empties them", () => {
@@ -161,7 +208,7 @@ describe("ClientProfile#editCoachFacts", () => {
 
     // act
     const outcome = profile.editCoachFacts(
-      { coaching: COACHING, coachNotes: "   " },
+      { coaching: EDITED, coachNotes: "   " },
       NOW,
     );
 
@@ -177,7 +224,7 @@ describe("ClientProfile#editCoachFacts", () => {
 
     // act
     const outcome = profile.editCoachFacts(
-      { coaching: COACHING, coachNotes: null },
+      { coaching: EDITED, coachNotes: null },
       NOW,
     );
 
@@ -192,7 +239,7 @@ describe("ClientProfile#editCoachFacts", () => {
     // act
     const outcome = profile.editCoachFacts(
       {
-        coaching: { ...COACHING, goalWeightKg: 400 },
+        coaching: { ...EDITED, goalWeightKg: 400 },
         coachNotes: "a".repeat(501),
       },
       NOW,
@@ -204,6 +251,69 @@ describe("ClientProfile#editCoachFacts", () => {
       problems: { goalWeightKg: "out-of-range", coachNotes: "too-long" },
     });
   });
+});
+
+describe("ClientProfile#holdsSameAllergensAs", () => {
+  it("holds for the same allergens whatever order they come in", () => {
+    // arrange
+    const profile = profileHolding({
+      known: ["milk", "peanuts"],
+      inOwnWords: ["kiwi", "mango"],
+    });
+    const other = profileHolding({
+      known: ["peanuts", "milk"],
+      inOwnWords: ["mango", "kiwi"],
+    });
+
+    // act
+    const same = profile.holdsSameAllergensAs(other);
+
+    // assert
+    expect(same).toBe(true);
+  });
+
+  it("holds while neither profile has her allergens recorded", () => {
+    // arrange
+    const profile = profileHolding(null);
+
+    // act
+    const same = profile.holdsSameAllergensAs(unseeded());
+
+    // assert
+    expect(same).toBe(true);
+  });
+
+  it.each([
+    [
+      "another listed allergen",
+      { known: ["milk"], inOwnWords: ["kiwi"] },
+      { known: ["soy"], inOwnWords: ["kiwi"] },
+    ],
+    [
+      "one more of her own words",
+      { known: ["milk"], inOwnWords: ["kiwi"] },
+      { known: ["milk"], inOwnWords: ["kiwi", "mango"] },
+    ],
+    [
+      "one allergen fewer",
+      { known: ["milk", "soy"], inOwnWords: [] },
+      { known: ["milk"], inOwnWords: [] },
+    ],
+    ["no allergies against never asked", { known: [], inOwnWords: [] }, null],
+    ["never asked against no allergies", null, { known: [], inOwnWords: [] }],
+  ] satisfies [string, ClientAllergens | null, ClientAllergens | null][])(
+    "does not hold for %s",
+    (_label, held, others) => {
+      // arrange
+      const profile = profileHolding(held);
+
+      // act
+      const same = profile.holdsSameAllergensAs(profileHolding(others));
+
+      // assert
+      expect(same).toBe(false);
+    },
+  );
 });
 
 describe("ClientProfile#hasPhotoConsent", () => {

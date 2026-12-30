@@ -109,6 +109,7 @@ const GENERAL_COACHING = {
   activityLevel: "Mostly sitting",
   cycleMode: "general",
   dietaryRestrictions: "None",
+  allergens: null,
 };
 
 const HIP_THRUST: ExerciseFields = {

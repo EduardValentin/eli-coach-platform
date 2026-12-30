@@ -19,6 +19,8 @@ import { z } from "zod";
 
 const TEXT_MAX_LENGTH = 2000;
 
+const ALLERGEN_NAME_MAX_LENGTH = 200;
+
 const trainingDaysSchema = z.union(
   TRAINING_DAY_OPTIONS.map((days) => z.literal(days)),
 );
@@ -79,8 +81,11 @@ export const clientProfileSchema = z.object({
 export type ClientProfileView = z.infer<typeof clientProfileSchema>;
 
 export const coachProfileRequestSchema = z.object({
-  coaching: coachingFactsSchema.omit({ allergens: true }).extend({
+  coaching: coachingFactsSchema.extend({
     primaryGoal: z.string().max(TEXT_MAX_LENGTH).nullable(),
+    allergens: z
+      .array(z.string().trim().min(1).max(ALLERGEN_NAME_MAX_LENGTH))
+      .nullable(),
   }),
   coachNotes: z.string().max(TEXT_MAX_LENGTH).nullable(),
 });
