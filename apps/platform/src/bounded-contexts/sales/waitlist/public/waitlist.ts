@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const AD_SOURCE_TAG_MAX_LENGTH = 255;
+
 export const waitlistJoinRequestSchema = z.object({
   email: z
     .string()
@@ -7,6 +9,28 @@ export const waitlistJoinRequestSchema = z.object({
     .toLowerCase()
     .max(320, "Please enter an email address under 320 characters.")
     .email("Please enter a valid email address."),
+});
+
+const adSourceTagSchema = z
+  .string()
+  .transform((tag) => {
+    const printable = tag.replace(/\p{Cc}/gu, "").trim();
+
+    return (
+      Array.from(printable).slice(0, AD_SOURCE_TAG_MAX_LENGTH).join("") || null
+    );
+  })
+  .nullable()
+  .catch(null);
+
+// Any visitor can put anything in a link, so an unusable tag is dropped or
+// shortened and never fails the signup it came with.
+export const waitlistAdSourceSchema = z.object({
+  utmSource: adSourceTagSchema,
+  utmMedium: adSourceTagSchema,
+  utmCampaign: adSourceTagSchema,
+  utmContent: adSourceTagSchema,
+  utmTerm: adSourceTagSchema,
 });
 
 const waitlistOfferSchema = z.object({

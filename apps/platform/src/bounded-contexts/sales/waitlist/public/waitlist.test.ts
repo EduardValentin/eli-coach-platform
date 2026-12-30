@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  waitlistAdSourceSchema,
   waitlistJoinRequestSchema,
   waitlistJoinResponseSchema,
   waitlistSchema,
@@ -142,6 +143,38 @@ describe("waitlistJoinRequestSchema", () => {
     // assert
     expect(invalidResult.success).toBe(false);
     expect(longResult.success).toBe(false);
+  });
+});
+
+describe("waitlistAdSourceSchema", () => {
+  it.each([
+    ["keeps a plain tag", "instagram", "instagram"],
+    ["trims a tag", "  launch week ", "launch week"],
+    ["removes control characters", "insta\u0000gram\n", "instagram"],
+    ["shortens an oversized tag", "a".repeat(5_000), "a".repeat(255)],
+    [
+      "shortens without splitting a character",
+      "\u{1F600}".repeat(300),
+      "\u{1F600}".repeat(255),
+    ],
+    ["drops an empty tag", "  ", null],
+    ["drops an absent tag", null, null],
+    ["drops a tag that is not text", 42, null],
+  ])("%s", (_behaviour, tag, recorded) => {
+    // arrange
+    const submitted = { utmSource: tag };
+
+    // act
+    const adSource = waitlistAdSourceSchema.parse(submitted);
+
+    // assert
+    expect(adSource).toEqual({
+      utmSource: recorded,
+      utmMedium: null,
+      utmCampaign: null,
+      utmContent: null,
+      utmTerm: null,
+    });
   });
 });
 

@@ -5,12 +5,14 @@ import {
   WAITLIST_TURNSTILE_ACTION,
   type BotDetectionConfig,
 } from "~/shared/submission-checks/bot-detection";
+import { useAdSource } from "~/shared/visitor-analytics/ad-source";
 
 import { useJoinWaitlistFetcher } from "./api-client";
 import { launchWaitlistConfetti } from "./confetti";
 import { resolveSubmissionState } from "./submission-flow";
 
 export function useWaitlistSubmission(botDetection: BotDetectionConfig) {
+  const adSource = useAdSource();
   const joinWaitlist = useJoinWaitlistFetcher();
   const { isSubmitting, response, submit } = joinWaitlist;
   const botDetectionSubmission = useBotDetectionSubmission({
@@ -45,7 +47,13 @@ export function useWaitlistSubmission(botDetection: BotDetectionConfig) {
     isSubmitted: state.isSubmitted,
     isSubmitting: state.isSubmitting,
     submitForm: (form: HTMLFormElement) => {
-      botDetectionSubmission.submitFormData(new FormData(form));
+      const formData = new FormData(form);
+
+      for (const [tag, value] of Object.entries(adSource)) {
+        formData.set(tag, value);
+      }
+
+      botDetectionSubmission.submitFormData(formData);
     },
   };
 }

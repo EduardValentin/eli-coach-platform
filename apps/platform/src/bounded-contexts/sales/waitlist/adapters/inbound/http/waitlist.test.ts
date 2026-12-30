@@ -341,7 +341,16 @@ describe("WaitlistController", () => {
       remoteIp: null,
       token: "valid-turnstile-token",
     });
-    expect(joinWaitlist).toHaveBeenCalledWith({ email: "eli@example.com" });
+    expect(joinWaitlist).toHaveBeenCalledWith({
+      adSource: {
+        utmSource: null,
+        utmMedium: null,
+        utmCampaign: null,
+        utmContent: null,
+        utmTerm: null,
+      },
+      email: "eli@example.com",
+    });
     await expect(response.json()).resolves.toEqual({ success: true });
   });
 

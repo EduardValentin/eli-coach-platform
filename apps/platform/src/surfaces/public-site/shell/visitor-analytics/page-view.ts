@@ -1,27 +1,10 @@
-const CAMPAIGN_TAGS = [
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-  "utm_content",
-  "utm_term",
-];
+import { readCampaignTags } from "~/shared/visitor-analytics/campaign-tags";
 
 export function buildPageAddress(page: {
   pathname: string;
   search: string;
 }): string {
-  const query = new URLSearchParams(page.search);
-  const campaign = new URLSearchParams();
-
-  for (const tag of CAMPAIGN_TAGS) {
-    const value = query.get(tag);
-
-    if (value !== null) {
-      campaign.set(tag, value);
-    }
-  }
-
-  const tags = campaign.toString();
+  const tags = new URLSearchParams(readCampaignTags(page.search)).toString();
 
   return tags === "" ? page.pathname : `${page.pathname}?${tags}`;
 }

@@ -72,6 +72,14 @@ type WaitlistEntryRow = {
   confirmedAt: Date | null;
 };
 
+type AdSourceRow = {
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_content: string | null;
+  utm_term: string | null;
+};
+
 describe("waitlist API integration", () => {
   beforeAll(async () => {
     await suite.start();
@@ -241,6 +249,69 @@ describe("waitlist API integration", () => {
     expect(row?.marketingConsentedAt).toBeInstanceOf(Date);
     expect(row?.createdAt).toBeInstanceOf(Date);
     expect(row?.updatedAt).toBeInstanceOf(Date);
+  });
+
+  it("records the campaign tags submitted with a signup", async () => {
+    // arrange
+    const adSource = {
+      utm_source: "instagram",
+      utm_medium: "paid",
+      utm_campaign: "launch week",
+      utm_content: "reel-1",
+      utm_term: "women 30+",
+    };
+
+    // act
+    const response = await requestJoinFromAd("eli@example.com", adSource);
+
+    // assert
+    expect(response.status).toBe(201);
+    expect(await readAdSources("eli@example.com")).toEqual([adSource]);
+  });
+
+  it("accepts a signup whose campaign tags are missing, oversized or unreadable", async () => {
+    // arrange
+    const tags = {
+      utm_source: "a".repeat(5_000),
+      utm_medium: "\u0000",
+      utm_campaign: "launch\u0000",
+    };
+
+    // act
+    const response = await requestJoinFromAd("eli@example.com", tags);
+
+    // assert
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ success: true });
+    expect(await readAdSources("eli@example.com")).toEqual([
+      {
+        utm_source: "a".repeat(255),
+        utm_medium: null,
+        utm_campaign: "launch",
+        utm_content: null,
+        utm_term: null,
+      },
+    ]);
+  });
+
+  it("keeps the first submission's campaign tags and answers a repeat identically", async () => {
+    // arrange
+    const first = await requestJoinFromAd("eli@example.com", {
+      utm_source: "instagram",
+    });
+    const recorded = await readAdSources("eli@example.com");
+
+    // act
+    const repeat = await requestJoinFromAd("eli@example.com", {
+      utm_source: "facebook",
+      utm_campaign: "retargeting",
+    });
+
+    // assert
+    expect(repeat.status).toBe(first.status);
+    expect(await repeat.json()).toEqual(await first.json());
+    expect(recorded).toMatchObject([{ utm_source: "instagram" }]);
+    expect(await readAdSources("eli@example.com")).toEqual(recorded);
   });
 
   it("registers a subaddressed email on a test runtime exactly as a main address", async () => {
@@ -1117,6 +1188,34 @@ async function requestJoin(
       method: "POST",
     }),
   );
+}
+
+async function requestJoinFromAd(
+  email: string,
+  tags: Partial<Record<keyof AdSourceRow, string>>,
+): Promise<Response> {
+  return suite.request(
+    new Request(suite.url("/api/waitlist"), {
+      body: new URLSearchParams({
+        "cf-turnstile-response": waitlistSubmissionToken,
+        email,
+        ...tags,
+      }),
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      method: "POST",
+    }),
+  );
+}
+
+async function readAdSources(email: string): Promise<AdSourceRow[]> {
+  return suite.postgres.queryRows<AdSourceRow>({
+    sql: `
+      select utm_source, utm_medium, utm_campaign, utm_content, utm_term
+      from app.waitlist_entries
+      where email = $1
+    `,
+    values: [email],
+  });
 }
 
 async function requestJoinThroughTlsProxy(email: string): Promise<Response> {

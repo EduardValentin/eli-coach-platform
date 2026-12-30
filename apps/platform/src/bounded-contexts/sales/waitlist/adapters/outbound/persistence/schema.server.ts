@@ -46,6 +46,11 @@ export const waitlistEntriesTable = appSchema.table(
     marketingConsentedAt: timestamp("marketing_consented_at", {
       withTimezone: true,
     }).notNull(),
+    utmSource: varchar("utm_source", { length: 255 }),
+    utmMedium: varchar("utm_medium", { length: 255 }),
+    utmCampaign: varchar("utm_campaign", { length: 255 }),
+    utmContent: varchar("utm_content", { length: 255 }),
+    utmTerm: varchar("utm_term", { length: 255 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

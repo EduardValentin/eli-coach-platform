@@ -21,6 +21,14 @@ export type WaitlistConsentVersions = {
   marketingConsentVersion: string;
 };
 
+export type WaitlistAdSource = {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  utmContent: string | null;
+  utmTerm: string | null;
+};
+
 export type WaitlistSignupPricing = "reduced" | "regular";
 
 export type WaitlistConfirmedOutcome = "reserved" | "regular";
