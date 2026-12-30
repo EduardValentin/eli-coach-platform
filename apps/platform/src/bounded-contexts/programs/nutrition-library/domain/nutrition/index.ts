@@ -85,6 +85,10 @@ export {
   type NutritionTagsPort,
 } from "./nutrition-tags-port";
 export {
+  type NutritionUsagePort,
+  type VersionNutritionUsage,
+} from "./nutrition-usage-port";
+export {
   OpenRecipePhotoUseCase,
   type OpenRecipePhotoResult,
 } from "./open-recipe-photo-use-case";
@@ -132,6 +136,7 @@ export {
   type RecipePhotoStorePort,
 } from "./recipe-photo-store-port";
 export { type RecipePhotoViewer } from "./recipe-photo-viewer";
+export { RecordNutritionUsageUseCase } from "./record-nutrition-usage-use-case";
 export {
   StartRecipeUseCase,
   type StartRecipeResult,

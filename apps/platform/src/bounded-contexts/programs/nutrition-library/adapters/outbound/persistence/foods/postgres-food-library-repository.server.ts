@@ -83,6 +83,25 @@ export class PostgresFoodLibraryRepository implements FoodLibraryPort {
     return rows.map((row) => Food.reconstitute(row));
   }
 
+  async ownedIdsAmong(
+    ownerAccountId: string,
+    foodIds: readonly string[],
+  ): Promise<string[]> {
+    if (foodIds.length === 0) return [];
+
+    const rows = await this.executor
+      .select({ id: foodsTable.id })
+      .from(foodsTable)
+      .where(
+        and(
+          inArray(foodsTable.id, [...foodIds]),
+          eq(foodsTable.ownerAccountId, ownerAccountId),
+        ),
+      );
+
+    return rows.map(({ id }) => id);
+  }
+
   async add(food: Food): Promise<FoodAddition> {
     const { tagIds, ...row } = food.toSnapshot();
 
