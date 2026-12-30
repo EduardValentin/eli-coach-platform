@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { SortChoice } from "../lib/listing-sort";
 import { SortControl, type SortOption } from "./sort-control";
 
-type ResourceSortKey = "added" | "title";
+type ResourceSortKey = "added" | "title" | "size";
 
 const SORT_OPTIONS: readonly SortOption<ResourceSortKey>[] = [
   {
@@ -26,6 +26,13 @@ const SORT_OPTIONS: readonly SortOption<ResourceSortKey>[] = [
     key: "title",
     label: "Title",
     order: "alphabetical",
+  },
+  {
+    defaultDirection: "asc",
+    directionLabels: { asc: "Smallest first", desc: "Largest first" },
+    key: "size",
+    label: "Size",
+    order: "numeric",
   },
 ];
 
@@ -94,6 +101,25 @@ describe("SortControl", () => {
     expect(screen.getByRole("status")).toHaveTextContent("added asc");
     expect(
       screen.getByRole("button", { name: "Oldest first" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("sorts by a number in either direction", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<SortedList />);
+    screen.getByRole("combobox", { name: "Sort by" }).focus();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("option", { name: "Size" }));
+    expect(screen.getByRole("status")).toHaveTextContent("size asc");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Smallest first" }));
+
+    // assert
+    expect(screen.getByRole("status")).toHaveTextContent("size desc");
+    expect(
+      screen.getByRole("button", { name: "Largest first" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 });

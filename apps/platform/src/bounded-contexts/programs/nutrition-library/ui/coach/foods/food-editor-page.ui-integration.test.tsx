@@ -577,6 +577,98 @@ describe("editing a food", () => {
   );
 });
 
+describe("the way back to the library", () => {
+  const LIBRARY_VIEW = "?category=protein&page=2";
+  const LIBRARY_VIEW_PATH = `${COACH_NUTRITION_PATH}${LIBRARY_VIEW}`;
+
+  it.each(["Cancel", "Back to foods"])(
+    "leads %s to the library view she opened the editor from",
+    async (leave) => {
+      // arrange
+      const { router, user } = await openEditor({
+        pathname: foodEditorPath(SALMON.id),
+        state: { library: LIBRARY_VIEW },
+      });
+
+      // act
+      await user.click(screen.getByRole("link", { name: leave }));
+
+      // assert
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toBeInTheDocument();
+      expect(addressOf(router)).toBe(LIBRARY_VIEW_PATH);
+    },
+  );
+
+  it("leads Cancel and Back to foods to the plain library when the editor was opened by its address", async () => {
+    // arrange, act
+    await renderEditor(foodEditorPath(SALMON.id));
+
+    // assert
+    for (const leave of ["Cancel", "Back to foods"]) {
+      expect(screen.getByRole("link", { name: leave })).toHaveAttribute(
+        "href",
+        COACH_NUTRITION_PATH,
+      );
+    }
+  });
+
+  it.each([
+    {
+      opened: "from a library view",
+      state: { library: LIBRARY_VIEW },
+      landing: LIBRARY_VIEW_PATH,
+    },
+    {
+      opened: "by its address",
+      state: null,
+      landing: COACH_NUTRITION_PATH,
+    },
+  ])(
+    "lands a save on $landing when the editor was opened $opened",
+    async ({ state, landing }) => {
+      // arrange
+      acceptSaves();
+      const { router, user } = await openEditor({
+        pathname: foodEditorPath(SALMON.id),
+        state,
+      });
+      await enter(user, "Name (required)", "Wild salmon");
+
+      // act
+      await saveChanges(user);
+
+      // assert
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toBeInTheDocument();
+      expect(addressOf(router)).toBe(landing);
+    },
+  );
+
+  it("follows a save that redirects outside the library", async () => {
+    // arrange
+    server.use(
+      http.put(`*${NUTRITION_LIBRARY_API_PATHS.foods}/:foodId`, () =>
+        HttpResponse.json({ redirectTo: foodEditorPath(OATS.id) }),
+      ),
+    );
+    const { router, user } = await openEditor({
+      pathname: foodEditorPath(SALMON.id),
+      state: { library: LIBRARY_VIEW },
+    });
+    await enter(user, "Name (required)", "Wild salmon");
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    expect(await screen.findByDisplayValue("Oats")).toBeInTheDocument();
+    expect(addressOf(router)).toBe(foodEditorPath(OATS.id));
+  });
+});
+
 describe("a food's allergens", () => {
   it("starts a new food as not checked, which can be saved", async () => {
     // arrange
@@ -976,7 +1068,21 @@ async function choose(user: UserEvent, field: string, option: string) {
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
-async function renderEditor(entry: string, heading?: string) {
+type EditorEntry = string | { pathname: string; state: unknown };
+
+function addressOf(router: ReturnType<typeof createMemoryRouter>): string {
+  const { pathname, search } = router.state.location;
+
+  return `${pathname}${search}`;
+}
+
+async function renderEditor(entry: EditorEntry, heading?: string) {
+  const { user } = await openEditor(entry, heading);
+
+  return user;
+}
+
+async function openEditor(entry: EditorEntry, heading?: string) {
   const user = userEvent.setup();
   const router = createMemoryRouter(
     [
@@ -1041,5 +1147,5 @@ async function renderEditor(entry: string, heading?: string) {
     name: heading ?? /food$/,
   });
 
-  return user;
+  return { router, user };
 }

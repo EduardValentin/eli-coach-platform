@@ -7,6 +7,15 @@ import type {
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import { z } from "zod";
 
+export {
+  DEFAULT_FOOD_SORT_KEY,
+  FOOD_CATEGORIES,
+  FOOD_SORT_DEFAULT_DIRECTIONS,
+  FoodSelection,
+  sortFoods,
+  type FoodSortKey,
+} from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
+
 export type FoodView = Omit<
   FoodSnapshot,
   "ownerAccountId" | "archivedAt" | "createdAt" | "updatedAt"

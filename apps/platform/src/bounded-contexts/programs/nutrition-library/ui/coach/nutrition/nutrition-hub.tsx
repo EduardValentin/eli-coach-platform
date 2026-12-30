@@ -1,4 +1,3 @@
-import { ListingToolbar } from "~/shared/design-system/filters";
 import { useSearchParamsWriter } from "~/shared/design-system/lib";
 import { PortalPageHeader } from "~/shared/design-system/portal";
 import { Button, buttonVariants } from "~/shared/design-system/primitives";
@@ -10,7 +9,7 @@ import {
 } from "~/shared/design-system/tabs";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import type {
   FoodView,
@@ -26,9 +25,12 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
-import { FoodTable } from "~/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-table";
-import { RecipeGrid } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-grid";
+import { FoodListing } from "~/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-listing";
+import { RecipeListing } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-listing";
 import { SwapGroupsDialog } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-groups-dialog";
+
+import { libraryReturnState } from "./library-address";
+import { NUTRITION_LISTING_PARAMS } from "./nutrition-listing-params";
 
 const HEADER_ACTIONS: Readonly<
   Record<NutritionTab, { label: string; to: string }>
@@ -72,6 +74,7 @@ export function NutritionHub({
   recipes,
   swapGroups,
 }: NutritionHubProps) {
+  const { search } = useLocation();
   const { replaceSearchParams, searchParams } = useSearchParamsWriter();
   const tab = nutritionTabOf(searchParams);
   const action = HEADER_ACTIONS[tab];
@@ -81,7 +84,12 @@ export function NutritionHub({
 
   const chooseTab = (chosen: string) => {
     markTabChosen(chosen);
-    replaceSearchParams((params) => params.set(NUTRITION_TAB_PARAM, chosen));
+    replaceSearchParams((params) => {
+      for (const param of NUTRITION_LISTING_PARAMS) {
+        params.delete(param);
+      }
+      params.set(NUTRITION_TAB_PARAM, chosen);
+    });
   };
 
   const tabsIn = (content: NutritionTab) => (
@@ -115,6 +123,7 @@ export function NutritionHub({
             )}
             <Link
               className={buttonVariants({ size: "md", variant: "primary" })}
+              state={libraryReturnState(search)}
               to={action.to}
             >
               <Plus aria-hidden="true" size={16} />
@@ -133,12 +142,19 @@ export function NutritionHub({
         variant="segmented"
       >
         <TabsContent value="foods">
-          <ListingToolbar view={tabsIn("foods")} />
-          <FoodTable foods={foods} swapGroups={swapGroups} tags={tags} />
+          <FoodListing
+            foods={foods}
+            swapGroups={swapGroups}
+            tags={tags}
+            view={tabsIn("foods")}
+          />
         </TabsContent>
         <TabsContent value="recipes">
-          <ListingToolbar view={tabsIn("recipes")} />
-          <RecipeGrid recipes={recipes} tags={tags} />
+          <RecipeListing
+            recipes={recipes}
+            tags={tags}
+            view={tabsIn("recipes")}
+          />
         </TabsContent>
       </Tabs>
 

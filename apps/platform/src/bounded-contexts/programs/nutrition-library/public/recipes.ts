@@ -20,6 +20,17 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { recipePhotoPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 
+export {
+  DEFAULT_RECIPE_SORT_KEY,
+  RECIPE_CALORIE_BANDS,
+  RECIPE_FILTER_TAG_FAMILIES,
+  RECIPE_SORT_DEFAULT_DIRECTIONS,
+  RecipeSelection,
+  sortRecipes,
+  type RecipeCalorieBand,
+  type RecipeSortKey,
+} from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
+
 type RecipePhotoView = { path: string };
 
 type RecipeView = Omit<

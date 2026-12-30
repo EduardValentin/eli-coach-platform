@@ -11,16 +11,18 @@ import { useNavigate } from "react-router";
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { recipeBuilderPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { MacroTiles } from "~/bounded-contexts/programs/nutrition-library/ui/shared/macro-tiles";
 import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/ui/shared/recipe-icons";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
 type RecipeCardProps = {
   recipe: RecipeCardView;
+  returnState: LibraryReturnState;
   tags: readonly NutritionTagView[];
 };
 
-export function RecipeCard({ recipe, tags }: RecipeCardProps) {
+export function RecipeCard({ recipe, returnState, tags }: RecipeCardProps) {
   const navigate = useNavigate();
   const recipeTags = recipe.tagIds.flatMap((tagId) =>
     tags.filter((tag) => tag.id === tagId),
@@ -64,7 +66,10 @@ export function RecipeCard({ recipe, tags }: RecipeCardProps) {
                   icon: Pencil,
                   label: "Edit",
                   name: "edit",
-                  onSelect: () => void navigate(recipeBuilderPath(recipe.id)),
+                  onSelect: () =>
+                    void navigate(recipeBuilderPath(recipe.id), {
+                      state: returnState,
+                    }),
                 },
               ]}
               label={`Actions for ${recipe.name}`}

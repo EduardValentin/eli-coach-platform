@@ -42,6 +42,13 @@ export {
   type FoodReplacement,
   type FoodsReference,
 } from "./food-library-port";
+export {
+  DEFAULT_FOOD_SORT_KEY,
+  FOOD_SORT_DEFAULT_DIRECTIONS,
+  FoodSelection,
+  sortFoods,
+  type FoodSortKey,
+} from "./food-listing";
 export { ListFoodsUseCase } from "./list-foods-use-case";
 export {
   ListRecipesUseCase,
@@ -97,6 +104,16 @@ export {
   type RecipeReference,
   type RecipeReplacement,
 } from "./recipe-library-port";
+export {
+  DEFAULT_RECIPE_SORT_KEY,
+  RECIPE_CALORIE_BANDS,
+  RECIPE_FILTER_TAG_FAMILIES,
+  RECIPE_SORT_DEFAULT_DIRECTIONS,
+  RecipeSelection,
+  sortRecipes,
+  type RecipeCalorieBand,
+  type RecipeSortKey,
+} from "./recipe-listing";
 export { RecipeMacros, type RecipeMacrosSnapshot } from "./recipe-macros";
 export {
   MAX_RECIPE_PHOTO_BYTES,

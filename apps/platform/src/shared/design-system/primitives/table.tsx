@@ -22,6 +22,13 @@ const STACK_AREA_CLASSES: Record<TableStackArea, string> = {
   full: "max-md:order-4 max-md:basis-full",
 };
 
+type TableColumnSpacing = "default" | "compact";
+
+const COLUMN_SPACING_CLASSES: Record<TableColumnSpacing, string> = {
+  default: "px-6",
+  compact: "px-3",
+};
+
 type SortableHeadProps = {
   onSort: () => void;
   sort: TableSort;
@@ -33,7 +40,7 @@ type PlainHeadProps = {
 };
 
 type TableHeadProps = React.ComponentPropsWithoutRef<"th"> &
-  (SortableHeadProps | PlainHeadProps);
+  (SortableHeadProps | PlainHeadProps) & { spacing?: TableColumnSpacing };
 
 const SORT_ICONS = {
   ascending: ChevronUp,
@@ -51,7 +58,7 @@ export function Table({
   return (
     <TableLayoutContext.Provider value={layout}>
       <div
-        className="relative w-full overflow-x-auto"
+        className="relative w-full overflow-x-auto has-[[data-slot=table-message]]:@container"
         data-slot="table-container"
       >
         <table
@@ -137,6 +144,7 @@ export function TableHead({
   className,
   onSort,
   sort,
+  spacing = "default",
   ...props
 }: TableHeadProps) {
   const stacked = useStacked();
@@ -145,7 +153,8 @@ export function TableHead({
     <th
       aria-sort={sort}
       className={cn(
-        "px-6 py-4 text-left align-middle text-label whitespace-nowrap text-text-secondary uppercase",
+        "py-4 text-left align-middle text-label whitespace-nowrap text-text-secondary uppercase",
+        COLUMN_SPACING_CLASSES[spacing],
         className,
       )}
       data-slot="table-head"
@@ -192,15 +201,20 @@ function SortButton({
 export function TableCell({
   children,
   className,
+  spacing = "default",
   stackArea = "full",
   ...props
-}: React.ComponentPropsWithoutRef<"td"> & { stackArea?: TableStackArea }) {
+}: React.ComponentPropsWithoutRef<"td"> & {
+  spacing?: TableColumnSpacing;
+  stackArea?: TableStackArea;
+}) {
   const stacked = useStacked();
 
   return (
     <td
       className={cn(
-        "px-6 py-4 align-middle",
+        "py-4 align-middle",
+        COLUMN_SPACING_CLASSES[spacing],
         {
           "max-md:block max-md:p-0": stacked,
           [STACK_AREA_CLASSES[stackArea]]: stacked,
@@ -223,5 +237,30 @@ export function TableCell({
       )}
       {children}
     </td>
+  );
+}
+
+export function TableMessage({
+  children,
+  colSpan,
+}: {
+  children: React.ReactNode;
+  colSpan: number;
+}) {
+  const stacked = useStacked();
+
+  return (
+    <TableRow>
+      <TableCell className="p-0" colSpan={colSpan}>
+        <div
+          className={cn("sticky left-0 w-[100cqw]", {
+            "max-md:w-full": stacked,
+          })}
+          data-slot="table-message"
+        >
+          {children}
+        </div>
+      </TableCell>
+    </TableRow>
   );
 }

@@ -1,31 +1,25 @@
-import { EmptyState } from "~/shared/design-system/portal";
-import { ChefHat } from "lucide-react";
-
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 
 import { RecipeCard } from "./recipe-card";
 
 type RecipeGridProps = {
   recipes: readonly RecipeCardView[];
+  returnState: LibraryReturnState;
   tags: readonly NutritionTagView[];
 };
 
-export function RecipeGrid({ recipes, tags }: RecipeGridProps) {
-  if (recipes.length === 0) {
-    return (
-      <EmptyState
-        description="Recipes you build appear here."
-        icon={ChefHat}
-        title="No recipes yet"
-      />
-    );
-  }
-
+export function RecipeGrid({ recipes, returnState, tags }: RecipeGridProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {recipes.map((recipe) => (
-        <RecipeCard key={recipe.id} recipe={recipe} tags={tags} />
+        <RecipeCard
+          key={recipe.id}
+          recipe={recipe}
+          returnState={returnState}
+          tags={tags}
+        />
       ))}
     </div>
   );

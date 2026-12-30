@@ -9,6 +9,11 @@ export { describedByOf } from "./described-by";
 export { formatFileSize } from "./format-file-size";
 export { pageOf, parsePage, type ListPage } from "./list-paging";
 export {
+  carriedLibraryPath,
+  libraryReturnState,
+  type LibraryReturnState,
+} from "./library-return-state";
+export {
   haveOnlyListingParamsChanged,
   pathForPageOf,
   setParamOrDelete,
@@ -58,6 +63,7 @@ export { useDisplayTimeZone } from "./use-display-time-zone";
 export { useIntervalWhileVisible } from "./use-interval-while-visible";
 export { useFragmentToken } from "./use-fragment-token";
 export { useSearchParamsWriter } from "./use-search-params-writer";
+export { useStateCarriedByInAppNavigation } from "./use-state-carried-by-in-app-navigation";
 export { useTypedSearchText } from "./use-typed-search-text";
 export {
   useIsDesktopViewport,

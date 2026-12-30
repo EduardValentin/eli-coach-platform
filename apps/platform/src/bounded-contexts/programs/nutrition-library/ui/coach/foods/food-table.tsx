@@ -1,5 +1,8 @@
-import { ABSENT_VALUE } from "~/shared/design-system/lib";
-import { EmptyState } from "~/shared/design-system/portal";
+import {
+  ABSENT_VALUE,
+  type SortChoice,
+  type SortDirection,
+} from "~/shared/design-system/lib";
 import {
   Card,
   InlineWarning,
@@ -10,75 +13,103 @@ import {
   TableCell,
   TableHead,
   TableHeader,
+  TableMessage,
   TableRow,
+  type TableSort,
 } from "~/shared/design-system/primitives";
-import { Pencil, Utensils } from "lucide-react";
-import { Fragment } from "react";
+import { Pencil } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 
 import { ALLERGEN_NAMES } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import type {
+  FoodSortKey,
   FoodView,
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { foodEditorPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
 import { CATEGORY_LABELS } from "./food-form";
 
-const COLUMNS = [
-  "Food",
-  "kcal",
-  "Protein",
-  "Carbs",
-  "Fat",
-  "Allergens",
-  "Swap group",
-  "Tags",
-  "Actions",
+const VALUE_COLUMNS: readonly { key: FoodSortKey; label: string }[] = [
+  { key: "kcal", label: "kcal" },
+  { key: "protein", label: "Protein" },
+  { key: "carb", label: "Carbs" },
+  { key: "fat", label: "Fat" },
 ];
+
+const UNSORTED_COLUMNS = ["Allergens", "Swap group", "Tags", "Actions"];
+
+const COLUMN_COUNT = 1 + VALUE_COLUMNS.length + UNSORTED_COLUMNS.length;
+
+const HEAD_SORTS: Readonly<Record<SortDirection, TableSort>> = {
+  asc: "ascending",
+  desc: "descending",
+};
 
 const VALUE_CELL = "text-sm text-text-secondary tabular-nums";
 
 type FoodTableProps = {
+  emptyMessage: ReactNode;
   foods: readonly FoodView[];
+  onSort: (key: FoodSortKey) => void;
+  returnState: LibraryReturnState;
+  sort: SortChoice<FoodSortKey>;
   swapGroups: readonly SwapGroupView[];
   tags: readonly NutritionTagView[];
 };
 
-export function FoodTable({ foods, swapGroups, tags }: FoodTableProps) {
+export function FoodTable({
+  emptyMessage,
+  foods,
+  onSort,
+  returnState,
+  sort,
+  swapGroups,
+  tags,
+}: FoodTableProps) {
   const swapGroupNames = swapGroupNamesByFoodId(swapGroups);
+  const headSortOf = (key: FoodSortKey): TableSort =>
+    sort.key === key ? HEAD_SORTS[sort.direction] : "none";
 
   return (
     <Card variant="table-panel">
       <Table>
         <TableHeader>
           <TableRow>
-            {COLUMNS.map((column) => (
+            <TableHead onSort={() => onSort("name")} sort={headSortOf("name")}>
+              Food
+            </TableHead>
+            {VALUE_COLUMNS.map(({ key, label }) => (
+              <TableHead
+                key={key}
+                onSort={() => onSort(key)}
+                sort={headSortOf(key)}
+                spacing="compact"
+              >
+                {label}
+              </TableHead>
+            ))}
+            {UNSORTED_COLUMNS.map((column) => (
               <TableHead key={column}>{column}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {foods.length === 0 ? (
-            <TableRow>
-              <TableCell className="p-0" colSpan={COLUMNS.length}>
-                <EmptyState
-                  description="Foods you add appear here."
-                  icon={Utensils}
-                  title="No foods yet"
-                />
-              </TableCell>
-            </TableRow>
+            <TableMessage colSpan={COLUMN_COUNT}>{emptyMessage}</TableMessage>
           ) : (
             foods.map((food) => (
               <FoodRow
                 food={food}
                 key={food.id}
+                returnState={returnState}
                 swapGroupName={swapGroupNames.get(food.id)}
                 tags={tags}
               />
@@ -92,10 +123,12 @@ export function FoodTable({ foods, swapGroups, tags }: FoodTableProps) {
 
 function FoodRow({
   food,
+  returnState,
   swapGroupName = ABSENT_VALUE,
   tags,
 }: {
   food: FoodView;
+  returnState: LibraryReturnState;
   swapGroupName?: string;
   tags: readonly NutritionTagView[];
 }) {
@@ -111,10 +144,21 @@ function FoodRow({
           title={food.name}
         />
       </TableCell>
-      <TableCell className={VALUE_CELL}>{food.kcal}</TableCell>
-      <TableCell className={VALUE_CELL}>{`${food.protein}g`}</TableCell>
-      <TableCell className={VALUE_CELL}>{`${food.carb}g`}</TableCell>
-      <TableCell className={VALUE_CELL}>{`${food.fat}g`}</TableCell>
+      <TableCell className={VALUE_CELL} spacing="compact">
+        {food.kcal}
+      </TableCell>
+      <TableCell
+        className={VALUE_CELL}
+        spacing="compact"
+      >{`${food.protein}g`}</TableCell>
+      <TableCell
+        className={VALUE_CELL}
+        spacing="compact"
+      >{`${food.carb}g`}</TableCell>
+      <TableCell
+        className={VALUE_CELL}
+        spacing="compact"
+      >{`${food.fat}g`}</TableCell>
       <TableCell className={VALUE_CELL}>
         <div className="max-w-64 min-w-40">
           <FoodAllergens allergens={food.allergens} />
@@ -140,7 +184,10 @@ function FoodRow({
                 icon: Pencil,
                 label: "Edit",
                 name: "edit",
-                onSelect: () => void navigate(foodEditorPath(food.id)),
+                onSelect: () =>
+                  void navigate(foodEditorPath(food.id), {
+                    state: returnState,
+                  }),
               },
             ]}
             label={`Actions for ${food.name}`}

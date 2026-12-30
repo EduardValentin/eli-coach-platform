@@ -1,5 +1,9 @@
 import { useUploadState, type UploadState } from "~/shared/http";
-import { useSaveFetcher, type SaveOutcome } from "~/shared/design-system/lib";
+import {
+  useSaveFetcher,
+  useStateCarriedByInAppNavigation,
+  type SaveOutcome,
+} from "~/shared/design-system/lib";
 import {
   PortalBackLink,
   PortalPageHeader,
@@ -7,12 +11,11 @@ import {
 import { Button, buttonVariants } from "~/shared/design-system/primitives";
 import { toast } from "~/shared/design-system/toast";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   Link,
   useLoaderData,
-  useLocation,
   useNavigate,
   type LoaderFunctionArgs,
   type MetaFunction,
@@ -99,28 +102,10 @@ export default function ExerciseEditorRoute() {
   return <ExerciseEditor editor={editor} key={editor.exercise?.id ?? "new"} />;
 }
 
-function subscribeToNothing() {
-  return () => {};
-}
-
-function useLibraryPathCarriedByInAppNavigation(): string {
-  const { state } = useLocation();
-  const reachedInApp = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-  const [libraryPath] = useState(() =>
-    libraryReturnPath(reachedInApp ? state : null),
-  );
-
-  return libraryPath;
-}
-
 function ExerciseEditor({ editor }: { editor: ExerciseEditorView }) {
   const { exercise } = editor;
   const navigate = useNavigate();
-  const libraryPath = useLibraryPathCarriedByInAppNavigation();
+  const libraryPath = libraryReturnPath(useStateCarriedByInAppNavigation());
   const takenNames = useRef<readonly string[]>(editor.otherNames);
   const sentName = useRef("");
   const videoField = useRef<ExerciseVideoFieldHandle>(null);
