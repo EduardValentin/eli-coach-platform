@@ -1,11 +1,10 @@
 import type { ClientGender } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
-import { CheckboxField, FieldLayout } from "~/shared/design-system/primitives";
+import { CheckboxField } from "~/shared/design-system/primitives";
 import { useState } from "react";
 import { useController, type UseFormReturn } from "react-hook-form";
 
 import { subjectPronoun } from "~/bounded-contexts/clients/client-profile/public/client-pronouns";
-import { AllergenInput } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-input";
-import { UNFINISHED_ALLERGEN_PROBLEM } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
+import { AllergenField } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-field";
 import { clientAllergensText } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/client-allergens-text";
 
 export type ClientAllergensValues = {
@@ -26,7 +25,6 @@ export function ClientAllergensField<Values extends ClientAllergensValues>({
   const { clearErrors, control, setValue } =
     form as unknown as UseFormReturn<ClientAllergensValues>;
   const { field, fieldState } = useController({ control, name: "allergens" });
-  const [textRefused, setTextRefused] = useState(false);
   const [entryKey, setEntryKey] = useState(0);
   const [changed, setChanged] = useState(false);
   const allergens = field.value;
@@ -40,10 +38,7 @@ export function ClientAllergensField<Values extends ClientAllergensValues>({
   const changeText = (text: string) => {
     setValue("allergenText", text, { shouldDirty: true });
 
-    if (text.trim() === "") {
-      setTextRefused(false);
-      clearErrors("allergens");
-    }
+    if (text.trim() === "") clearErrors("allergens");
   };
 
   const recordNoAllergies = () => {
@@ -54,32 +49,20 @@ export function ClientAllergensField<Values extends ClientAllergensValues>({
 
   return (
     <>
-      <FieldLayout
-        error={
-          textRefused ? UNFINISHED_ALLERGEN_PROBLEM : fieldState.error?.message
-        }
+      <AllergenField
+        error={fieldState.error?.message}
         hint={
           notAsked
             ? `${clientAllergensText(null)}. If ${subjectPronoun(gender).lower} answered in text, it's in Dietary restrictions.`
             : undefined
         }
+        key={entryKey}
         label="Food allergens"
-      >
-        {(controlAttributes) => (
-          <AllergenInput
-            {...controlAttributes}
-            key={entryKey}
-            onChange={(names) =>
-              changeAllergens(names.length > 0 ? names : null)
-            }
-            onTextChange={changeText}
-            onTextRefused={() => setTextRefused(true)}
-            ownEntries="allowed"
-            ref={field.ref}
-            value={allergens ?? []}
-          />
-        )}
-      </FieldLayout>
+        onChange={(names) => changeAllergens(names.length > 0 ? names : null)}
+        onTextChange={changeText}
+        ref={field.ref}
+        value={allergens ?? []}
+      />
       <CheckboxField
         checked={allergens?.length === 0}
         className="mt-4"
