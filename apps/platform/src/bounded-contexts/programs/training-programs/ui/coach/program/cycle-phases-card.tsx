@@ -104,7 +104,7 @@ function PhaseTarget({
   }
 
   const { field, problem } = useRowTextField<number>({
-    className: "w-30",
+    className: "w-32 md:w-30",
     commitOn: "blur",
     format: formatCalorieChange,
     label: `${label}, calories to add or remove`,
