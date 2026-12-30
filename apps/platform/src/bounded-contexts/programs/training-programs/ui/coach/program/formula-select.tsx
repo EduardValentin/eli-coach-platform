@@ -30,6 +30,7 @@ import {
   refusedRestingRateReason,
 } from "./formula-numbers";
 import { InfoNote } from "./info-note";
+import { ROW_LABEL_CLASS } from "./target-row";
 
 type FormulaSelectProps = {
   calculation: DailyTargetsCalculation;
@@ -169,7 +170,7 @@ export function FormulaSelect({
 
   return (
     <>
-      <label className="text-md text-text-primary" htmlFor={id}>
+      <label className={ROW_LABEL_CLASS} htmlFor={id}>
         Formula
       </label>
       <div className="ml-auto max-w-full min-w-52">

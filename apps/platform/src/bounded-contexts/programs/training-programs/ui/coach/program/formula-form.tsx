@@ -34,7 +34,6 @@ import {
   type OwnFormulaNumbers,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { ROW_CLASS, ROW_LABEL_CLASS } from "./calories-card";
 import {
   formatFormulaNumber,
   isRefusedRestingRate,
@@ -42,6 +41,7 @@ import {
   refusedRestingRateReason,
 } from "./formula-numbers";
 import { formatCalories } from "./target-figures";
+import { ROW_CLASS, ROW_LABEL_CLASS } from "./target-row";
 import { UnknownFigure } from "./unknown-figure";
 
 type NumberKey = keyof OwnFormulaNumbers;
