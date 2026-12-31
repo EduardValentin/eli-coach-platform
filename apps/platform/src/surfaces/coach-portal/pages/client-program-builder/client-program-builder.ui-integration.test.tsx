@@ -1728,6 +1728,14 @@ describe("the Meal plan in the program builder", () => {
 
       // act
       await user.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+      await user.click(copyMonday());
+
+      // assert
+      expect(screen.getByRole("checkbox", { name: "Tuesday" })).toBeChecked();
+      expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+      expect(document.activeElement).not.toBe(copyMonday());
+
+      // act
       await user.click(
         screen.getByRole("button", { name: "Copy day to 1 day" }),
       );
