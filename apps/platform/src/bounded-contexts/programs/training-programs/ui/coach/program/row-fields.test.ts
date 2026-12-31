@@ -6,7 +6,9 @@ import {
   parseRange,
   parseRest,
   parseRir,
+  parseServings,
   parseWeight,
+  SERVINGS_PROBLEM,
 } from "./row-fields";
 
 describe("row fields", () => {
@@ -57,6 +59,32 @@ describe("row fields", () => {
 
     // assert
     expect(grams).toEqual([1, 150, 99_999, null, null, null, null]);
+  });
+
+  it("parses servings from 0.1 to 20, with a comma or a point", () => {
+    // arrange
+    const typed = ["1", "1.5", "1,25", "0.1", "20", " 2 "];
+
+    // act
+    const servings = typed.map(parseServings);
+
+    // assert
+    expect(servings).toEqual([1, 1.5, 1.25, 0.1, 20, 2]);
+  });
+
+  it.each(["", "0", "0.", "0.09", "20.1", "1.234", "-1", "abc"])(
+    'refuses "%s" as servings',
+    (typed) => {
+      // arrange, act, assert
+      expect(parseServings(typed)).toBeNull();
+    },
+  );
+
+  it("names the servings limits in the message", () => {
+    // arrange, act, assert
+    expect(SERVINGS_PROBLEM).toBe(
+      "Enter servings from 0.1 to 20, with up to two decimals",
+    );
   });
 
   it("parses rest typed as m:ss or as plain seconds, zero included", () => {

@@ -1,11 +1,23 @@
-import { ArrowRight, Copy, Minus, Plus, X } from "lucide-react";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ArrowRight, Copy, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import {
   Button,
   IconActionButton,
   InlineProblem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   UnitInput,
   ValueTile,
 } from "~/shared/design-system/primitives";
@@ -33,6 +45,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
 import { newBuilderId } from "./builder-editing";
+import { capitalised } from "./capitalised";
 import { CopyDays } from "./copy-days";
 import {
   CopyWording,
@@ -47,7 +60,12 @@ import {
 } from "./editor-announcer";
 import { MealPicker } from "./meal-picker";
 import { MealTotals, type Macros } from "./meal-totals";
-import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
+import {
+  GRAMS_PROBLEM,
+  parseGrams,
+  parseServings,
+  SERVINGS_PROBLEM,
+} from "./row-fields";
 import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
@@ -138,33 +156,263 @@ function ItemHead({ item, onRemove, amount, problem }: ItemHeadProps) {
   );
 }
 
-function IngredientRow({ name, method, grams }: PlacedIngredient) {
+function useTypedGrams(grams: number, onGrams: (grams: number) => void) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const problemId = useId();
+  const refused = typed !== null && parseGrams(typed) === null;
+
+  function type(text: string) {
+    setTyped(text);
+    const typedGrams = parseGrams(text);
+    if (typedGrams !== null) onGrams(typedGrams);
+  }
+
+  return {
+    field: {
+      "aria-describedby": refused ? problemId : undefined,
+      "aria-invalid": refused || undefined,
+      autoComplete: "off",
+      inputMode: "numeric",
+      onBlur: () => !refused && setTyped(null),
+      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+        type(event.target.value),
+      unit: "g",
+      value: typed ?? String(grams),
+    } satisfies ComponentPropsWithoutRef<typeof UnitInput>,
+    problem: refused && (
+      <InlineProblem id={problemId} role="alert">
+        {GRAMS_PROBLEM}
+      </InlineProblem>
+    ),
+  };
+}
+
+type IngredientLockProps = {
+  name: string;
+  locked: boolean;
+  onToggle: () => void;
+};
+
+function IngredientLock({ name, locked, onToggle }: IngredientLockProps) {
+  const Icon = locked ? Lock : LockOpen;
+
   return (
-    <li className="flex justify-between gap-3 border-b border-border-subtle py-2.5 text-sm">
-      <span className="min-w-0 wrap-anywhere text-text-primary">
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={`Client can't swap ${name}`}
+          aria-pressed={locked}
+          className={cn({
+            "text-text-primary": !locked,
+            "gap-1.5 px-1 text-sm has-[>svg]:px-1 @max-[20rem]:col-span-full @max-[20rem]:row-start-2 @max-[20rem]:-ml-1 @max-[20rem]:justify-self-start":
+              locked,
+          })}
+          onClick={onToggle}
+          size={locked ? "xs" : "icon-xs"}
+          variant={locked ? "ghost-brand" : "ghost"}
+          weight={locked ? "semibold" : "medium"}
+        >
+          <Icon aria-hidden="true" />
+          {locked && "Client can't swap"}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{locked ? "Unlock" : "Lock"}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ingredientLabel(
+  { name, method }: PlacedIngredient,
+  recipe: PlacedRecipe,
+): string {
+  const usedTwice =
+    recipe.ingredients.filter((other) => other.name === name).length > 1;
+
+  return `${usedTwice ? `${name} (${method})` : name} in ${recipe.name}`;
+}
+
+type IngredientRowProps = {
+  ingredient: PlacedIngredient;
+  label: string;
+  onGrams: (grams: number) => void;
+  onToggleLock: () => void;
+};
+
+function IngredientRow({
+  ingredient: { name, method, grams, locked = false },
+  label,
+  onGrams,
+  onToggleLock,
+}: IngredientRowProps) {
+  const { field, problem } = useTypedGrams(grams, onGrams);
+
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm">
+      <span
+        className={cn("wrap-anywhere text-text-primary", {
+          "@max-[20rem]:col-span-2": locked,
+        })}
+      >
         {name}
-        <span className="text-text-secondary">{` · ${method}`}</span>
-      </span>{" "}
-      <span className="whitespace-nowrap text-text-secondary">
-        <span className="font-semibold text-text-primary tabular-nums">
-          {grams}
+        <span className={cn("text-text-secondary", { block: locked })}>
+          {locked ? capitalised(method) : ` · ${method}`}
         </span>
-        {" g"}
       </span>
+      <IngredientLock locked={locked} name={label} onToggle={onToggleLock} />
+      <UnitInput {...field} aria-label={`Grams of ${label}`} className="w-20" />
+      {problem && <div className="col-span-full mt-1.5 pb-1.5">{problem}</div>}
     </li>
   );
 }
 
-type RecipeInMealProps = { recipe: PlacedRecipe; onRemove: () => void };
+function servingsUnit(servings: number) {
+  return servings === 1 ? "serving" : "servings";
+}
 
-function RecipeInMeal({ recipe, onRemove }: RecipeInMealProps) {
+/**
+ * A problem that appears between a press and its release moves the page, and the
+ * click misses. Mouse events, not pointer events: a touch takes focus away in its
+ * emulated mousedown.
+ */
+function useOnceClickLands() {
+  const mousePressed = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const notePress = (event: MouseEvent) => {
+      if (event.button === 0) mousePressed.current = true;
+    };
+    const noteRelease = () => {
+      mousePressed.current = false;
+      if (waiting.current) window.setTimeout(waiting.current, 0);
+      waiting.current = null;
+    };
+    window.addEventListener("mousedown", notePress, true);
+    window.addEventListener("mouseup", noteRelease, true);
+
+    return () => {
+      window.removeEventListener("mousedown", notePress, true);
+      window.removeEventListener("mouseup", noteRelease, true);
+    };
+  }, []);
+
+  return (action: () => void) => {
+    if (mousePressed.current) waiting.current = action;
+    else action();
+  };
+}
+
+type RecipeInMealProps = {
+  recipe: PlacedRecipe;
+  onChange: MealPanelProps["onChange"];
+  onRemove: () => void;
+  announce: Announce;
+};
+
+function RecipeInMeal({
+  recipe,
+  onChange,
+  onRemove,
+  announce,
+}: RecipeInMealProps) {
+  const [atFocus, setAtFocus] = useState(recipe);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [explained, setExplained] = useState(false);
+  const onceClickLands = useOnceClickLands();
+  const problemId = useId();
+  const servings = MealFilling.servingsOf(recipe);
+  const [servingsBeforeEdit, setServingsBeforeEdit] = useState(servings);
+
+  function enter() {
+    setAtFocus(recipe);
+    const correctsInvalidText = typed !== null;
+    if (!correctsInvalidText) setServingsBeforeEdit(servings);
+  }
+
+  function type(text: string) {
+    setTyped(text);
+    const typedServings = parseServings(text);
+    if (typedServings === null) return;
+    setExplained(false);
+    onChange((current) =>
+      MealFilling.withRecipe(
+        current,
+        MealFilling.scaledTo(atFocus, typedServings),
+      ),
+    );
+  }
+
+  function leave() {
+    if (typed !== null && parseServings(typed) === null) {
+      onceClickLands(() => setExplained(true));
+      return;
+    }
+    setTyped(null);
+    if (servings === servingsBeforeEdit) return;
+    const calories = formatCalories(MealTotals.ofItem(recipe).kcal);
+    announce(
+      `${recipe.name}: ${servings} ${servingsUnit(servings)}, ${calories} kcal`,
+    );
+  }
+
+  function toggleLock({ locked }: PlacedIngredient, position: number) {
+    const place = { itemId: recipe.id, position };
+    onChange((current) =>
+      locked
+        ? MealFilling.withIngredientUnlocked(current, place)
+        : MealFilling.withIngredientLocked(current, place),
+    );
+  }
+
   return (
     <>
-      <ItemHead item={recipe} onRemove={onRemove} />
+      <ItemHead
+        amount={
+          <UnitInput
+            aria-describedby={explained ? problemId : undefined}
+            aria-invalid={explained || undefined}
+            aria-label={`Servings of ${recipe.name}`}
+            autoComplete="off"
+            className="w-34"
+            inputMode="decimal"
+            onBlur={leave}
+            onChange={(event) => type(event.target.value)}
+            onFocus={enter}
+            unit={servingsUnit(servings)}
+            value={typed ?? String(servings)}
+          />
+        }
+        item={recipe}
+        onRemove={onRemove}
+        problem={
+          explained && (
+            <InlineProblem id={problemId} role="alert">
+              {SERVINGS_PROBLEM}
+            </InlineProblem>
+          )
+        }
+      />
       {recipe.ingredients.length > 0 && (
-        <ul aria-label={`Ingredients of ${recipe.name}`} className="mt-2">
-          {recipe.ingredients.map((ingredient, index) => (
-            <IngredientRow key={index} {...ingredient} />
+        <ul
+          aria-label={`Ingredients of ${recipe.name}`}
+          className="@container mt-2"
+        >
+          {recipe.ingredients.map((ingredient, position) => (
+            <IngredientRow
+              ingredient={ingredient}
+              key={position}
+              label={ingredientLabel(ingredient, recipe)}
+              onGrams={(grams) =>
+                onChange((current) =>
+                  MealFilling.withIngredientGrams(
+                    current,
+                    { itemId: recipe.id, position },
+                    grams,
+                  ),
+                )
+              }
+              onToggleLock={() => toggleLock(ingredient, position)}
+            />
           ))}
         </ul>
       )}
@@ -179,41 +427,20 @@ type FoodInMealProps = {
 };
 
 function FoodInMeal({ food, onGrams, onRemove }: FoodInMealProps) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const problemId = useId();
-  const refused = typed !== null && parseGrams(typed) === null;
-
-  function type(text: string) {
-    setTyped(text);
-    const grams = parseGrams(text);
-    if (grams !== null) onGrams(grams);
-  }
+  const { field, problem } = useTypedGrams(food.grams, onGrams);
 
   return (
     <ItemHead
       amount={
         <UnitInput
-          aria-describedby={refused ? problemId : undefined}
-          aria-invalid={refused || undefined}
+          {...field}
           aria-label={`Grams of ${food.name}`}
-          autoComplete="off"
           className="w-24"
-          inputMode="numeric"
-          onBlur={() => !refused && setTyped(null)}
-          onChange={(event) => type(event.target.value)}
-          unit="g"
-          value={typed ?? String(food.grams)}
         />
       }
       item={food}
       onRemove={onRemove}
-      problem={
-        refused && (
-          <InlineProblem id={problemId} role="alert">
-            {GRAMS_PROBLEM}
-          </InlineProblem>
-        )
-      }
+      problem={problem}
     />
   );
 }
@@ -278,7 +505,12 @@ function MealContent({
           {placed.map((item) => (
             <li data-item-id={item.id} key={item.id}>
               {item.kind === "recipe" ? (
-                <RecipeInMeal onRemove={() => remove(item)} recipe={item} />
+                <RecipeInMeal
+                  announce={announce}
+                  onChange={onChange}
+                  onRemove={() => remove(item)}
+                  recipe={item}
+                />
               ) : (
                 <FoodInMeal
                   food={item}

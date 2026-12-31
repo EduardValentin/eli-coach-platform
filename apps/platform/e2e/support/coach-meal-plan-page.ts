@@ -170,6 +170,62 @@ export class CoachMealPlanPage {
     await expect(question).toHaveCount(0);
   }
 
+  private servings(recipe: string): Locator {
+    return this.page.getByRole("textbox", {
+      name: `Servings of ${recipe}`,
+      exact: true,
+    });
+  }
+
+  private ingredientGrams(ingredient: string, recipe: string): Locator {
+    return this.page.getByRole("textbox", {
+      name: `Grams of ${ingredient} in ${recipe}`,
+      exact: true,
+    });
+  }
+
+  private ingredientLock(ingredient: string, recipe: string): Locator {
+    return this.page.getByRole("button", {
+      name: `Client can't swap ${ingredient} in ${recipe}`,
+      exact: true,
+    });
+  }
+
+  async setServings(recipe: string, servings: string): Promise<void> {
+    await this.servings(recipe).fill(servings);
+    await this.servings(recipe).press("Tab");
+  }
+
+  async setIngredientGrams(
+    ingredient: { name: string; recipe: string },
+    grams: number,
+  ): Promise<void> {
+    const field = this.ingredientGrams(ingredient.name, ingredient.recipe);
+
+    await field.fill(String(grams));
+    await field.press("Tab");
+  }
+
+  async lockIngredient(ingredient: string, recipe: string): Promise<void> {
+    await this.ingredientLock(ingredient, recipe).click();
+  }
+
+  async expectServings(recipe: string, servings: string): Promise<void> {
+    await expect(this.servings(recipe)).toHaveValue(servings);
+  }
+
+  async expectIngredient(
+    ingredient: { name: string; recipe: string },
+    holding: { grams: string; locked: boolean },
+  ): Promise<void> {
+    await expect(
+      this.ingredientGrams(ingredient.name, ingredient.recipe),
+    ).toHaveValue(holding.grams);
+    await expect(
+      this.ingredientLock(ingredient.name, ingredient.recipe),
+    ).toHaveAttribute("aria-pressed", String(holding.locked));
+  }
+
   async closeDrawerWithEscape(): Promise<void> {
     await this.page.keyboard.press("Escape");
   }

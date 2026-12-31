@@ -23,6 +23,7 @@ export type PlacedIngredient = {
   grams: number;
   method: string;
   per100g: FoodValuesPer100g;
+  locked?: boolean;
 };
 
 export type PlacedRecipe = {
@@ -35,9 +36,11 @@ export type PlacedRecipe = {
   cookMinutes: number;
   instructions: string;
   ingredients: PlacedIngredient[];
+  servings?: number;
 };
 
 export type PlacedItem = PlacedRecipe | PlacedFood;
+type IngredientPlace = { itemId: string; position: number };
 export type MealSlot = { day: Weekday; mealId: string };
 export type FilledMeal = MealSlot & { items: PlacedItem[] };
 export type Meal = { id: string; name: string; time: string };
@@ -46,6 +49,8 @@ export type MealCopy = { days: readonly Weekday[]; newId: () => string };
 
 export const MOST_ITEMS_IN_A_MEAL = 8;
 export const MOST_GRAMS = 99_999;
+export const LEAST_SERVINGS = 0.1;
+export const MOST_SERVINGS = 20;
 
 const LONGEST_PLACED_NAME = 80;
 const LONGEST_INSTRUCTIONS = 2_000;
@@ -108,6 +113,65 @@ export class MealFilling {
       items.map((item) =>
         item.kind === "food" && item.id === itemId ? { ...item, grams } : item,
       ),
+    );
+  }
+
+  static isServings(value: number): boolean {
+    return (
+      value >= LEAST_SERVINGS &&
+      value <= MOST_SERVINGS &&
+      Math.round(value * 100) / 100 === value
+    );
+  }
+
+  static servingsOf(recipe: PlacedRecipe): number {
+    return recipe.servings ?? 1;
+  }
+
+  static scaledTo(recipe: PlacedRecipe, servings: number): PlacedRecipe {
+    return {
+      ...recipe,
+      servings,
+      ingredients: recipe.ingredients.map((ingredient) => ({
+        ...ingredient,
+        grams: MealFilling.gramsScaledTo(recipe, ingredient.grams, servings),
+      })),
+    };
+  }
+
+  static withRecipe(plan: MealPlan, recipe: PlacedRecipe): MealPlan {
+    return MealFilling.withRecipeChanged(plan, recipe.id, () => recipe);
+  }
+
+  static withIngredientGrams(
+    plan: MealPlan,
+    place: IngredientPlace,
+    grams: number,
+  ): MealPlan {
+    return MealFilling.withIngredientChanged(plan, place, (ingredient) => ({
+      ...ingredient,
+      grams,
+    }));
+  }
+
+  static withIngredientLocked(
+    plan: MealPlan,
+    place: IngredientPlace,
+  ): MealPlan {
+    return MealFilling.withIngredientChanged(plan, place, (ingredient) => ({
+      ...ingredient,
+      locked: true,
+    }));
+  }
+
+  static withIngredientUnlocked(
+    plan: MealPlan,
+    place: IngredientPlace,
+  ): MealPlan {
+    return MealFilling.withIngredientChanged(
+      plan,
+      place,
+      ({ locked: _locked, ...ingredient }) => ingredient,
     );
   }
 
@@ -212,6 +276,44 @@ export class MealFilling {
     };
   }
 
+  private static withRecipeChanged(
+    plan: MealPlan,
+    itemId: string,
+    change: (recipe: PlacedRecipe) => PlacedRecipe,
+  ): MealPlan {
+    return MealFilling.withItemsChanged(plan, (items) =>
+      items.map((item) =>
+        item.kind === "recipe" && item.id === itemId ? change(item) : item,
+      ),
+    );
+  }
+
+  private static withIngredientChanged(
+    plan: MealPlan,
+    { itemId, position }: IngredientPlace,
+    change: (ingredient: PlacedIngredient) => PlacedIngredient,
+  ): MealPlan {
+    return MealFilling.withRecipeChanged(plan, itemId, (recipe) => ({
+      ...recipe,
+      ingredients: recipe.ingredients.map((ingredient, index) =>
+        index === position ? change(ingredient) : ingredient,
+      ),
+    }));
+  }
+
+  private static gramsScaledTo(
+    recipe: PlacedRecipe,
+    grams: number,
+    servings: number,
+  ): number {
+    const scaled = Math.round(
+      (grams * Math.round(servings * 100)) /
+        Math.round(MealFilling.servingsOf(recipe) * 100),
+    );
+
+    return Math.min(Math.max(scaled, 1), MOST_GRAMS);
+  }
+
   private static withSlotsCopied(
     plan: MealPlan,
     sources: MealSlot[],
@@ -263,6 +365,7 @@ export class MealFilling {
       MealFilling.isWholeWithin(recipe.prepMinutes, 0, MOST_MINUTES) &&
       MealFilling.isWholeWithin(recipe.cookMinutes, 0, MOST_MINUTES) &&
       recipe.instructions.length <= LONGEST_INSTRUCTIONS &&
+      MealFilling.isServings(MealFilling.servingsOf(recipe)) &&
       recipe.ingredients.every(
         (ingredient) =>
           MealFilling.isNameWellFormed(ingredient.name) &&

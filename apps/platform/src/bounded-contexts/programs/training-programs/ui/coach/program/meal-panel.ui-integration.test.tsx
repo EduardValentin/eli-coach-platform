@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -42,6 +43,10 @@ const MONDAY_LUNCH: MealSlot = { day: "mon", mealId: "lunch" };
 const TUESDAY_LUNCH: MealSlot = { day: "tue", mealId: "lunch" };
 const PRESENTATIONS: SidePanelPresentation[] = ["pane", "drawer"];
 const GRAMS_PROBLEM = "Enter whole grams from 1 to 99,999";
+const SERVINGS_PROBLEM =
+  "Enter servings from 0.1 to 20, with up to two decimals";
+const CHICKEN_IN_PILAF = "Chicken breast in Chicken pilaf";
+const RICE_IN_PILAF = "Rice in Chicken pilaf";
 
 const PILAF: PlacedRecipe = {
   id: "item-pilaf",
@@ -67,6 +72,14 @@ const PILAF: PlacedRecipe = {
       method: "raw",
       per100g: { kcal: 352, protein: 6, carb: 76, fat: 12 },
     },
+  ],
+};
+
+const PILAF_WITH_LOCKED_RICE: PlacedRecipe = {
+  ...PILAF,
+  ingredients: [
+    PILAF.ingredients[0]!,
+    { ...PILAF.ingredients[1]!, locked: true },
   ],
 };
 
@@ -119,6 +132,20 @@ const LIBRARY: PlaceableNutrition = {
   foods: [],
   mealTimeTags: [],
 };
+
+function pilafOf(
+  [chicken, rice]: [chicken: number, rice: number],
+  changes: Partial<PlacedRecipe> = {},
+): PlacedRecipe {
+  return {
+    ...PILAF,
+    ingredients: [
+      { ...PILAF.ingredients[0]!, grams: chicken },
+      { ...PILAF.ingredients[1]!, grams: rice },
+    ],
+    ...changes,
+  };
+}
 
 function mondayLunchOf(...items: PlacedItem[]): FilledMeal {
   return { ...MONDAY_LUNCH, items };
@@ -254,6 +281,25 @@ function gramsOf(name: string): HTMLElement {
   return screen.getByRole("textbox", { name: `Grams of ${name}` });
 }
 
+function lockOf(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `Client can't swap ${name}` });
+}
+
+function ingredientRow(name: string): HTMLElement {
+  return gramsOf(name).closest("li")!;
+}
+
+function servingsOf(name: string): HTMLElement {
+  return screen.getByRole("textbox", { name: `Servings of ${name}` });
+}
+
+function nextFrame(): Promise<void> {
+  return act(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+}
+
 function removeButton(name: string): HTMLElement {
   return screen.getByRole("button", { name: `Remove ${name}` });
 }
@@ -324,11 +370,13 @@ describe("what a meal holds", () => {
       screen.getByRole("list", { name: "Ingredients of Chicken pilaf" }),
     ).getAllByRole("listitem");
     expect(ingredients).toHaveLength(2);
-    expect(ingredients[0]).toHaveTextContent("Chicken breast · grilled 140 g");
-    expect(ingredients[1]).toHaveTextContent("Rice · raw 50 g");
+    expect(ingredients[0]).toHaveTextContent("Chicken breast · grilled");
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveValue("140");
+    expect(ingredients[1]).toHaveTextContent("Rice · raw");
+    expect(gramsOf(RICE_IN_PILAF)).toHaveValue("50");
   });
 
-  it("shows no ingredient list for a recipe without ingredients", () => {
+  it("shows only the servings of a recipe without ingredients", () => {
     // arrange, act
     renderPanel({
       filledMeals: [mondayLunchOf({ ...PILAF, ingredients: [] })],
@@ -338,8 +386,16 @@ describe("what a meal holds", () => {
     expect(
       within(itemOf("Chicken pilaf")).queryByRole("list"),
     ).not.toBeInTheDocument();
+    expect(servingsOf("Chicken pilaf")).toHaveValue("1");
   });
 });
+
+const REFUSED_GRAMS = [
+  { typed: "an empty field", keys: "", kept: null },
+  { typed: "0", keys: "0", kept: null },
+  { typed: "1.5", keys: "1.5", kept: 1 },
+  { typed: "100000", keys: "100000", kept: 10_000 },
+];
 
 describe("a placed food's grams", () => {
   it("change its calories, the tiles and the plan as she types", async () => {
@@ -358,12 +414,7 @@ describe("a placed food's grams", () => {
     expect(gramsOf("Apple")).not.toHaveAttribute("aria-invalid");
   });
 
-  it.each([
-    { typed: "an empty field", keys: "", kept: 100 },
-    { typed: "0", keys: "0", kept: 100 },
-    { typed: "1.5", keys: "1.5", kept: 1 },
-    { typed: "100000", keys: "100000", kept: 10_000 },
-  ])(
+  it.each(REFUSED_GRAMS)(
     "refuses $typed and keeps the last valid amount",
     async ({ keys, kept }) => {
       // arrange
@@ -380,7 +431,7 @@ describe("a placed food's grams", () => {
       );
       expect(screen.getByRole("alert")).toHaveTextContent(GRAMS_PROBLEM);
       expect(gramsOf("Apple")).toHaveValue(keys);
-      if (kept === APPLE.grams) expect(saved).not.toHaveBeenCalled();
+      if (kept === null) expect(saved).not.toHaveBeenCalled();
       else expect(storedItems()).toEqual([PILAF, { ...APPLE, grams: kept }]);
 
       // act
@@ -394,6 +445,559 @@ describe("a placed food's grams", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     },
   );
+});
+
+describe("a placed recipe's servings", () => {
+  it("start at one serving", () => {
+    // arrange, act
+    renderPanel();
+
+    // assert
+    expect(servingsOf("Chicken pilaf")).toHaveValue("1");
+    expect(servingsOf("Chicken pilaf")).toHaveAccessibleDescription("serving");
+  });
+
+  it("scale every ingredient, the calories, the tiles, the week and the plan as she types", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "1.5");
+
+    // assert
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveValue("210");
+    expect(gramsOf(RICE_IN_PILAF)).toHaveValue("75");
+    expect(within(itemOf("Chicken pilaf")).getByText("894 kcal")).toBeVisible();
+    expect(tiles()).toEqual(["942", "78g", "90g", "30g"]);
+    expect(cell(/^Monday, Lunch:.*, 942 kcal$/)).toBeInTheDocument();
+    expect(servingsOf("Chicken pilaf")).toHaveAccessibleDescription("servings");
+    expect(storedItems()).toEqual([
+      pilafOf([210, 75], { servings: 1.5 }),
+      APPLE,
+    ]);
+  });
+
+  it("take a decimal comma", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "1,5");
+
+    // assert
+    expect(servingsOf("Chicken pilaf")).toHaveValue("1,5");
+    expect(storedItems()).toEqual([
+      pilafOf([210, 75], { servings: 1.5 }),
+      APPLE,
+    ]);
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(servingsOf("Chicken pilaf")).toHaveValue("1.5");
+  });
+
+  it("scale once for one edit", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(pilafOf([140, 55]))],
+    });
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "1.33");
+
+    // assert
+    expect(storedItems()).toEqual([pilafOf([186, 73], { servings: 1.33 })]);
+  });
+
+  it("scale the grams as they are after an edit", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+    await user.clear(gramsOf(CHICKEN_IN_PILAF));
+    await user.type(gramsOf(CHICKEN_IN_PILAF), "150");
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(storedItems()).toEqual([
+      pilafOf([300, 100], { servings: 2 }),
+      APPLE,
+    ]);
+  });
+
+  it.each(["", "0", "20.1", "1.234"])(
+    'explain the invalid value "%s" when she leaves the field',
+    async (keys) => {
+      // arrange
+      const { user } = renderPanel();
+      const servings = servingsOf("Chicken pilaf");
+
+      // act
+      await user.clear(servings);
+      if (keys) await user.type(servings, keys);
+
+      // assert
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(servings).not.toHaveAttribute("aria-invalid");
+
+      // act
+      await user.tab();
+
+      // assert
+      expect(servings).toHaveAttribute("aria-invalid", "true");
+      expect(servings).toHaveAccessibleDescription(
+        expect.stringContaining(SERVINGS_PROBLEM),
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(SERVINGS_PROBLEM);
+      expect(servings).toHaveValue(keys);
+
+      // act
+      await user.clear(servings);
+
+      // assert
+      expect(screen.getByRole("alert")).toHaveTextContent(SERVINGS_PROBLEM);
+
+      // act
+      await user.type(servings, "2");
+
+      // assert
+      expect(servings).not.toHaveAttribute("aria-invalid");
+      expect(servings).toHaveAccessibleDescription("servings");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    },
+  );
+
+  it("explain an invalid value only once the click that leaves the field has landed", async () => {
+    // arrange
+    const { user } = renderPanel();
+    const servings = servingsOf("Chicken pilaf");
+    const lock = lockOf(CHICKEN_IN_PILAF);
+    await user.clear(servings);
+    await user.type(servings, "0");
+
+    // act
+    await user.pointer({ keys: "[MouseLeft>]", target: lock });
+
+    // assert
+    expect(servings).not.toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // act
+    await user.pointer({ keys: "[/MouseLeft]", target: lock });
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      SERVINGS_PROBLEM,
+    );
+    expect(lock).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keep the last valid servings behind an invalid value", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "20.1");
+    await user.tab();
+
+    // assert
+    expect(storedItems()).toEqual([
+      pilafOf([2_800, 1_000], { servings: 20 }),
+      APPLE,
+    ]);
+  });
+
+  it.each([
+    {
+      start: PILAF,
+      keys: "1.5",
+      announced: "Chicken pilaf: 1.5 servings, 894 kcal",
+    },
+    {
+      start: pilafOf([280, 100], { servings: 2 }),
+      keys: "1",
+      announced: "Chicken pilaf: 1 serving, 596 kcal",
+    },
+  ])(
+    'announce "$announced" once when she leaves the field',
+    async ({ start, keys, announced }) => {
+      // arrange
+      const { user } = renderPanel({ filledMeals: [mondayLunchOf(start)] });
+      const status = screen.getByRole("status");
+
+      // act
+      await user.clear(servingsOf("Chicken pilaf"));
+      await user.type(servingsOf("Chicken pilaf"), keys);
+      await nextFrame();
+
+      // assert
+      expect(status).toBeEmptyDOMElement();
+
+      // act
+      await user.tab();
+
+      // assert
+      await waitFor(() => expect(status).toHaveTextContent(announced));
+
+      // arrange
+      const rewritten = vi.fn();
+      const observer = new MutationObserver(rewritten);
+      observer.observe(status, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+
+      // act
+      await user.click(servingsOf("Chicken pilaf"));
+      await user.tab();
+      await nextFrame();
+      observer.disconnect();
+
+      // assert
+      expect(servingsOf("Chicken pilaf")).not.toHaveFocus();
+      expect(rewritten).not.toHaveBeenCalled();
+      expect(status).toHaveTextContent(announced);
+    },
+  );
+
+  it.each([
+    {
+      invalid: "20.1",
+      corrected: "20",
+      announced: "Chicken pilaf: 20 servings, 11,920 kcal",
+    },
+    {
+      invalid: "25",
+      corrected: "2",
+      announced: "Chicken pilaf: 2 servings, 1,192 kcal",
+    },
+  ])(
+    'announce "$announced" when she corrects "$invalid" to the servings already saved',
+    async ({ invalid, corrected, announced }) => {
+      // arrange
+      const { user } = renderPanel();
+      const status = screen.getByRole("status");
+      await user.clear(servingsOf("Chicken pilaf"));
+      await user.type(servingsOf("Chicken pilaf"), invalid);
+      await user.tab();
+      await nextFrame();
+      expect(status).toBeEmptyDOMElement();
+
+      // act
+      await user.clear(servingsOf("Chicken pilaf"));
+      await user.type(servingsOf("Chicken pilaf"), corrected);
+      await user.tab();
+
+      // assert
+      await waitFor(() => expect(status).toHaveTextContent(announced));
+    },
+  );
+
+  it("save and announce nothing when she leaves the field unchanged", async () => {
+    // arrange
+    const { saved, user } = renderPanel();
+
+    // act
+    await user.click(servingsOf("Chicken pilaf"));
+    await user.tab();
+    await nextFrame();
+
+    // assert
+    expect(servingsOf("Chicken pilaf")).not.toHaveFocus();
+    expect(saved).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("change only this meal", async () => {
+    // arrange
+    const tuesdayLunch: FilledMeal = {
+      day: "tue",
+      mealId: "lunch",
+      items: [{ ...PILAF, id: "item-pilaf-tuesday" }],
+    };
+    const { saved, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF), tuesdayLunch],
+    });
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(saved.mock.lastCall?.[0].filledMeals).toEqual([
+      mondayLunchOf(pilafOf([280, 100], { servings: 2 })),
+      tuesdayLunch,
+    ]);
+  });
+});
+
+describe("an ingredient's grams", () => {
+  it("change the recipe, the tiles, the week and the plan as she types", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf({ ...PILAF, servings: 1.5 }, APPLE)],
+    });
+
+    // act
+    await user.clear(gramsOf(CHICKEN_IN_PILAF));
+    await user.type(gramsOf(CHICKEN_IN_PILAF), "200");
+
+    // assert
+    expect(within(itemOf("Chicken pilaf")).getByText("776 kcal")).toBeVisible();
+    expect(tiles()).toEqual(["824", "73g", "70g", "26g"]);
+    expect(cell(/^Monday, Lunch:.*, 824 kcal$/)).toBeInTheDocument();
+    expect(servingsOf("Chicken pilaf")).toHaveValue("1.5");
+    expect(storedItems()).toEqual([
+      pilafOf([200, 50], { servings: 1.5 }),
+      APPLE,
+    ]);
+  });
+
+  it.each(REFUSED_GRAMS)(
+    "refuses $typed and keeps the last valid amount",
+    async ({ keys, kept }) => {
+      // arrange
+      const { saved, storedItems, user } = renderPanel();
+      const rice = gramsOf(RICE_IN_PILAF);
+
+      // act
+      await user.clear(rice);
+      if (keys) await user.type(rice, keys);
+
+      // assert
+      expect(rice).toHaveAttribute("aria-invalid", "true");
+      expect(rice).toHaveAccessibleDescription(`g ${GRAMS_PROBLEM}`);
+      expect(screen.getByRole("alert")).toHaveTextContent(GRAMS_PROBLEM);
+      expect(rice).toHaveValue(keys);
+      if (kept === null) expect(saved).not.toHaveBeenCalled();
+      else expect(storedItems()).toEqual([pilafOf([140, kept]), APPLE]);
+
+      // act
+      await user.clear(rice);
+      await user.type(rice, "0120");
+      await user.tab();
+
+      // assert
+      expect(rice).toHaveValue("120");
+      expect(rice).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    },
+  );
+
+  it("keep an invalid text while the servings change", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+    await user.clear(gramsOf(RICE_IN_PILAF));
+    await user.type(gramsOf(RICE_IN_PILAF), "0");
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(gramsOf(RICE_IN_PILAF)).toHaveValue("0");
+    expect(gramsOf(RICE_IN_PILAF)).toHaveAccessibleDescription(
+      `g ${GRAMS_PROBLEM}`,
+    );
+    expect(storedItems()).toEqual([
+      pilafOf([280, 100], { servings: 2 }),
+      APPLE,
+    ]);
+  });
+
+  it("name each field by its recipe", () => {
+    // arrange, act
+    renderPanel({
+      filledMeals: [
+        mondayLunchOf(
+          PILAF,
+          pilafOf([100, 80], { id: "item-risotto", name: "Risotto" }),
+        ),
+      ],
+    });
+
+    // assert
+    expect(gramsOf(RICE_IN_PILAF)).toHaveValue("50");
+    expect(gramsOf("Rice in Risotto")).toHaveValue("80");
+  });
+});
+
+describe("locking an ingredient", () => {
+  it("starts every ingredient unlocked", () => {
+    // arrange, act
+    renderPanel();
+
+    // assert
+    expect(lockOf(CHICKEN_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Client can't swap")).not.toBeInTheDocument();
+  });
+
+  it("locks and unlocks one ingredient", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(lockOf(CHICKEN_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(ingredientRow(RICE_IN_PILAF)).getByText("Client can't swap"),
+    ).toBeVisible();
+    expect(
+      within(ingredientRow(CHICKEN_IN_PILAF)).queryByText("Client can't swap"),
+    ).not.toBeInTheDocument();
+    expect(storedItems()).toEqual([PILAF_WITH_LOCKED_RICE, APPLE]);
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Client can't swap")).not.toBeInTheDocument();
+    expect(storedItems()).toEqual([PILAF, APPLE]);
+  });
+
+  it("works from the keyboard and keeps the focus", async () => {
+    // arrange
+    const { user } = renderPanel();
+    const lock = lockOf(CHICKEN_IN_PILAF);
+    await user.click(servingsOf("Chicken pilaf"));
+
+    // act
+    await user.tab();
+    expect(removeButton("Chicken pilaf")).toHaveFocus();
+    await user.tab();
+
+    // assert
+    expect(lock).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Lock");
+
+    // act
+    await user.keyboard(" ");
+
+    // assert
+    expect(lock).toHaveAttribute("aria-pressed", "true");
+    expect(lock).toHaveFocus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveFocus();
+
+    // act
+    await user.tab({ shift: true });
+
+    // assert
+    expect(lock).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Unlock");
+
+    // act
+    await user.keyboard(" ");
+
+    // assert
+    expect(lock).toHaveAttribute("aria-pressed", "false");
+    expect(lock).toHaveFocus();
+  });
+
+  it("keeps a lock when the servings change", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF_WITH_LOCKED_RICE)],
+    });
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(storedItems()).toEqual([
+      {
+        ...PILAF,
+        servings: 2,
+        ingredients: [
+          { ...PILAF.ingredients[0]!, grams: 280 },
+          { ...PILAF.ingredients[1]!, grams: 100, locked: true },
+        ],
+      },
+    ]);
+  });
+
+  it("puts a locked ingredient's method on its own line", async () => {
+    // arrange
+    const { user } = renderPanel();
+    expect(ingredientRow(RICE_IN_PILAF)).toHaveTextContent("Rice · raw");
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(within(ingredientRow(RICE_IN_PILAF)).getByText("Raw")).toBeVisible();
+    expect(ingredientRow(RICE_IN_PILAF)).not.toHaveTextContent("· raw");
+  });
+
+  it("names each lock by its recipe", async () => {
+    // arrange
+    const risotto = pilafOf([100, 80], { id: "item-risotto", name: "Risotto" });
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF, risotto)],
+    });
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(lockOf("Rice in Risotto")).toHaveAttribute("aria-pressed", "false");
+    expect(storedItems()).toEqual([PILAF_WITH_LOCKED_RICE, risotto]);
+  });
+});
+
+describe("a food used twice in one recipe", () => {
+  it("is told apart by its method", async () => {
+    // arrange
+    const [chicken, rice] = PILAF.ingredients;
+    const boiledRice = { ...rice!, method: "boiled" };
+    const { storedItems, user } = renderPanel({
+      filledMeals: [
+        mondayLunchOf({ ...PILAF, ingredients: [chicken!, rice!, boiledRice] }),
+      ],
+    });
+
+    // act
+    await user.click(lockOf("Rice (boiled) in Chicken pilaf"));
+    await user.clear(gramsOf("Rice (raw) in Chicken pilaf"));
+    await user.type(gramsOf("Rice (raw) in Chicken pilaf"), "70");
+
+    // assert
+    expect(lockOf("Rice (raw) in Chicken pilaf")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveValue("140");
+    expect(storedItems()).toEqual([
+      {
+        ...PILAF,
+        ingredients: [
+          chicken,
+          { ...rice, grams: 70 },
+          { ...boiledRice, locked: true },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("removing from a meal", () => {

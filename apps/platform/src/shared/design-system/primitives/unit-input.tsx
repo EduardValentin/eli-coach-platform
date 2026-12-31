@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "../lib/cn";
 import { Input } from "./input";
 
-export type FieldUnit = "%" | "g" | "kcal";
+export type FieldUnit = "%" | "g" | "kcal" | "serving" | "servings";
 
 /** `key` marks the one value a screen is about. */
 export type FieldEmphasis = "default" | "key";
@@ -12,6 +12,8 @@ const UNIT_CLEARANCE_CLASS: Record<FieldUnit, string> = {
   "%": "pr-8",
   g: "pr-7",
   kcal: "pr-13",
+  serving: "pr-16",
+  servings: "pr-17.5",
 };
 
 const EMPHASIS_CLASS: Record<FieldEmphasis, string> = {

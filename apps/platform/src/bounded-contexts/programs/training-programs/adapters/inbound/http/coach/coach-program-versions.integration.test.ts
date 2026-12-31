@@ -51,7 +51,9 @@ import {
   DAILY_TARGETS,
   exerciseRow,
   MEAL_PLAN,
+  mealPlanFilledWith,
   ownFormulaTargets,
+  placedRecipeOf,
   PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
   programPage,
@@ -521,6 +523,34 @@ describe("starting a new version of a client's published program", () => {
     it("freezes the placed recipes and foods on publishing and starts the next draft with them", async () => {
       // arrange
       const { mealPlan } = await programs.mealPlanFilledFromLibrary();
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { mealPlan },
+        { mealPlan },
+      ]);
+    });
+
+    it("carries a fitted recipe's servings, grams and locks into the next draft", async () => {
+      // arrange
+      const { oats, porridge } = await programs.mealPlanFilledFromLibrary();
+      const recipe = placedRecipeOf(porridge, [oats]);
+      const mealPlan = mealPlanFilledWith([
+        {
+          ...recipe,
+          servings: 1.5,
+          ingredients: recipe.ingredients.map((ingredient) => ({
+            ...ingredient,
+            grams: 95,
+            locked: true,
+          })),
+        },
+      ]);
       const clientId = await publishedWithNutrition({ mealPlan });
       await rig.holdClock(VERSION_TWO_STARTED_AT);
 

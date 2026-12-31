@@ -48,6 +48,7 @@ import {
 } from "./block-parts";
 import { BlockSettings, PlainBlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
+import { capitalised } from "./capitalised";
 import { EndedReasonStrip } from "./ended-reason-strip";
 import {
   removeBlockRequest,
@@ -172,10 +173,6 @@ function SettingsToggle({
       />
     </Button>
   );
-}
-
-function capitalised(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function headerStandingText(

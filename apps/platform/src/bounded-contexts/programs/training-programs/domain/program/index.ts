@@ -132,9 +132,11 @@ export {
 } from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
+  LEAST_SERVINGS,
   MealFilling,
   MOST_GRAMS,
   MOST_ITEMS_IN_A_MEAL,
+  MOST_SERVINGS,
   type FilledMeal,
   type FoodValuesPer100g,
   type MealSlot,
