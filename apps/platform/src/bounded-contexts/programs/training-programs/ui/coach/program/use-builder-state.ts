@@ -9,6 +9,7 @@ import type {
   PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  MealFilling,
   MealSuggestion,
   PlanCalendar,
   PlanUnderWay,
@@ -23,13 +24,13 @@ import {
   type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
-  type MealSlot,
   type PlaceRefusal,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { newBuilderId } from "./builder-editing";
+import type { OpenMealPanel } from "./copy-wording";
 import {
   OVERVIEW,
   sectionFromHash,
@@ -129,6 +130,18 @@ function defaultSection(
   return current ? { kind: "block", blockId: current.id } : OVERVIEW;
 }
 
+function canStayOpen(plan: MealPlan, panel: OpenMealPanel): boolean {
+  if (panel.kind === "meal") {
+    return plan.meals.some((meal) => meal.id === panel.slot.mealId);
+  }
+
+  const { source } = panel;
+
+  return source.kind === "meal"
+    ? MealFilling.itemsOf(plan, source.slot).length > 0
+    : MealFilling.mealsHeldOn(plan, source.day).length > 0;
+}
+
 function blockSetupOf(view: DraftView, draft: BuilderDraft): BlockSetup {
   return { ...view.startingBlockSetup, language: draft.language };
 }
@@ -208,11 +221,10 @@ export function useBuilderState(view: DraftView) {
   const mealPlanOf = ({ content }: BuilderDraft) =>
     content.nutrition?.mealPlan ?? suggestedMealPlan;
   const mealPlan = mealPlanOf(draft);
-  const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
-  const openMealExists = mealPlan.meals.some(
-    (meal) => meal.id === openMeal?.mealId,
-  );
-  if (openMeal && !openMealExists) setOpenMeal(null);
+  const [mealPanel, setMealPanel] = useState<OpenMealPanel | null>(null);
+  if (mealPanel && !canStayOpen(mealPlan, mealPanel)) {
+    setMealPanel(null);
+  }
   // A builder that opened by default stays where it is when a restore brings
   // back the block she is in.
   const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
@@ -384,9 +396,9 @@ export function useBuilderState(view: DraftView) {
     mealPlan,
     updateMealPlan,
     nutritionLibrary: view.nutritionLibrary,
-    openMeal,
-    openMealAt: (slot: MealSlot) => setOpenMeal(slot),
-    closeMeal: () => setOpenMeal(null),
+    mealPanel,
+    openMealPanel: (panel: OpenMealPanel) => setMealPanel(panel),
+    closeMealPanel: () => setMealPanel(null),
     changeSettings,
     replaceBlock,
     addBlock,

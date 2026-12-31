@@ -917,6 +917,17 @@
   }
 }
 
+/* For a control at the end edge of a scroll area, where a centred target would add scroll. */
+@utility hit-area-end {
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--size-hit-target)) / 2));
+    inset-inline-start: calc(100% - var(--size-hit-target) + 2px);
+    inset-inline-end: -2px;
+  }
+}
+
 /* The chosen cell of a row of cells: the plan timeline's shown week. */
 @utility selected-cell {
   border-color: var(--color-primary);

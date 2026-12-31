@@ -7,7 +7,12 @@ import {
   expect,
   it,
 } from "vitest";
+import { randomUUID } from "node:crypto";
 
+import {
+  MealFilling,
+  type MealPlan,
+} from "~/bounded-contexts/programs/training-programs/domain/program/meal-filling";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import {
   ClientOnboardingJourney,
@@ -1681,6 +1686,31 @@ describe("a client's training program, from her profile", () => {
           ],
         }),
       ]);
+    });
+
+    it("saves a day copied to other days and reads it back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { mealPlan } = await programs.mealPlanFilledFromLibrary();
+      const copied = MealFilling.withDayCopied(mealPlan as MealPlan, "mon", {
+        days: ["fri", "sun"],
+        newId: randomUUID,
+      });
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan: copied });
+
+      // assert
+      const { content } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(MealFilling.daysHolding(copied, "meal-breakfast")).toEqual([
+        "mon",
+        "fri",
+        "sun",
+      ]);
+      expect(content.nutrition).toEqual({ mealPlan: copied });
     });
 
     it("leaves what is placed as it was when the library's recipe and food change", async () => {

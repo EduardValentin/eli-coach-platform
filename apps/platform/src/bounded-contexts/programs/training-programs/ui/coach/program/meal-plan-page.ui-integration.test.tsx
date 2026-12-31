@@ -111,11 +111,14 @@ function finishedDay(day: Weekday, totals: FoodValuesPer100g): FilledMeal[] {
 
 function renderPage(props: Partial<ComponentProps<typeof MealPlanPage>> = {}) {
   const onOpenMeal = vi.fn();
+  const onCopyDay = vi.fn();
   const pageWith = (changed: typeof props) => (
     <MealPlanPage
+      copiedDay={null}
       dailyTargets={undefined}
       mealPlan={THREE_MEALS}
       mealsPanel={CLOSED_PANEL}
+      onCopyDay={onCopyDay}
       onOpenMeal={onOpenMeal}
       openMeal={null}
       {...props}
@@ -125,6 +128,7 @@ function renderPage(props: Partial<ComponentProps<typeof MealPlanPage>> = {}) {
   const { rerender } = render(pageWith({}));
 
   return {
+    onCopyDay,
     onOpenMeal,
     show: (changed: typeof props) => rerender(pageWith(changed)),
   };
@@ -136,12 +140,19 @@ function headerTexts(): (string | null)[] {
     .map((header) => header.textContent);
 }
 
-/** The day's figures after its meals. */
-function totalsOf(day: string): HTMLElement[] {
-  const row = screen.getByRole("rowheader", { name: day }).closest("tr")!;
+function rowHeader(day: string): HTMLElement {
+  return screen.getByRole("rowheader", { name: day });
+}
 
-  return within(row)
+function rowOf(day: string): HTMLElement {
+  return rowHeader(day).closest("tr")!;
+}
+
+/** The day's figures, between its meals and its copy cell. */
+function totalsOf(day: string): HTMLElement[] {
+  return within(rowOf(day))
     .getAllByRole("cell")
+    .slice(0, -1)
     .filter((cell) => within(cell).queryByRole("button") === null);
 }
 
@@ -171,7 +182,7 @@ describe("the week of meals", () => {
 
     // assert
     const headers = within(week()).getAllByRole("columnheader");
-    expect(headers).toHaveLength(8);
+    expect(headers).toHaveLength(9);
     expect(headers[0]).toHaveAccessibleName("Day");
     expect(headers[1]).toHaveAccessibleName("Breakfast 08:00");
     expect(headers[2]).toHaveAccessibleName("Lunch 12:30");
@@ -251,6 +262,38 @@ describe("the week of meals", () => {
     expect(scrollIntoView.mock.contexts).toEqual([lunch]);
   });
 
+  it("offers to copy a day that holds food, and no other", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { onCopyDay } = renderPage({ mealPlan: weekHolding(MONDAY_LUNCH) });
+    const copyButtons = screen.getAllByRole("button", { name: /^Copy / });
+    expect(copyButtons).toHaveLength(1);
+    expect(copyButtons[0]).toHaveAccessibleName("Copy Monday");
+    expect(copyButtons[0]).not.toHaveAttribute("aria-current");
+
+    // act
+    await user.click(copyButtons[0]);
+
+    // assert
+    expect(onCopyDay).toHaveBeenCalledExactlyOnceWith("mon");
+  });
+
+  it("marks the day being copied and no meal of it", () => {
+    // arrange, act
+    renderPage({ copiedDay: "mon", mealPlan: weekHolding(MONDAY_LUNCH) });
+
+    // assert
+    const copyMonday = screen.getByRole("button", { name: "Copy Monday" });
+    expect(copyMonday).toHaveAttribute("aria-current", "true");
+    expect([...week().querySelectorAll("[aria-current]")]).toEqual([
+      copyMonday,
+    ]);
+    expect(rowOf("Monday")).toHaveClass("bg-surface-brand-soft");
+    expect(rowHeader("Monday")).toHaveClass("bg-surface-brand-soft");
+    expect(rowOf("Tuesday")).not.toHaveClass("bg-surface-brand-soft");
+    expect(rowHeader("Tuesday")).not.toHaveClass("bg-surface-brand-soft");
+  });
+
   it("names each cell's day and meal for the focus to return to", () => {
     // arrange, act
     renderPage();
@@ -273,6 +316,7 @@ describe("the week of meals", () => {
       "Protein 162g",
       "Carbs 216g",
       "Fat 72g",
+      "Copy day",
     ]);
     expect(
       screen.getByRole("columnheader", {
@@ -295,7 +339,13 @@ describe("the week of meals", () => {
     });
 
     // assert
-    expect(headerTexts().slice(4)).toEqual(["kcal", "Protein", "Carbs", "Fat"]);
+    expect(headerTexts().slice(4)).toEqual([
+      "kcal",
+      "Protein",
+      "Carbs",
+      "Fat",
+      "Copy day",
+    ]);
     expect(totalsOf("Monday").map((cell) => cell.textContent)).toEqual([
       "2,160",
       "162g",
@@ -378,17 +428,19 @@ describe("the week of meals", () => {
     const walked: string[] = [];
 
     // act
-    for (let step = 0; step < 21; step += 1) {
+    for (let step = 0; step < 22; step += 1) {
       await user.tab();
-      const { day, mealId } = (document.activeElement as HTMLElement).dataset;
-      walked.push(`${day} ${mealId}`);
+      const { day, mealId, copyDay } = (document.activeElement as HTMLElement)
+        .dataset;
+      walked.push(copyDay ? `copy ${copyDay}` : `${day} ${mealId}`);
     }
 
     // assert
     expect(walked).toEqual(
-      WEEKDAYS.flatMap((day) =>
-        THREE_MEALS.meals.map(({ id }) => `${day} ${id}`),
-      ),
+      WEEKDAYS.flatMap((day) => [
+        ...THREE_MEALS.meals.map(({ id }) => `${day} ${id}`),
+        ...(day === "mon" ? ["copy mon"] : []),
+      ]),
     );
   });
 

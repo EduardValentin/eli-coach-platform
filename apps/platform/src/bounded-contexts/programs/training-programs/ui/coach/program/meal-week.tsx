@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, Plus } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { cn } from "~/shared/design-system/lib";
-import { Card } from "~/shared/design-system/primitives";
+import { Card, IconActionButton } from "~/shared/design-system/primitives";
 
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import {
@@ -28,13 +28,14 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { CopyWording } from "./copy-wording";
 import { MealTotals, readDay, type DayReading } from "./meal-totals";
 import { formatCalories } from "./target-figures";
 
 const WEEK_MIN_WIDTH_CLASS =
-  "min-w-[calc(3.5rem+var(--meal-count)*8.5rem+var(--totals-width))] sm:min-w-[calc(3.5rem+var(--meal-count)*5.5rem+var(--totals-width))]";
-const TOTALS_WIDTH = "15rem";
-const TOTALS_WIDTH_WITH_DIFFERENCE = "19rem";
+  "min-w-[calc(3.5rem+var(--meal-count)*8.5rem+var(--totals-width))] sm:min-w-[calc(3.5rem+var(--meal-count)*5.25rem+var(--totals-width))]";
+const TOTALS_WIDTH = "16.75rem";
+const TOTALS_WIDTH_WITH_DIFFERENCE = "20.25rem";
 
 const DAY_COLUMN_CLASS =
   "sticky left-0 pr-1 pl-4 text-left text-sm font-semibold text-text-primary";
@@ -56,27 +57,9 @@ const MACRO_FILLS = {
 } as const;
 
 const MACRO_COLUMNS = [
-  {
-    macro: "protein",
-    total: "protein",
-    label: "Protein",
-    headerClass: "w-15",
-    cellClass: "px-0.5",
-  },
-  {
-    macro: "carbs",
-    total: "carb",
-    label: "Carbs",
-    headerClass: "w-15",
-    cellClass: "px-0.5",
-  },
-  {
-    macro: "fat",
-    total: "fat",
-    label: "Fat",
-    headerClass: "w-16",
-    cellClass: "pr-2 pl-0.5",
-  },
+  { macro: "protein", total: "protein", label: "Protein" },
+  { macro: "carbs", total: "carb", label: "Carbs" },
+  { macro: "fat", total: "fat", label: "Fat" },
 ] as const;
 
 const SCROLLING_WEEK = {
@@ -113,7 +96,7 @@ function useWiderThanCard(): {
 function MealHeader({ meal }: { meal: Meal }) {
   return (
     <th
-      className="border-b border-border-subtle py-4 pr-1 pl-2.75 text-left align-top text-sm"
+      className="border-b border-border-subtle py-4 pr-1 pl-2.25 text-left align-top text-sm"
       scope="col"
     >
       <span className="block leading-snug font-semibold wrap-anywhere text-text-primary">
@@ -267,7 +250,7 @@ function MealCell({ day, meal, mealPlan, isOpen, onOpenMeal }: MealCellProps) {
           : `${place}: ${[...names, kcal].join(", ")}`
       }
       className={cn(
-        "flex h-full min-h-20 w-full flex-col justify-center rounded-compact border p-1.5",
+        "flex h-full min-h-20 w-full flex-col justify-center rounded-compact border px-1 py-1.5",
         {
           "items-center": isEmpty,
           "items-start text-left": !isEmpty,
@@ -311,11 +294,34 @@ function MealCell({ day, meal, mealPlan, isOpen, onOpenMeal }: MealCellProps) {
   );
 }
 
+type CopyDayButtonProps = {
+  day: Weekday;
+  isCopied: boolean;
+  onCopyDay: (day: Weekday) => void;
+};
+
+function CopyDayButton({ day, isCopied, onCopyDay }: CopyDayButtonProps) {
+  return (
+    <IconActionButton
+      aria-current={isCopied ? "true" : undefined}
+      className="mx-auto flex hit-area-end"
+      data-copy-day={day}
+      data-focus-inset
+      hint="Copy day"
+      icon={Copy}
+      label={CopyWording.dayTitle(day)}
+      onClick={() => onCopyDay(day)}
+    />
+  );
+}
+
 type MealWeekProps = {
   mealPlan: MealPlan;
   dailyTargets: DailyTargets | undefined;
   openMeal: MealSlot | null;
   onOpenMeal: (slot: MealSlot) => void;
+  copiedDay: Weekday | null;
+  onCopyDay: (day: Weekday) => void;
 };
 
 function DayRow({
@@ -324,6 +330,8 @@ function DayRow({
   dailyTargets,
   openMeal,
   onOpenMeal,
+  copiedDay,
+  onCopyDay,
 }: MealWeekProps & { day: Weekday }) {
   const { totals, finished, calorieDifference, macroMarks } = readDay(
     mealPlan,
@@ -333,11 +341,20 @@ function DayRow({
   const lineClass = cn({
     "border-b border-border-subtle": day !== WEEKDAYS.at(-1),
   });
+  const isCopied = copiedDay === day;
+  const holdsFood = MealFilling.mealsHeldOn(mealPlan, day).length > 0;
 
   return (
-    <tr className="h-22">
+    <tr className={cn("h-22", { "bg-surface-brand-soft": isCopied })}>
       <th
-        className={cn(DAY_COLUMN_CLASS, "bg-surface-base", lineClass)}
+        className={cn(
+          DAY_COLUMN_CLASS,
+          {
+            "bg-surface-base": !isCopied,
+            "bg-surface-brand-soft": isCopied,
+          },
+          lineClass,
+        )}
         scope="row"
       >
         <span aria-hidden="true">{weekdayAbbreviation(day)}</span>
@@ -370,14 +387,19 @@ function DayRow({
       >
         {formatCalories(totals.kcal)}
       </td>
-      {MACRO_COLUMNS.map(({ macro, total, cellClass }) => (
-        <td className={cn(cellClass, lineClass)} key={macro}>
+      {MACRO_COLUMNS.map(({ macro, total }) => (
+        <td className={cn("px-0.5", lineClass)} key={macro}>
           <MacroFigure tone={MACRO_TILE_TONE[total]} weightClass="font-medium">
             {`${totals[total]}g`}
             <MacroMarkArrow mark={macroMarks[macro]} />
           </MacroFigure>
         </td>
       ))}
+      <td className={lineClass}>
+        {holdsFood && (
+          <CopyDayButton day={day} isCopied={isCopied} onCopyDay={onCopyDay} />
+        )}
+      </td>
     </tr>
   );
 }
@@ -394,11 +416,11 @@ function TotalHeaders({ dailyTargets }: Pick<MealWeekProps, "dailyTargets">) {
       {dailyCalories !== null && (
         <TotalHeader
           aria-label="Calories over or under target"
-          className="w-16"
+          className="w-14"
           label="kcal ±"
         />
       )}
-      <TotalHeader className="w-14" label="kcal">
+      <TotalHeader className="w-13" label="kcal">
         {dailyCalories !== null && (
           <TargetFigure>
             <div className="flex h-7 items-center justify-center text-sm font-semibold tabular-nums">
@@ -407,12 +429,8 @@ function TotalHeaders({ dailyTargets }: Pick<MealWeekProps, "dailyTargets">) {
           </TargetFigure>
         )}
       </TotalHeader>
-      {MACRO_COLUMNS.map(({ macro, total, label, headerClass, cellClass }) => (
-        <TotalHeader
-          className={cn(headerClass, cellClass)}
-          key={macro}
-          label={label}
-        >
+      {MACRO_COLUMNS.map(({ macro, total, label }) => (
+        <TotalHeader className="w-15 px-0.5" key={macro} label={label}>
           {macroTargets && (
             <TargetFigure>
               <MacroFigure
@@ -475,6 +493,9 @@ export function MealWeek(props: MealWeekProps) {
                 <MealHeader key={meal.id} meal={meal} />
               ))}
               <TotalHeaders dailyTargets={dailyTargets} />
+              <th className="w-9 border-b border-border-subtle" scope="col">
+                <span className="sr-only">Copy day</span>
+              </th>
             </tr>
           </thead>
           <tbody>

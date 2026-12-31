@@ -57,3 +57,21 @@ describe("the hit-area-above utility", () => {
     expect(css).toMatch(/\.hit-area-above::before\s*\{[^}]*inset-block-end: 0/);
   });
 });
+
+describe("the hit-area-end utility", () => {
+  it("ends the pointer target 2px past the control's end", async () => {
+    // arrange
+    const candidate = "hit-area-end";
+
+    // act
+    const css = await cssFor(candidate);
+
+    // assert
+    expect(css).toMatch(
+      /\.hit-area-end::before\s*\{[^}]*inset-inline-start: calc\(100% - var\(--size-hit-target\) \+ 2px\)/,
+    );
+    expect(css).toMatch(
+      /\.hit-area-end::before\s*\{[^}]*inset-inline-end: -2px/,
+    );
+  });
+});

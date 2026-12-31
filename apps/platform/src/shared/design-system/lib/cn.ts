@@ -3,7 +3,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 const ENABLED_ONLY_MODIFIER = "not-aria-disabled";
 
-const twMerge = extendTailwindMerge({
+const twMerge = extendTailwindMerge<"hit-area">({
   experimentalParseClassName: ({ className, parseClassName }) => {
     const parsed = parseClassName(className);
 
@@ -83,6 +83,7 @@ const twMerge = extendTailwindMerge({
       animate: ["heartbeat", "panel-enter", "progress-indeterminate"],
     },
     classGroups: {
+      "hit-area": ["hit-area", "hit-area-above", "hit-area-end"],
       z: [{ z: ["sheet-overlay", "sheet", "floating-over-sheet"] }],
     },
   },

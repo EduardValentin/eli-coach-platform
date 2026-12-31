@@ -168,3 +168,19 @@ describe("cn overlay layers", () => {
     expect(merged).toBe("z-50");
   });
 });
+
+describe("cn hit areas", () => {
+  it.each(["hit-area", "hit-area-above", "hit-area-end"])(
+    "lets a caller's %s replace the others",
+    (hitArea) => {
+      // arrange
+      const classes = ["hit-area", "hit-area-above", "hit-area-end", hitArea];
+
+      // act
+      const merged = cn(...classes);
+
+      // assert
+      expect(merged).toBe(hitArea);
+    },
+  );
+});
