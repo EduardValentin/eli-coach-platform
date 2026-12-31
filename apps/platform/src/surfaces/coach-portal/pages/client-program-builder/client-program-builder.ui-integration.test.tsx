@@ -1716,6 +1716,33 @@ describe("the Meal plan in the program builder", () => {
       );
     });
 
+    it("keeps the meal being copied marked in the week until its copy closes", async () => {
+      // arrange
+      const user = await openBrunch();
+      const markedCells = () =>
+        screen
+          .getAllByRole("button", { name: /^\w+day, (Brunch|Supper)/ })
+          .filter((cell) => cell.getAttribute("aria-current") === "true");
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(pane("Copy Monday’s brunch")).toBeInTheDocument();
+      expect(markedCells()).toEqual([brunchCell()]);
+
+      // act
+      await user.click(
+        within(pane("Copy Monday’s brunch")!).getByRole("button", {
+          name: "Close",
+        }),
+      );
+
+      // assert
+      expect(markedCells()).toEqual([]);
+      expect(brunchCell()).toHaveFocus();
+    });
+
     it("gives the copy's place to the panel she opens next", async () => {
       // arrange
       const user = await openBrunch();
