@@ -69,6 +69,12 @@ The QA agent, and no other checking agent, adds its browser checks to the e2e su
 
 `pnpm dev <name>` is the only way to start the app locally. It gives you your own database and port and prints the URL; pick a name no other agent uses. Keep it running in the background and wait until the URL answers before testing. Never test against an app you did not start. Run `pnpm dev:down <name>` when you are done.
 
-The local app starts with no accounts and no client data. Create what the pages you check need in your own database, with the helpers `apps/platform/e2e/support/fixtures.ts` combines: Clerk users and their accounts, client records, and programs published as a signed-in coach. The app runs on the real clock, so to open a time window move the dates you seeded.
+The local app starts empty. Create the accounts and data each screen needs in your own named environment. Use the app URL, database name, host and port printed by `pnpm dev <name>`. The app runs on the real clock, so to open a time window move the dates you seeded.
+
+For a standalone check such as a frontend audit, read `apps/platform/e2e/support/fixtures.ts` to see how it builds the data. Import the underlying helpers directly in your temporary script. The E2E runner uses separate databases. You do not need to start it or ask permission to seed your own local database.
+
+Set `DATABASE_HOST` and `DATABASE_PORT` to the printed database host and port, then pass the printed database name to `createE2eDatabasePool` from `apps/platform/e2e/support/database.ts`.
+
+For example, to reach the program builder, create a coach and an approved client. Follow `provisionCoach` for the coach and `provisionClientInState` to call `insertClientInState` from `submitted-clients.ts` with `"approved"`. Sign in as the coach, open that client and build a draft as in `apps/platform/e2e/journeys/coach-program-builder-completeness.spec.ts`.
 
 To sign in through Clerk, do what the same file does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).
