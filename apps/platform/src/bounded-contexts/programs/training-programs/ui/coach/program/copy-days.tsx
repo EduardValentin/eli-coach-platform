@@ -55,7 +55,6 @@ type CopyDaysProps = {
   onCopy: (days: readonly Weekday[]) => void;
 };
 
-/** The days a meal or a day can be copied to, with what each holds and what the copy will replace. */
 export function CopyDays({ source, mealPlan, onCopy }: CopyDaysProps) {
   const [chosen, setChosen] = useState<readonly Weekday[]>([]);
   const wording = new CopyWording(mealPlan, source);

@@ -19,7 +19,6 @@ export type OpenMealPanel =
 
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-/** What the coach reads while copying a meal or a day to other days. */
 export class CopyWording {
   static dayTitle(day: Weekday): string {
     return `Copy ${WEEKDAY_LABELS[day]}`;
