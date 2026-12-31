@@ -42,6 +42,7 @@ import {
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
+import { capitalised } from "./capitalised";
 import {
   AnnouncementRegion,
   useAnnouncement,
@@ -164,10 +165,6 @@ function useTypedGrams(grams: number, onGrams: (grams: number) => void) {
       </InlineProblem>
     ),
   };
-}
-
-function capitalised(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 type IngredientLockProps = {
