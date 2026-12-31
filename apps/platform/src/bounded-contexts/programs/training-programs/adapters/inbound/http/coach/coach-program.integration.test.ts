@@ -1705,6 +1705,11 @@ describe("a client's training program, from her profile", () => {
       const { content } = await openedDraftOf(clientId);
 
       expect(saved.status).toBe(200);
+      expect(MealFilling.daysHolding(copied, "meal-breakfast")).toEqual([
+        "mon",
+        "fri",
+        "sun",
+      ]);
       expect(content.nutrition).toEqual({ mealPlan: copied });
     });
 
