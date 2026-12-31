@@ -12,7 +12,7 @@ import {
   clerkSetup,
   setupClerkTestingToken,
 } from "@clerk/testing/playwright";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type Browser, type Page } from "@playwright/test";
 import {
   programBuilderPath,
   programPagePath,
@@ -40,7 +40,6 @@ import { seedOptions } from "./dev-seed-options";
 const [directory, action, port, ...args] = process.argv.slice(2);
 const registry = join(directory, "seed-users");
 const coachFile = join(directory, "seed-coach");
-const session = join(directory, "coach.json");
 const baseURL = `http://localhost:${port}`;
 const secretKey = requireEnv("CLERK_SECRET_KEY");
 if (!secretKey.startsWith("sk_test_"))
@@ -76,7 +75,13 @@ async function coachEmail(pool: Pool) {
   return coach.email;
 }
 
-async function signIn(page: Page, email: string) {
+async function signIn(browser: Browser, email: string, clientId?: string) {
+  const role = clientId ? "client" : "coach";
+  const session = join(
+    directory,
+    clientId ? `client-${clientId}.json` : "coach.json",
+  );
+  const page = await browser.newPage({ baseURL });
   await setupClerkTestingToken({ page });
   const reportTimedOutHold = (message: string) => console.warn(message);
   await holdAppRequestsWhileClerkWritesCookies(page, {
@@ -85,10 +90,14 @@ async function signIn(page: Page, email: string) {
   });
   await page.goto("/store");
   await clerk.signIn({ page, emailAddress: email });
-  const response = await page.goto("/coach");
-  if (!response?.ok() || !page.url().startsWith(baseURL + "/coach"))
-    throw new Error("Coach sign-in failed.");
+  const response = await page.goto("/" + role);
+  if (!response?.ok() || !page.url().startsWith(baseURL + "/" + role))
+    throw new Error(
+      `${role} sign-in failed. If the local database was replaced, run pnpm dev:down for this environment and start it again.`,
+    );
   await page.context().storageState({ path: session });
+  console.log(`Playwright ${role} storage state: ${session}`);
+  return page;
 }
 
 async function addClient(
@@ -134,6 +143,7 @@ async function addClient(
     }).publishedFor(clientId);
     console.log(baseURL + programPagePath(clientId));
   }
+  return { email: user.email, clientId };
 }
 
 async function seed() {
@@ -142,12 +152,11 @@ async function seed() {
   const browser = await chromium.launch();
   const pool = createE2eDatabasePool(requireEnv("DATABASE_NAME"));
   try {
-    const page = await browser.newPage({ baseURL });
     const email = await coachEmail(pool);
     console.log(`Coach: ${email}  ${baseURL}/coach`);
-    await signIn(page, email);
-    console.log(`Playwright storage state: ${session}`);
-    await addClient(pool, page, options);
+    const coach = await signIn(browser, email);
+    const client = await addClient(pool, coach, options);
+    if (client) await signIn(browser, client.email, client.clientId);
   } finally {
     await browser.close();
     await pool.end();

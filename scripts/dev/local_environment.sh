@@ -9,7 +9,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../apps/platform/db/scripts/common.sh"
 
 COMMAND="${1:-}"
-shift
+if [[ $# -gt 0 ]]; then shift; fi
 ENVIRONMENT=default
 if [[ "${1:-}" != -* && $# -gt 0 ]]; then
   ENVIRONMENT="$1"
@@ -20,11 +20,12 @@ if [[ "$COMMAND" == seed && ( $# == 0 || "$*" == *--help* ) ]]; then
 Usage: pnpm dev:seed [name] --coach | --client <state> [--program draft|published]
 
 Start with pnpm dev [name]. Each seed reuses the coach and saves a fresh
-Playwright session. Each --client adds a new client in one of these states:
+coach session. Each --client adds a client with a separate Playwright session.
+Available client states:
 onboarding, awaiting-review, in-review, needs-details, approved, active.
 Use approved for a draft or published program. Active includes publication.
 Sign in with a printed test email and code 424242.
-pnpm dev:down [name] removes the test users, session and database.
+pnpm dev:down [name] removes the test users, sessions and database.
 HELP
   exit 0
 fi
@@ -289,7 +290,7 @@ seed_tool() {
 
 seed() {
   if [[ -z "$(running_process_id)" ]]; then
-    echo "Start this environment first with pnpm dev $ENVIRONMENT" >&2
+    echo "Start this environment first with ${DOWN_COMMAND/dev:down/dev}" >&2
     exit 1
   fi
   if [[ ! "$(recorded "$STATE_DIR/port")" =~ ^[0-9]+$ ]]; then

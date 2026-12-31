@@ -82,7 +82,7 @@ pnpm dev:seed qa --client approved --program draft
 pnpm dev:seed qa --client active --program published
 ```
 
-Omit `qa` for the default environment. Each command reuses the coach and each `--client` creates another client. Open the printed URLs and sign in with the corresponding test email and code `424242`. For automation, pass the private coach session file to Playwright as `storageState`. Run the seed command again with `--coach` to refresh it. Stopping the server leaves the data in place. `pnpm dev:down qa` removes the seeded Clerk test users, session and database.
+Omit `qa` for the default environment. Each command reuses the coach and each `--client` creates another client. Open the printed URLs and sign in with the corresponding test email and code `424242`. For automation, pass each printed session file as `storageState` to a separate Playwright context. Each client has its own file. Run the seed command again with `--coach` to refresh the coach session. Stopping the server leaves the data in place. `pnpm dev:down qa` removes the seeded Clerk test users, sessions and database. Run it before removing the worktree. If Clerk is unavailable, teardown stops before removing local data. Retry the same command once Clerk is back.
 
 When a database no longer matches the checkout's migrations, `pnpm dev` says so and stops; `pnpm dev:down` drops it and the next start builds it again.
 
