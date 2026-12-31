@@ -906,6 +906,41 @@ describe("locking an ingredient", () => {
   });
 });
 
+describe("a food used twice in one recipe", () => {
+  it("is told apart by its method", async () => {
+    // arrange
+    const [chicken, rice] = PILAF.ingredients;
+    const boiledRice = { ...rice!, method: "boiled" };
+    const { storedItems, user } = renderPanel({
+      filledMeals: [
+        mondayLunchOf({ ...PILAF, ingredients: [chicken!, rice!, boiledRice] }),
+      ],
+    });
+
+    // act
+    await user.click(lockOf("Rice (boiled) in Chicken pilaf"));
+    await user.clear(gramsOf("Rice (raw) in Chicken pilaf"));
+    await user.type(gramsOf("Rice (raw) in Chicken pilaf"), "70");
+
+    // assert
+    expect(lockOf("Rice (raw) in Chicken pilaf")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveValue("140");
+    expect(storedItems()).toEqual([
+      {
+        ...PILAF,
+        ingredients: [
+          chicken,
+          { ...rice, grams: 70 },
+          { ...boiledRice, locked: true },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("removing from a meal", () => {
   it("removes an item at once and moves on to the next one", async () => {
     // arrange

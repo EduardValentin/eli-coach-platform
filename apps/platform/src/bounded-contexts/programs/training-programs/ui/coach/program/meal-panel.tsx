@@ -202,16 +202,26 @@ function IngredientLock({ name, locked, onToggle }: IngredientLockProps) {
   );
 }
 
+function ingredientLabel(
+  { name, method }: PlacedIngredient,
+  recipe: PlacedRecipe,
+): string {
+  const usedTwice =
+    recipe.ingredients.filter((other) => other.name === name).length > 1;
+
+  return `${usedTwice ? `${name} (${method})` : name} in ${recipe.name}`;
+}
+
 type IngredientRowProps = {
   ingredient: PlacedIngredient;
-  recipeName: string;
+  label: string;
   onGrams: (grams: number) => void;
   onToggleLock: () => void;
 };
 
 function IngredientRow({
   ingredient: { name, method, grams, locked = false },
-  recipeName,
+  label,
   onGrams,
   onToggleLock,
 }: IngredientRowProps) {
@@ -229,16 +239,8 @@ function IngredientRow({
           {locked ? capitalised(method) : ` · ${method}`}
         </span>
       </span>
-      <IngredientLock
-        locked={locked}
-        name={`${name} in ${recipeName}`}
-        onToggle={onToggleLock}
-      />
-      <UnitInput
-        {...field}
-        aria-label={`Grams of ${name} in ${recipeName}`}
-        className="w-20"
-      />
+      <IngredientLock locked={locked} name={label} onToggle={onToggleLock} />
+      <UnitInput {...field} aria-label={`Grams of ${label}`} className="w-20" />
       {problem && <div className="col-span-full mt-1.5 pb-1.5">{problem}</div>}
     </li>
   );
@@ -380,6 +382,7 @@ function RecipeInMeal({
             <IngredientRow
               ingredient={ingredient}
               key={position}
+              label={ingredientLabel(ingredient, recipe)}
               onGrams={(grams) =>
                 onChange((current) =>
                   MealFilling.withIngredientGrams(
@@ -390,7 +393,6 @@ function RecipeInMeal({
                 )
               }
               onToggleLock={() => toggleLock(ingredient, position)}
-              recipeName={recipe.name}
             />
           ))}
         </ul>
