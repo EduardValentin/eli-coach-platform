@@ -21,11 +21,13 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { FoodLibraryJourney } from "~integration-test-config/food-library-journey";
 import { pageDataIn } from "~integration-test-config/page-data";
 import {
   COACH_SESSION,
   PlatformRig,
 } from "~integration-test-config/platform-rig";
+import { RecipeLibraryJourney } from "~integration-test-config/recipe-library-journey";
 import {
   textNodesOf,
   visibleDocument,
@@ -68,6 +70,8 @@ const sales = new SubscriptionsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
+const foods = new FoodLibraryJourney(rig);
+const recipes = new RecipeLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 const profiles = new ClientProfileJourney(rig);
 
@@ -513,6 +517,43 @@ describe("starting a new version of a client's published program", () => {
     });
   });
 
+  describe("her filled meals", () => {
+    it("freezes the placed recipes and foods on publishing and starts the next draft with them", async () => {
+      // arrange
+      const { mealPlan } = await programs.mealPlanFilledFromLibrary();
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { mealPlan },
+        { mealPlan },
+      ]);
+    });
+
+    it("keeps the placed recipes and foods out of the client's program page and document", async () => {
+      // arrange
+      const { mealPlan, banana, porridge } =
+        await programs.mealPlanFilledFromLibrary();
+      await publishedWithNutrition({ mealPlan });
+
+      // act
+      const page = await programs.openOwnProgram(ANA_CLIENT);
+      const document = await programs.openOwnDocument(ANA_CLIENT);
+
+      // assert
+      expect([page.status, document.status]).toEqual([200, 200]);
+      for (const body of [await page.text(), await document.text()]) {
+        expect(body).not.toContain("filledMeals");
+        expect(body).not.toContain(banana.id);
+        expect(body).not.toContain(porridge.id);
+      }
+    });
+  });
+
   describe("her cycle phases", () => {
     it("freezes her mode, last period and cycle length on publishing and starts the next draft with the calorie changes only", async () => {
       // arrange
@@ -593,6 +634,33 @@ describe("starting a new version of a client's published program", () => {
           },
         },
       ]);
+    });
+
+    it("keeps the food and recipe of a published version from being deleted when the next draft drops them", async () => {
+      // arrange
+      const { banana, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      const [draft] = await programs.draftRowsOf(clientId);
+      await programs.saveOverStoredDraft(clientId, {
+        ...(draft?.content as object),
+        nutrition: { mealPlan: MEAL_PLAN },
+      });
+
+      // act
+      const [food, recipe] = await Promise.allSettled([
+        foods.delete(banana.id),
+        recipes.delete(porridge.id),
+      ]);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { mealPlan },
+        { mealPlan: MEAL_PLAN },
+      ]);
+      expect(food.status).toBe("rejected");
+      expect(recipe.status).toBe("rejected");
     });
 
     it("leaves the published version as it was when her profile turns general afterwards", async () => {

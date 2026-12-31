@@ -7,6 +7,8 @@ import type {
 import type { ClientIdentity } from "./client-identity-port";
 import type { ClientCycle } from "./cycle-phase-targets";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
+import type { VersionNutritionUsage } from "./nutrition-usage-port";
+import { PlacedNutritionIds } from "./placed-nutrition-ids";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
@@ -369,6 +371,19 @@ export class Program {
         programId: this.id,
         versionNumber: draft.versionNumber,
         exerciseIds: ProgramExerciseIds.usedBy(draft.content),
+      }
+    );
+  }
+
+  draftNutritionUsage(coachAccountId: string): VersionNutritionUsage | null {
+    const draft = this.draft();
+
+    return (
+      draft && {
+        coachAccountId,
+        programId: this.id,
+        versionNumber: draft.versionNumber,
+        ...PlacedNutritionIds.usedBy(draft.content),
       }
     );
   }

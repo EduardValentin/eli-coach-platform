@@ -11,12 +11,22 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "./exercise-library-journey";
+import {
+  FoodLibraryJourney,
+  type FoodFields,
+  type FoodRow,
+} from "./food-library-journey";
 import { pageDataIn } from "./page-data";
 import {
   COACH_SESSION,
   type AccountSession,
   type PlatformRig,
 } from "./platform-rig";
+import {
+  RecipeLibraryJourney,
+  type RecipeFields,
+  type RecipeRow,
+} from "./recipe-library-journey";
 import {
   ANA,
   FIRST_PURCHASE,
@@ -153,6 +163,94 @@ export const MEAL_PLAN = {
     { id: "meal-dinner", name: "Family dinner", time: "19:15" },
   ],
 };
+
+export const BANANA: FoodFields = {
+  name: "Banana",
+  category: "carb",
+  icon: "other",
+  kcal: 89,
+  protein: 1.1,
+  carb: 22.8,
+  fat: 0.3,
+  defaultPortionGrams: 120,
+  tagIds: [],
+  allergens: null,
+};
+
+export const OATS: FoodFields = {
+  name: "Oats",
+  category: "carb",
+  icon: "grain",
+  kcal: 389,
+  protein: 16.9,
+  carb: 66.3,
+  fat: 6.9,
+  defaultPortionGrams: 40,
+  tagIds: [],
+  allergens: null,
+};
+
+export function porridgeOf(oatsId: string): RecipeFields {
+  return {
+    name: "Porridge",
+    ingredients: [{ foodId: oatsId, grams: 40, method: "boiled" }],
+    prepMinutes: 5,
+    cookMinutes: 10,
+    instructions: "Simmer the oats.",
+    icon: "pot",
+    tagIds: ["mt-breakfast"],
+  };
+}
+
+/** A library food as the builder copies it into a meal, at its default portion. */
+export function placedFoodOf(food: FoodRow) {
+  return {
+    id: `placed-${food.id}`,
+    kind: "food",
+    foodId: food.id,
+    name: food.name,
+    icon: food.icon,
+    grams: food.defaultPortionGrams,
+    per100g: valuesPer100gOf(food),
+  };
+}
+
+/** A library recipe as the builder copies it into a meal, with the ingredient foods given. */
+export function placedRecipeOf(recipe: RecipeRow, foods: readonly FoodRow[]) {
+  return {
+    id: `placed-${recipe.id}`,
+    kind: "recipe",
+    recipeId: recipe.id,
+    name: recipe.name,
+    icon: recipe.icon,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    instructions: recipe.instructions,
+    ingredients: foods.flatMap((food) =>
+      recipe.ingredients
+        .filter(({ foodId }) => foodId === food.id)
+        .map(({ foodId, grams, method }) => ({
+          foodId,
+          name: food.name,
+          grams,
+          method,
+          per100g: valuesPer100gOf(food),
+        })),
+    ),
+  };
+}
+
+function valuesPer100gOf({ kcal, protein, carb, fat }: FoodRow) {
+  return { kcal, protein, carb, fat };
+}
+
+/** The meals of the day with the items in Monday's breakfast. */
+export function mealPlanFilledWith(items: readonly unknown[]) {
+  return {
+    ...MEAL_PLAN,
+    filledMeals: [{ day: "mon", mealId: "meal-breakfast", items }],
+  };
+}
 
 /** The beginner plan with her words in the header and on the Foundation block. */
 export function beginnerPlanWith(exerciseId: string, words: VersionWords) {
@@ -586,12 +684,16 @@ function programVersionStartAddress(clientId: string): string {
  */
 export class TrainingProgramsJourney {
   private readonly library: ExerciseLibraryJourney;
+  private readonly foods: FoodLibraryJourney;
+  private readonly recipes: RecipeLibraryJourney;
 
   constructor(
     private readonly rig: PlatformRig,
     private readonly onboarding: ClientOnboardingJourney,
   ) {
     this.library = new ExerciseLibraryJourney(rig);
+    this.foods = new FoodLibraryJourney(rig);
+    this.recipes = new RecipeLibraryJourney(rig);
   }
 
   /** Her client id: approved, purchase made, a draft version 1 that passes every publish rule, nothing published. */
@@ -609,6 +711,26 @@ export class TrainingProgramsJourney {
     await this.saveOverStoredDraft(clientId, filledPlan(squat.id));
 
     return clientId;
+  }
+
+  /** A banana, and a porridge made of oats, stored in the coach's library, and the meals of the day with both placed in Monday's breakfast. */
+  async mealPlanFilledFromLibrary() {
+    const banana = await this.foods.createAccepted(COACH_SESSION, BANANA);
+    const oats = await this.foods.createAccepted(COACH_SESSION, OATS);
+    const porridge = await this.recipes.createAccepted(
+      COACH_SESSION,
+      porridgeOf(oats.id),
+    );
+
+    return {
+      banana,
+      oats,
+      porridge,
+      mealPlan: mealPlanFilledWith([
+        placedFoodOf(banana),
+        placedRecipeOf(porridge, [oats]),
+      ]),
+    };
   }
 
   /** The coach's publish request for her stored draft, at the server's clock, whatever it answers. */

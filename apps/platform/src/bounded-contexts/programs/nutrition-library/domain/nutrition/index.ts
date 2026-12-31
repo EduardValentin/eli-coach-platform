@@ -51,6 +51,11 @@ export {
 } from "./food-listing";
 export { ListFoodsUseCase } from "./list-foods-use-case";
 export {
+  ListPlaceableNutritionUseCase,
+  type ListPlaceableNutritionResult,
+  type PlaceableRecipeEntry,
+} from "./list-placeable-nutrition-use-case";
+export {
   ListRecipesUseCase,
   type ListRecipesResult,
 } from "./list-recipes-use-case";
@@ -81,9 +86,17 @@ export {
 } from "./nutrition";
 export { type NutritionLibraryIncidentsPort } from "./nutrition-library-incidents-port";
 export {
+  NutritionOwnership,
+  type NutritionOwnershipQuestion,
+} from "./nutrition-ownership";
+export {
   type NutritionTag,
   type NutritionTagsPort,
 } from "./nutrition-tags-port";
+export {
+  type NutritionUsagePort,
+  type VersionNutritionUsage,
+} from "./nutrition-usage-port";
 export {
   OpenRecipePhotoUseCase,
   type OpenRecipePhotoResult,
@@ -98,6 +111,7 @@ export {
   type RecipeSaveProblems,
 } from "./recipe-draft";
 export { type RecipeIdsPort } from "./recipe-ids-port";
+export { RecipeLibraryReading } from "./recipe-library-reading";
 export {
   type RecipeAddition,
   type RecipeLibraryPort,
@@ -132,6 +146,7 @@ export {
   type RecipePhotoStorePort,
 } from "./recipe-photo-store-port";
 export { type RecipePhotoViewer } from "./recipe-photo-viewer";
+export { RecordNutritionUsageUseCase } from "./record-nutrition-usage-use-case";
 export {
   StartRecipeUseCase,
   type StartRecipeResult,

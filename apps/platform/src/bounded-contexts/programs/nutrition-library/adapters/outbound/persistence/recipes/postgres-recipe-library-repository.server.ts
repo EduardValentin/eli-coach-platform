@@ -19,6 +19,7 @@ import {
   asc,
   eq,
   getTableColumns,
+  inArray,
   isNull,
   ne,
   sql,
@@ -73,6 +74,25 @@ export class PostgresRecipeLibraryRepository implements RecipeLibraryPort {
       .limit(1);
 
     return row ? this.recipeOf(row) : null;
+  }
+
+  async ownedIdsAmong(
+    ownerAccountId: string,
+    recipeIds: readonly string[],
+  ): Promise<string[]> {
+    if (recipeIds.length === 0) return [];
+
+    const rows = await this.executor
+      .select({ id: recipesTable.id })
+      .from(recipesTable)
+      .where(
+        and(
+          inArray(recipesTable.id, [...recipeIds]),
+          eq(recipesTable.ownerAccountId, ownerAccountId),
+        ),
+      );
+
+    return rows.map(({ id }) => id);
   }
 
   async add(recipe: Recipe): Promise<RecipeAddition> {

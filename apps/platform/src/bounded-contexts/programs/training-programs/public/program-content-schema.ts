@@ -198,10 +198,57 @@ const dailyTargetsSchema = z.strictObject({
   }),
 });
 
+const foodValuesPer100gSchema = z.strictObject({
+  kcal: z.number(),
+  protein: z.number(),
+  carb: z.number(),
+  fat: z.number(),
+});
+
+const placedItemSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    id: z.string(),
+    kind: z.literal("recipe"),
+    recipeId: z.string(),
+    name: z.string(),
+    icon: z.string().nullable(),
+    prepMinutes: z.number(),
+    cookMinutes: z.number(),
+    instructions: z.string(),
+    ingredients: z.array(
+      z.strictObject({
+        foodId: z.string(),
+        name: z.string(),
+        grams: z.number(),
+        method: z.string(),
+        per100g: foodValuesPer100gSchema,
+      }),
+    ),
+  }),
+  z.strictObject({
+    id: z.string(),
+    kind: z.literal("food"),
+    foodId: z.string(),
+    name: z.string(),
+    icon: z.string(),
+    grams: z.number(),
+    per100g: foodValuesPer100gSchema,
+  }),
+]);
+
 const mealPlanSchema = z.strictObject({
   meals: z.array(
     z.strictObject({ id: z.string(), name: z.string(), time: z.string() }),
   ),
+  filledMeals: z
+    .array(
+      z.strictObject({
+        day: z.enum(WEEKDAYS),
+        mealId: z.string(),
+        items: z.array(placedItemSchema),
+      }),
+    )
+    .optional(),
 });
 
 const cyclePhasesSchema = z.strictObject({

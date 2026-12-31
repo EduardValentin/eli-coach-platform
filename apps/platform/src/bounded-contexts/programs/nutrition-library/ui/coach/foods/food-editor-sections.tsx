@@ -35,7 +35,7 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
-import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
+import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import {
   TAG_FAMILY_APPEARANCE,
   TAG_FAMILY_LABELS,

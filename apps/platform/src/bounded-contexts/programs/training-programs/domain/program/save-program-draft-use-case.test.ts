@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { withFilledLunch } from "~test-support/placed-nutrition";
+
 import type { ClientIdentity } from "./client-identity-port";
 import type {
   ExerciseUsagePort,
   VersionExerciseUsage,
 } from "./exercise-usage-port";
 import type { LibraryExercise } from "./library-exercise";
+import type {
+  NutritionUsagePort,
+  VersionNutritionUsage,
+} from "./nutrition-usage-port";
 import { Program } from "./program";
 import type { ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
@@ -143,6 +149,14 @@ function filledContent(): ProgramContent {
   };
 }
 
+class InMemoryNutritionUsageAdapter implements NutritionUsagePort {
+  readonly recorded: VersionNutritionUsage[] = [];
+
+  async recordVersionUsage(usage: VersionNutritionUsage): Promise<void> {
+    this.recorded.push(usage);
+  }
+}
+
 class InMemoryExerciseUsageAdapter implements ExerciseUsagePort {
   readonly recorded: VersionExerciseUsage[] = [];
 
@@ -170,6 +184,8 @@ type Arrangement = {
   programs?: Program[];
   storeOutcome?: DraftSaveOutcome;
   libraryExercises?: LibraryExercise[];
+  ownedFoodIds?: string[];
+  ownedRecipeIds?: string[];
 };
 
 function saveDraft({
@@ -177,6 +193,8 @@ function saveDraft({
   programs = [anasProgram([DRAFT_VERSION])],
   storeOutcome = "saved",
   libraryExercises = HER_LIBRARY,
+  ownedFoodIds = ["banana", "oats"],
+  ownedRecipeIds = ["porridge"],
 }: Arrangement = {}) {
   const writes: DraftWrite[] = [];
   const libraryExercisesPort = {
@@ -184,6 +202,7 @@ function saveDraft({
     listUsedByProgram: vi.fn(async () => []),
   };
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
+  const inMemoryNutritionUsageAdapter = new InMemoryNutritionUsageAdapter();
   const saveProgramDraftUseCase = new SaveProgramDraftUseCase({
     clientIdentityPort: {
       find: async (clientId) =>
@@ -199,7 +218,14 @@ function saveDraft({
       },
     },
     libraryExercisesPort,
+    placeableNutritionPort: {
+      ownsAll: async ({ coachAccountId, foodIds, recipeIds }) =>
+        coachAccountId === COACH_ACCOUNT_ID &&
+        foodIds.every((id) => ownedFoodIds.includes(id)) &&
+        recipeIds.every((id) => ownedRecipeIds.includes(id)),
+    },
     exerciseUsagePort: inMemoryExerciseUsageAdapter,
+    nutritionUsagePort: inMemoryNutritionUsageAdapter,
     clockPort: { now: () => NOW },
   });
 
@@ -208,6 +234,7 @@ function saveDraft({
     writes,
     libraryExercisesPort,
     inMemoryExerciseUsageAdapter,
+    inMemoryNutritionUsageAdapter,
   };
 }
 
@@ -275,11 +302,11 @@ describe("SaveProgramDraftUseCase", () => {
 
   it("answers that the draft changed elsewhere when the store holds a newer copy, recording nothing", async () => {
     // arrange
-    const { saveProgramDraftUseCase, inMemoryExerciseUsageAdapter } = saveDraft(
-      {
-        storeOutcome: "changed-elsewhere",
-      },
-    );
+    const {
+      saveProgramDraftUseCase,
+      inMemoryExerciseUsageAdapter,
+      inMemoryNutritionUsageAdapter,
+    } = saveDraft({ storeOutcome: "changed-elsewhere" });
 
     // act
     const result = await saveProgramDraftUseCase.execute({
@@ -290,6 +317,7 @@ describe("SaveProgramDraftUseCase", () => {
     // assert
     expect(result).toEqual({ status: "changed-elsewhere" });
     expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([]);
   });
 
   it("records, for the coach, every exercise the saved draft uses under its version number, archived ones of hers included", async () => {
@@ -371,6 +399,83 @@ describe("SaveProgramDraftUseCase", () => {
       expect(result).toEqual({ status: "not-well-formed" });
       expect(writes).toEqual([]);
       expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+    },
+  );
+
+  it("records, for the coach, the foods and recipes the saved draft places, a placed recipe's ingredients included", async () => {
+    // arrange
+    const { saveProgramDraftUseCase, writes, inMemoryNutritionUsageAdapter } =
+      saveDraft();
+    const content = withFilledLunch(EDITED_CONTENT);
+
+    // act
+    const result = await saveProgramDraftUseCase.execute({
+      ...COMMAND,
+      content,
+    });
+
+    // assert
+    expect(result).toMatchObject({ status: "saved" });
+    expect(writes.map(({ program }) => program.draft()?.content)).toEqual([
+      content,
+    ]);
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "program-1",
+        versionNumber: 1,
+        foodIds: ["banana", "oats"],
+        recipeIds: ["porridge"],
+      },
+    ]);
+  });
+
+  it("records no food and no recipe when the saved draft has no filled meal", async () => {
+    // arrange
+    const { saveProgramDraftUseCase, inMemoryNutritionUsageAdapter } =
+      saveDraft();
+
+    // act
+    await saveProgramDraftUseCase.execute(COMMAND);
+
+    // assert
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "program-1",
+        versionNumber: 1,
+        foodIds: [],
+        recipeIds: [],
+      },
+    ]);
+  });
+
+  it.each([
+    ["a placed food", { ownedFoodIds: ["oats"] }],
+    ["a placed recipe's ingredient", { ownedFoodIds: ["banana"] }],
+    ["a placed recipe", { ownedRecipeIds: [] }],
+  ])(
+    "refuses content naming %s she does not own as not well formed, writing and recording nothing",
+    async (_case, owned) => {
+      // arrange
+      const {
+        saveProgramDraftUseCase,
+        writes,
+        inMemoryExerciseUsageAdapter,
+        inMemoryNutritionUsageAdapter,
+      } = saveDraft(owned);
+
+      // act
+      const result = await saveProgramDraftUseCase.execute({
+        ...COMMAND,
+        content: withFilledLunch(EDITED_CONTENT),
+      });
+
+      // assert
+      expect(result).toEqual({ status: "not-well-formed" });
+      expect(writes).toEqual([]);
+      expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+      expect(inMemoryNutritionUsageAdapter.recorded).toEqual([]);
     },
   );
 

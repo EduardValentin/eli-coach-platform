@@ -4,6 +4,7 @@ import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { ExerciseUsagePort } from "./exercise-usage-port";
 import type { LibraryExercisesPort } from "./library-exercises-port";
+import type { NutritionUsagePort } from "./nutrition-usage-port";
 import { Program } from "./program";
 import type { ProgramIdsPort } from "./program-ids-port";
 import {
@@ -40,6 +41,7 @@ type StartProgramUseCaseOptions = {
   clientCoachingPort: ClientCoachingPort;
   libraryExercisesPort: LibraryExercisesPort;
   exerciseUsagePort: ExerciseUsagePort;
+  nutritionUsagePort: NutritionUsagePort;
   programIdsPort: ProgramIdsPort;
   clockPort: ClockPort;
 };
@@ -92,6 +94,7 @@ export class StartProgramUseCase {
       clientCoachingPort,
       libraryExercisesPort,
       exerciseUsagePort,
+      nutritionUsagePort,
       programIdsPort,
       clockPort,
     } = this.options;
@@ -117,6 +120,12 @@ export class StartProgramUseCase {
 
     if (usage) {
       await exerciseUsagePort.recordVersionUsage(usage);
+    }
+
+    const nutritionUsage = program.draftNutritionUsage(command.coachAccountId);
+
+    if (nutritionUsage) {
+      await nutritionUsagePort.recordVersionUsage(nutritionUsage);
     }
 
     await clientCoachingPort.saveEquipment({

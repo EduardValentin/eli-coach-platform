@@ -129,7 +129,7 @@ type DraftRefusal = (typeof PROGRAM_DRAFT_REFUSALS)[number];
 
 const PROGRAM_SETUP_REQUEST_MAX_BYTES = 16 * 1024;
 
-const PROGRAM_DRAFT_REQUEST_MAX_BYTES = 1024 * 1024;
+const PROGRAM_DRAFT_REQUEST_MAX_BYTES = 4 * 1024 * 1024;
 
 const PROGRAM_PUBLICATION_REQUEST_MAX_BYTES = 1024;
 
@@ -393,6 +393,7 @@ export class CoachProgramController {
           updatedAt: draft.updatedAt.toISOString(),
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
+          nutritionLibrary: reading.nutritionLibrary,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),

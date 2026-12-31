@@ -1,15 +1,23 @@
 import { Plus, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { cn } from "~/shared/design-system/lib";
 import { Button } from "~/shared/design-system/primitives";
 
 import {
+  MealFilling,
   MealPlanEditing,
   MOST_MEALS,
   type Meal,
   type MealPlan,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import {
   SidePanelFrame,
   SidePanelTitle,
@@ -33,6 +41,8 @@ const CONTROL_SELECTORS = {
   name: "input",
   time: '[role="combobox"]',
   remove: 'button:not([role="combobox"])',
+  removalQuestion: '[role="group"]',
+  cancelRemoval: "[data-cancel-removal]",
 };
 
 type MealsPanelProps = {
@@ -43,9 +53,65 @@ type MealsPanelProps = {
 };
 
 type RefusedTime = { mealId: string; time: string };
+type AskedRemoval = { mealId: string };
 
 function placeOf({ meals }: MealPlan, mealId: string): number {
   return meals.findIndex((meal) => meal.id === mealId);
+}
+
+type MealRemovalQuestionProps = {
+  meal: Meal;
+  daysLosingFood: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+function MealRemovalQuestion({
+  meal,
+  daysLosingFood,
+  onConfirm,
+  onCancel,
+}: MealRemovalQuestionProps) {
+  const questionId = useId();
+  const consequenceId = useId();
+
+  return (
+    <div
+      aria-describedby={consequenceId}
+      aria-labelledby={questionId}
+      className="rounded-control border border-border-default bg-surface-quiet p-4"
+      role="group"
+    >
+      <p
+        className="text-sm font-semibold wrap-anywhere text-text-primary"
+        id={questionId}
+      >
+        {`Remove ${meal.name}?`}
+      </p>
+      <p className="mt-1 text-sm text-text-secondary" id={consequenceId}>
+        {`The food it holds on ${counted(daysLosingFood, "day")} is removed too.`}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          onClick={onConfirm}
+          size="sm"
+          variant="destructive"
+          width="full-below-sm"
+        >
+          Remove meal
+        </Button>
+        <Button
+          data-cancel-removal
+          onClick={onCancel}
+          size="sm"
+          variant="outline"
+          width="full-below-sm"
+        >
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function MealsPanel({
@@ -55,12 +121,14 @@ export function MealsPanel({
   presentation,
 }: MealsPanelProps) {
   const [refusedTime, setRefusedTime] = useState<RefusedTime | null>(null);
+  const [askedRemoval, setAskedRemoval] = useState<AskedRemoval | null>(null);
   const announceOnPage = useEditorAnnouncer();
   const drawerAnnouncement = useAnnouncement();
   const focusLater = usePendingFocus();
   const headingId = useId();
   const title = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLUListElement>(null);
+  const returningToRemove = useRef(false);
   const { meals } = mealPlan;
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
@@ -124,11 +192,45 @@ export function MealsPanel({
   function remove(meal: Meal) {
     const place = placeOf(mealPlan, meal.id);
     const neighbour = meals[place + 1] ?? meals[place - 1];
+    setAskedRemoval(null);
     onChange((current) => MealPlanEditing.without(current, meal.id));
     focusLater(() =>
       controlOf(neighbour.id, meals.length > 2 ? "remove" : "name"),
     );
     announce(`${meal.name} removed`);
+  }
+
+  function askOrRemove(meal: Meal) {
+    if (MealFilling.daysHolding(mealPlan, meal.id).length === 0) {
+      remove(meal);
+
+      return;
+    }
+    setAskedRemoval({ mealId: meal.id });
+    focusLater(() => {
+      controlOf(meal.id, "removalQuestion")?.scrollIntoView({
+        block: "nearest",
+      });
+
+      return controlOf(meal.id, "cancelRemoval");
+    });
+  }
+
+  function keepMeal({ mealId }: AskedRemoval) {
+    setAskedRemoval(null);
+    focusLater(() => {
+      returningToRemove.current = true;
+      const button = controlOf(mealId, "remove");
+      button?.focus();
+      returningToRemove.current = false;
+
+      return button;
+    });
+  }
+
+  // The button's hint opens on focus and would take the Escape meant for the drawer.
+  function keepHintClosedOnReturn(event: FocusEvent<HTMLButtonElement>) {
+    if (returningToRemove.current) event.preventDefault();
   }
 
   // A press on the drawer's backdrop closes it before the field loses focus, which is what saves a name.
@@ -140,19 +242,34 @@ export function MealsPanel({
     onClose();
   }
 
-  function keepOpenForHalfTypedName(event: KeyboardEvent) {
-    const field = event.target;
-    if (!(field instanceof HTMLInputElement)) return;
+  function isHalfTypedName(field: EventTarget | null): boolean {
+    if (!(field instanceof HTMLInputElement)) return false;
     const mealId = field.closest<HTMLElement>("[data-meal-id]")?.dataset.mealId;
     const meal = meals.find((other) => other.id === mealId);
-    if (meal && field.value !== meal.name) event.preventDefault();
+
+    return meal !== undefined && field.value !== meal.name;
+  }
+
+  function keepDrawerOpenForUnfinishedWork(event: globalThis.KeyboardEvent) {
+    if (isHalfTypedName(event.target)) {
+      event.preventDefault();
+    } else if (askedRemoval) {
+      event.preventDefault();
+      keepMeal(askedRemoval);
+    }
+  }
+
+  // The drawer and an open time list answer Escape first and mark it handled.
+  function closeQuestionOnEscape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (askedRemoval && !isHalfTypedName(event.target)) keepMeal(askedRemoval);
   }
 
   return (
     <SidePanelFrame
       headingId={headingId}
       onClose={close}
-      onDrawerEscapeKeyDown={keepOpenForHalfTypedName}
+      onDrawerEscapeKeyDown={keepDrawerOpenForUnfinishedWork}
       onDrawerOpenAutoFocus={(event) => {
         event.preventDefault();
         title.current?.focus();
@@ -183,7 +300,11 @@ export function MealsPanel({
           </Button>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5"
+        onKeyDown={closeQuestionOnEscape}
+        role="presentation"
+      >
         <div
           aria-hidden="true"
           className={cn(MEAL_COLUMNS_CLASS, "text-sm text-text-secondary")}
@@ -197,13 +318,26 @@ export function MealsPanel({
               key={meal.id}
               meal={meal}
               onOpenTimes={() => forgetRefusedTime(meal.id)}
-              onRemove={meals.length > 1 ? () => remove(meal) : undefined}
+              onRemove={meals.length > 1 ? () => askOrRemove(meal) : undefined}
+              onRemoveFocus={keepHintClosedOnReturn}
               onRename={(name) =>
                 onChange((current) =>
                   MealPlanEditing.renamed(current, meal.id, name),
                 )
               }
               onRetime={(time) => retime(meal, time)}
+              removalQuestion={
+                askedRemoval?.mealId === meal.id && (
+                  <MealRemovalQuestion
+                    daysLosingFood={
+                      MealFilling.daysHolding(mealPlan, meal.id).length
+                    }
+                    meal={meal}
+                    onCancel={() => keepMeal(askedRemoval)}
+                    onConfirm={() => remove(meal)}
+                  />
+                )
+              }
               takenBy={
                 refusedTime?.mealId === meal.id
                   ? (refusedTimeTakenBy ?? undefined)

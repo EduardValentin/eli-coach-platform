@@ -188,6 +188,24 @@ const STRENGTH_CLIENTS = {
   constant: -150,
 };
 
+const NUTRITION_LIBRARY = {
+  foods: [
+    {
+      foodId: "banana",
+      name: "Banana",
+      category: "carb",
+      icon: "fruit",
+      kcal: 89,
+      protein: 1.1,
+      carb: 22.8,
+      fat: 0.3,
+      defaultPortionGrams: 120,
+    },
+  ],
+  recipes: [],
+  mealTimeTags: [{ id: "mt-breakfast", label: "Breakfast" }],
+};
+
 const DRAFT_READING: ProgramDraftReading = {
   status: "draft",
   client: ANA,
@@ -209,6 +227,7 @@ const DRAFT_READING: ProgramDraftReading = {
     language: "ro",
   },
   libraryExercises: [WALKING],
+  nutritionLibrary: NUTRITION_LIBRARY,
   coachingFacts: {
     goal: "Build muscle",
     level: "intermediate",
@@ -1085,6 +1104,7 @@ describe("CoachProgramController loadDraft", () => {
         language: "ro",
       },
       libraryExercises: [WALKING],
+      nutritionLibrary: NUTRITION_LIBRARY,
       clientProfile: {
         goal: "Build muscle",
         equipment: ["Dumbbells"],

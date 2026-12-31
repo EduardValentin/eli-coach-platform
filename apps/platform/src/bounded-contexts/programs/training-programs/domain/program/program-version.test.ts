@@ -561,6 +561,15 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
       },
     ],
     [
+      "a filled meal that holds no items",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [{ day: "mon", mealId: "meal-1", items: [] }],
+        },
+      },
+    ],
+    [
       "meals that break a rule beside daily targets that add up",
       { dailyTargets: targetsAtTenBelow(), mealPlan: { meals: [] } },
     ],

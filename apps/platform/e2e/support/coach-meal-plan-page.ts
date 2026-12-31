@@ -40,7 +40,7 @@ export class CoachMealPlanPage {
 
   async expectWeek(columns: readonly string[]): Promise<void> {
     await expect(
-      this.page.getByRole("columnheader").filter({ hasNotText: "Day" }),
+      this.page.getByRole("columnheader").filter({ hasText: /\d{2}:\d{2}/ }),
     ).toHaveText(columns.map((column) => new RegExp(column)));
     await expect(this.page.getByRole("rowheader")).toHaveCount(7);
   }
@@ -94,5 +94,80 @@ export class CoachMealPlanPage {
   async expectDrawerClosedWithFocusOnToggle(): Promise<void> {
     await expect(this.drawer).toHaveCount(0);
     await expect(this.panelToggle).toBeFocused();
+  }
+
+  private cell(day: string, meal: string): Locator {
+    return this.page.getByRole("button", {
+      name: new RegExp(`^${day}, ${meal}[:,]`),
+    });
+  }
+
+  private get picker() {
+    return {
+      tab: (name: "Recipes" | "Foods") =>
+        this.page.getByRole("tab", { name, exact: true }),
+      add: (item: string) =>
+        this.page.getByRole("button", { name: `Add ${item}`, exact: true }),
+    };
+  }
+
+  async openMeal(day: string, meal: string): Promise<void> {
+    await this.cell(day, meal).click();
+  }
+
+  async addRecipe(recipe: string): Promise<void> {
+    await this.picker.add(recipe).click();
+  }
+
+  async addFoodFromMeal(food: string, grams: number): Promise<void> {
+    await this.page
+      .getByRole("button", { name: "Add recipe or food", exact: true })
+      .click();
+    await this.picker.tab("Foods").click();
+    await this.picker.add(food).click();
+    await this.page
+      .getByRole("textbox", { name: `Grams of ${food}`, exact: true })
+      .fill(String(grams));
+    await this.page
+      .getByRole("button", { name: "Add food", exact: true })
+      .click();
+  }
+
+  async expectMealHolds(
+    meal: { day: string; name: string },
+    holding: string,
+  ): Promise<void> {
+    await expect(this.cell(meal.day, meal.name)).toHaveAccessibleName(
+      `${meal.day}, ${meal.name}: ${holding}`,
+    );
+  }
+
+  async expectMealEmpty(day: string, meal: string): Promise<void> {
+    await expect(this.cell(day, meal)).toHaveAccessibleName(
+      `${day}, ${meal}, empty, add recipe or food`,
+    );
+  }
+
+  async confirmMealRemoval(meal: string, consequence: string): Promise<void> {
+    const question = this.page.getByRole("group", {
+      name: `Remove ${meal}?`,
+      exact: true,
+    });
+
+    await expect(question).toContainText(consequence);
+    await question.getByRole("button", { name: "Remove meal" }).click();
+    await expect(question).toHaveCount(0);
+  }
+
+  async closeDrawerWithEscape(): Promise<void> {
+    await this.page.keyboard.press("Escape");
+  }
+
+  async expectMealDrawerClosedWithFocusOn(
+    day: string,
+    meal: string,
+  ): Promise<void> {
+    await expect(this.page.getByRole("dialog")).toHaveCount(0);
+    await expect(this.cell(day, meal)).toBeFocused();
   }
 }

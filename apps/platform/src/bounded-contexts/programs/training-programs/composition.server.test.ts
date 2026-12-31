@@ -283,6 +283,15 @@ function createHandles() {
     exerciseUsageFacade: {
       recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),
     },
+    placeableNutritionFacade: {
+      listPlaceable: vi
+        .fn()
+        .mockResolvedValue({ foods: [], recipes: [], mealTimeTags: [] }),
+      ownsAll: vi.fn().mockResolvedValue(true),
+    },
+    nutritionUsageFacade: {
+      recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),
+    },
     exerciseVideosFacade: {
       openVideo: vi.fn().mockResolvedValue({ status: "not-found" }),
     },

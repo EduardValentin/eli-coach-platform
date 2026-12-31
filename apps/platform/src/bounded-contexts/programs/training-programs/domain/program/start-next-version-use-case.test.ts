@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import { withFilledLunch } from "~test-support/placed-nutrition";
+
 import type { ClientIdentity } from "./client-identity-port";
 import type {
   ExerciseUsagePort,
   VersionExerciseUsage,
 } from "./exercise-usage-port";
+import type {
+  NutritionUsagePort,
+  VersionNutritionUsage,
+} from "./nutrition-usage-port";
 import { Program } from "./program";
 import type { ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
@@ -59,6 +65,14 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
   });
 }
 
+class InMemoryNutritionUsageAdapter implements NutritionUsagePort {
+  readonly recorded: VersionNutritionUsage[] = [];
+
+  async recordVersionUsage(usage: VersionNutritionUsage): Promise<void> {
+    this.recorded.push(usage);
+  }
+}
+
 class InMemoryExerciseUsageAdapter implements ExerciseUsagePort {
   readonly recorded: VersionExerciseUsage[] = [];
 
@@ -82,6 +96,7 @@ function startNextVersion({
 }: Arrangement = {}) {
   const added: Program[] = [];
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
+  const inMemoryNutritionUsageAdapter = new InMemoryNutritionUsageAdapter();
   const startNextVersionUseCase = new StartNextVersionUseCase({
     clientIdentityPort: {
       find: async (clientId) =>
@@ -98,10 +113,16 @@ function startNextVersion({
       },
     },
     exerciseUsagePort: inMemoryExerciseUsageAdapter,
+    nutritionUsagePort: inMemoryNutritionUsageAdapter,
     clockPort: { now: () => NOW },
   });
 
-  return { startNextVersionUseCase, added, inMemoryExerciseUsageAdapter };
+  return {
+    startNextVersionUseCase,
+    added,
+    inMemoryExerciseUsageAdapter,
+    inMemoryNutritionUsageAdapter,
+  };
 }
 
 const COMMAND = { clientId: CLIENT_ID, coachAccountId: COACH_ACCOUNT_ID };
@@ -132,6 +153,30 @@ describe("StartNextVersionUseCase", () => {
         programId: "program-1",
         versionNumber: 2,
         exerciseIds: [],
+      },
+    ]);
+  });
+
+  it("carries the published version's filled meals into the draft and records what they place under its number", async () => {
+    // arrange
+    const content = withFilledLunch(CONTENT);
+    const { startNextVersionUseCase, added, inMemoryNutritionUsageAdapter } =
+      startNextVersion({
+        programs: [anasProgram([{ ...version(1, "published"), content }])],
+      });
+
+    // act
+    await startNextVersionUseCase.execute(COMMAND);
+
+    // assert
+    expect(added.map((program) => program.draft()?.content)).toEqual([content]);
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "program-1",
+        versionNumber: 2,
+        foodIds: ["banana", "oats"],
+        recipeIds: ["porridge"],
       },
     ]);
   });
@@ -189,8 +234,12 @@ describe("StartNextVersionUseCase", () => {
 
   it("continues the draft another request added first and records no usage", async () => {
     // arrange
-    const { startNextVersionUseCase, added, inMemoryExerciseUsageAdapter } =
-      startNextVersion({ addition: "draft-exists" });
+    const {
+      startNextVersionUseCase,
+      added,
+      inMemoryExerciseUsageAdapter,
+      inMemoryNutritionUsageAdapter,
+    } = startNextVersion({ addition: "draft-exists" });
 
     // act
     const result = await startNextVersionUseCase.execute(COMMAND);
@@ -199,6 +248,7 @@ describe("StartNextVersionUseCase", () => {
     expect(result).toEqual({ status: "continued" });
     expect(added).toHaveLength(1);
     expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([]);
   });
 
   it.each([

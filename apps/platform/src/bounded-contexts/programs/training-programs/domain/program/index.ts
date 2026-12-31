@@ -132,6 +132,18 @@ export {
 } from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
+  MealFilling,
+  MOST_GRAMS,
+  MOST_ITEMS_IN_A_MEAL,
+  type FilledMeal,
+  type FoodValuesPer100g,
+  type MealSlot,
+  type PlacedFood,
+  type PlacedIngredient,
+  type PlacedItem,
+  type PlacedRecipe,
+} from "./meal-filling";
+export {
   LONGEST_MEAL_NAME,
   MEAL_TIMES,
   MealPlanEditing,
@@ -140,6 +152,10 @@ export {
   type MealPlan,
 } from "./meal-plan";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
+export {
+  type NutritionUsagePort,
+  type VersionNutritionUsage,
+} from "./nutrition-usage-port";
 export { type OwnClientPort } from "./own-client-port";
 export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
 export {
@@ -166,6 +182,14 @@ export {
   type CardioLibraryTarget,
   type LibraryTarget,
 } from "./library-target";
+export {
+  type MealTimeTag,
+  type NutritionOwnershipQuestion,
+  type PlaceableFood,
+  type PlaceableNutrition,
+  type PlaceableNutritionPort,
+  type PlaceableRecipe,
+} from "./placeable-nutrition-port";
 export { PlanCalendar } from "./plan-calendar";
 export {
   PlanUnderWay,

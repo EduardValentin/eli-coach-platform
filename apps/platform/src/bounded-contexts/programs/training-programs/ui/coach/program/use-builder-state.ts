@@ -23,6 +23,7 @@ import {
   type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
+  type MealSlot,
   type PlaceRefusal,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -206,6 +207,12 @@ export function useBuilderState(view: DraftView) {
   );
   const mealPlanOf = ({ content }: BuilderDraft) =>
     content.nutrition?.mealPlan ?? suggestedMealPlan;
+  const mealPlan = mealPlanOf(draft);
+  const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
+  const openMealExists = mealPlan.meals.some(
+    (meal) => meal.id === openMeal?.mealId,
+  );
+  if (openMeal && !openMealExists) setOpenMeal(null);
   // A builder that opened by default stays where it is when a restore brings
   // back the block she is in.
   const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
@@ -374,8 +381,12 @@ export function useBuilderState(view: DraftView) {
     updateBlocks,
     updateDailyTargets,
     updateCyclePhases,
-    mealPlan: mealPlanOf(draft),
+    mealPlan,
     updateMealPlan,
+    nutritionLibrary: view.nutritionLibrary,
+    openMeal,
+    openMealAt: (slot: MealSlot) => setOpenMeal(slot),
+    closeMeal: () => setOpenMeal(null),
     changeSettings,
     replaceBlock,
     addBlock,

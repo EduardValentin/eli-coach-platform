@@ -229,6 +229,40 @@ export const recipeTagsTable = appSchema.table(
   ],
 );
 
+export const foodProgramUsagesTable = appSchema.table(
+  "food_program_usages",
+  {
+    foodId: uuid("food_id")
+      .notNull()
+      .references(() => foodsTable.id),
+    programId: uuid("program_id").notNull(),
+    versionNumber: integer("version_number").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.programId, table.versionNumber, table.foodId],
+    }),
+    index("food_program_usages_food_idx").on(table.foodId),
+  ],
+);
+
+export const recipeProgramUsagesTable = appSchema.table(
+  "recipe_program_usages",
+  {
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipesTable.id),
+    programId: uuid("program_id").notNull(),
+    versionNumber: integer("version_number").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.programId, table.versionNumber, table.recipeId],
+    }),
+    index("recipe_program_usages_recipe_idx").on(table.recipeId),
+  ],
+);
+
 function quotedList(values: readonly string[]): SQL {
   return sql.raw(values.map((value) => `'${value}'`).join(", "));
 }

@@ -4,8 +4,8 @@ import { FOOD_CATEGORIES, type FoodCategory } from "./nutrition";
 
 export type FoodListingItem = Pick<
   FoodSnapshot,
-  "name" | "category" | "kcal" | "protein" | "carb" | "fat"
->;
+  "name" | "kcal" | "protein" | "carb" | "fat"
+> & { category: string };
 
 type FoodSelectionInput = {
   categories: readonly string[];
@@ -86,7 +86,7 @@ export class FoodSelection {
   private matchesCategories(item: FoodListingItem): boolean {
     return (
       this.fields.categories.length === 0 ||
-      this.fields.categories.includes(item.category)
+      this.fields.categories.some((category) => category === item.category)
     );
   }
 }

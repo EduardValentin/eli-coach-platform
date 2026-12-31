@@ -25,7 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderButton(tone?: "default" | "muted") {
+function renderButton(tone?: "default" | "muted" | "brand") {
   render(
     <IconActionButton
       hint="Edit this text"
@@ -74,6 +74,15 @@ describe("IconActionButton", () => {
 
     // assert
     expect(button).toHaveClass("text-text-secondary");
+    expect(button).not.toHaveClass("text-text-label");
+  });
+
+  it("renders the ghost-brand button variant in the brand tone", () => {
+    // arrange, act
+    const button = renderButton("brand");
+
+    // assert
+    expect(button).toHaveClass("text-brand-primary");
     expect(button).not.toHaveClass("text-text-label");
   });
 });

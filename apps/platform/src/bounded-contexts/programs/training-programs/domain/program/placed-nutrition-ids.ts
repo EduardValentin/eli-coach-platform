@@ -1,0 +1,26 @@
+import type { ProgramContent } from "./program-content";
+
+/** The library foods and recipes one content's meals were copied from, the foods inside placed recipes included. */
+export class PlacedNutritionIds {
+  static usedBy(content: ProgramContent): {
+    foodIds: string[];
+    recipeIds: string[];
+  } {
+    const items = (content.nutrition?.mealPlan?.filledMeals ?? []).flatMap(
+      (filled) => filled.items,
+    );
+    const foodIds = items.flatMap((item) =>
+      item.kind === "food"
+        ? [item.foodId]
+        : item.ingredients.map((ingredient) => ingredient.foodId),
+    );
+    const recipeIds = items.flatMap((item) =>
+      item.kind === "recipe" ? [item.recipeId] : [],
+    );
+
+    return {
+      foodIds: [...new Set(foodIds)],
+      recipeIds: [...new Set(recipeIds)],
+    };
+  }
+}

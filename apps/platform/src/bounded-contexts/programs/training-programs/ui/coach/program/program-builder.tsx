@@ -39,6 +39,8 @@ import {
   type BlockType,
   type CalendarDay,
   type LibraryExercise,
+  type LibraryTarget,
+  type MealSlot,
   type PublishSchedule,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
@@ -81,6 +83,7 @@ import {
 } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
+import { MealPanel } from "./meal-panel";
 import { MealsPanel } from "./meals-panel";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
@@ -245,6 +248,8 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const panel = useLibraryPanel();
   const [mealsOpen, setMealsOpen] = useState(false);
   const mealsButton = useRef<HTMLButtonElement>(null);
+  const mealTitle = useRef<HTMLDivElement>(null);
+  const justOpenedMeal = useRef<MealSlot | null>(null);
   const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -301,16 +306,15 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const libraryShows = editsBlock && panel.visible && !sidePanel.open;
   const mealsShow =
     selected.kind === "meal-plan" && mealsOpen && !sidePanel.open;
+  const shownMeal =
+    selected.kind === "meal-plan" && !sidePanel.open ? builder.openMeal : null;
   const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
       block &&
       setOpenSessions((current) => ({ ...current, [block.id]: sessionId })),
-    onOpenLibrary: (target) => {
-      sidePanel.onClose();
-      panel.openFor(target);
-    },
+    onOpenLibrary: openLibraryFor,
     libraryTarget: panel.panelTarget?.target ?? null,
   };
 
@@ -326,7 +330,21 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     );
   }, [placeTitle, view.client, builder.mode]);
 
+  // A closing check-in form can render the builder once more before the meal shows, so the request waits for its own meal. A meal that only comes back into view leaves the focus alone.
+  useEffect(() => {
+    if (!shownMeal || shownMeal !== justOpenedMeal.current) return;
+    justOpenedMeal.current = null;
+    mealTitle.current?.focus();
+  }, [shownMeal]);
+
+  function openLibraryFor(target: LibraryTarget) {
+    sidePanel.onClose();
+    builder.closeMeal();
+    panel.openFor(target);
+  }
+
   function toggleLibrary() {
+    if (!libraryShows) builder.closeMeal();
     if (!sidePanel.open) {
       panel.toggle();
 
@@ -338,7 +356,16 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
 
   function toggleMeals() {
     if (sidePanel.open) sidePanel.onClose();
+    if (!mealsShow) builder.closeMeal();
     setMealsOpen(!mealsShow);
+  }
+
+  function openMealAt(slot: MealSlot) {
+    if (sidePanel.open) sidePanel.onClose();
+    setMealsOpen(false);
+    panel.close();
+    justOpenedMeal.current = slot;
+    builder.openMealAt(slot);
   }
 
   function closeMeals() {
@@ -496,6 +523,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                     onToggle: toggleMeals,
                     button: mealsButton,
                   }}
+                  mealOpening={{ openMeal: shownMeal, onOpenMeal: openMealAt }}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
                   view={view}
@@ -524,6 +552,19 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 onChange={builder.updateMealPlan}
                 onClose={closeMeals}
                 presentation={presentation}
+              />
+            )}
+            {shownMeal && (
+              <MealPanel
+                dailyTargets={draft.content.nutrition?.dailyTargets}
+                mealPlan={builder.mealPlan}
+                nutritionLibrary={builder.nutritionLibrary}
+                onChange={builder.updateMealPlan}
+                onClose={builder.closeMeal}
+                onOpenMeal={openMealAt}
+                presentation={presentation}
+                slot={shownMeal}
+                titleRef={mealTitle}
               />
             )}
             {sidePanel.open && sidePanel.render(presentation)}

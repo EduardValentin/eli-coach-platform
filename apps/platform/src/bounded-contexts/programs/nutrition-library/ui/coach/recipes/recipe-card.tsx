@@ -13,7 +13,7 @@ import { recipeBuilderPath } from "~/bounded-contexts/programs/nutrition-library
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { MacroTiles } from "~/bounded-contexts/programs/nutrition-library/ui/shared/macro-tiles";
-import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/ui/shared/recipe-icons";
+import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
 type RecipeCardProps = {

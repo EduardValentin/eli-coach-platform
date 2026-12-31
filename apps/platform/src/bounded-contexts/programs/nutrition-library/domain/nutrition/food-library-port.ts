@@ -18,6 +18,10 @@ export interface FoodLibraryPort {
   list(ownerAccountId: string): Promise<Food[]>;
   find(reference: FoodReference): Promise<Food | null>;
   referenced(reference: FoodsReference): Promise<Food[]>;
+  ownedIdsAmong(
+    ownerAccountId: string,
+    foodIds: readonly string[],
+  ): Promise<string[]>;
   add(food: Food): Promise<FoodAddition>;
   replace(food: Food): Promise<FoodReplacement>;
 }

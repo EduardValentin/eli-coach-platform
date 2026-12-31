@@ -11,6 +11,7 @@ import {
 import type { ExerciseVideosConfig } from "~/bounded-contexts/programs/exercise-library/config.server";
 import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
 import {
+  composeNutritionLibraryFacades,
   composeNutritionLibraryFeature,
   composeRecipePhotoFiles,
 } from "~/bounded-contexts/programs/nutrition-library/composition.server";
@@ -84,6 +85,7 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       database: handles.database,
       ...exerciseVideoFiles,
     }).handles,
+    ...composeNutritionLibraryFacades({ database: handles.database }).handles,
   });
   const checkInForms = composeCheckInFormsFeature({
     ...handles,

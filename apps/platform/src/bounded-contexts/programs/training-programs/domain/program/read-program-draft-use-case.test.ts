@@ -7,6 +7,7 @@ import type { ClientIdentity } from "./client-identity-port";
 import type { ClientNutritionFacts } from "./client-nutrition-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
 import { OwnFormula } from "./own-formula";
+import type { PlaceableNutrition } from "./placeable-nutrition-port";
 import { Program } from "./program";
 import type { Block, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
@@ -73,6 +74,30 @@ const ARCHIVED_SQUAT = libraryExercise("exercise-squat", "Back squat", {
   unit: "reps",
   archived: true,
 });
+
+const HER_NUTRITION: PlaceableNutrition = {
+  foods: [
+    {
+      foodId: "banana",
+      name: "Banana",
+      category: "carb",
+      icon: "fruit",
+      kcal: 89,
+      protein: 1.1,
+      carb: 22.8,
+      fat: 0.3,
+      defaultPortionGrams: 120,
+    },
+  ],
+  recipes: [],
+  mealTimeTags: [{ id: "mt-breakfast", label: "Breakfast" }],
+};
+
+const NO_NUTRITION: PlaceableNutrition = {
+  foods: [],
+  recipes: [],
+  mealTimeTags: [],
+};
 
 const STRENGTH_CLIENTS = OwnFormula.reconstitute({
   id: "formula-1",
@@ -266,6 +291,10 @@ function readDraft({
         coachAccountId === COACH_ACCOUNT_ID ? [WALKING, ARCHIVED_SQUAT] : [],
       listUsedByProgram: async () => [],
     },
+    placeableNutritionPort: {
+      listFor: async (coachAccountId) =>
+        coachAccountId === COACH_ACCOUNT_ID ? HER_NUTRITION : NO_NUTRITION,
+    },
     ownFormulasPort: {
       list: async (ownerAccountId) =>
         ownerAccountId === COACH_ACCOUNT_ID ? [STRENGTH_CLIENTS] : [],
@@ -317,6 +346,7 @@ describe("ReadProgramDraftUseCase", () => {
         language: "ro",
       },
       libraryExercises: [WALKING, ARCHIVED_SQUAT],
+      nutritionLibrary: HER_NUTRITION,
       coachingFacts: {
         goal: "Build muscle",
         level: "intermediate",

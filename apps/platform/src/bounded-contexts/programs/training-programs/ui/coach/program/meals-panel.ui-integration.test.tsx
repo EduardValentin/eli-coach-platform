@@ -14,8 +14,10 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
+  FilledMeal,
   Meal,
   MealPlan,
+  Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { SidePanelPresentation } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 import { stubBrowserApis } from "~test-support/program-session-harness";
@@ -30,17 +32,51 @@ const FOUR_MEALS: Meal[] = [
   { id: "meal-4", name: "Dinner", time: "19:30" },
 ];
 
-type PanelStart = { meals?: Meal[]; presentation?: SidePanelPresentation };
+function filledWithBanana(day: Weekday, mealId: string): FilledMeal {
+  return {
+    day,
+    mealId,
+    items: [
+      {
+        id: `banana-${day}-${mealId}`,
+        kind: "food",
+        foodId: "banana",
+        name: "Banana",
+        icon: "fruit",
+        grams: 120,
+        per100g: { kcal: 89, protein: 1, carb: 23, fat: 0 },
+      },
+    ],
+  };
+}
+
+const DINNER_ON_MONDAY = filledWithBanana("mon", "meal-4");
+const LUNCH_ON_THREE_DAYS: FilledMeal[] = [
+  filledWithBanana("mon", "meal-2"),
+  filledWithBanana("wed", "meal-2"),
+  filledWithBanana("fri", "meal-2"),
+  DINNER_ON_MONDAY,
+];
+
+type PanelStart = {
+  meals?: Meal[];
+  filledMeals?: FilledMeal[];
+  presentation?: SidePanelPresentation;
+};
 
 function renderPanel({
   meals = FOUR_MEALS,
+  filledMeals,
   presentation = "pane",
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onClose = vi.fn();
 
   function HeldPanel() {
-    const [mealPlan, setMealPlan] = useState<MealPlan>({ meals });
+    const [mealPlan, setMealPlan] = useState<MealPlan>({
+      meals,
+      filledMeals,
+    });
     const [open, setOpen] = useState(true);
     if (!open) return null;
 
@@ -84,6 +120,14 @@ function removeButton(name: string): HTMLElement {
 
 function addButton(): HTMLElement {
   return screen.getByRole("button", { name: "Add meal" });
+}
+
+function removalQuestion(name: string): HTMLElement {
+  return screen.getByRole("group", { name: `Remove ${name}?` });
+}
+
+function cancelButton(): HTMLElement {
+  return screen.getByRole("button", { name: "Cancel" });
 }
 
 function namesInOrder(): string[] {
@@ -417,7 +461,209 @@ describe("removing a meal", () => {
   });
 });
 
+describe("removing a meal that holds food", () => {
+  it("asks under the meal's row, naming the meal and the days that lose food", async () => {
+    // arrange
+    const { saved, user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+
+    // act
+    await user.click(removeButton("Lunch"));
+
+    // assert
+    const question = removalQuestion("Lunch");
+    const [, lunchRow] = within(
+      screen.getByRole("list", { name: "Meals" }),
+    ).getAllByRole("listitem");
+    expect(lunchRow).toContainElement(question);
+    expect(question).toHaveAccessibleDescription(
+      "The food it holds on 3 days is removed too.",
+    );
+    expect(cancelButton()).toHaveFocus();
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
+      question,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it("counts a single day in the singular", async () => {
+    // arrange
+    const { user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+
+    // act
+    await user.click(removeButton("Dinner"));
+
+    // assert
+    expect(removalQuestion("Dinner")).toHaveAccessibleDescription(
+      "The food it holds on 1 day is removed too.",
+    );
+  });
+
+  it("removes a meal that holds nothing at once", async () => {
+    // arrange
+    const { saved, user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+
+    // act
+    await user.click(removeButton("Snack"));
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(namesInOrder()).toEqual(["Breakfast", "Lunch", "Dinner"]);
+    expect(saved.mock.lastCall?.[0].filledMeals).toEqual(LUNCH_ON_THREE_DAYS);
+  });
+
+  it.each<{
+    way: string;
+    leave: (user: ReturnType<typeof userEvent.setup>) => Promise<void>;
+  }>([
+    { way: "Cancel", leave: (user) => user.click(cancelButton()) },
+    { way: "Escape", leave: (user) => user.keyboard("{Escape}") },
+    {
+      way: "Escape pressed outside the question",
+      leave: async (user) => {
+        await user.click(nameField("Dinner"));
+        await user.keyboard("{Escape}");
+      },
+    },
+  ])("$way keeps the meal and its food", async ({ leave }) => {
+    // arrange
+    const { onClose, saved, user } = renderPanel({
+      filledMeals: LUNCH_ON_THREE_DAYS,
+    });
+    await user.click(removeButton("Lunch"));
+
+    // act
+    await leave(user);
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(removeButton("Lunch")).toHaveFocus();
+    expect(saved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Escape takes back a half-typed name before it closes the question", async () => {
+    // arrange
+    const { user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+    await user.click(removeButton("Lunch"));
+    await user.type(nameField("Dinner"), "time");
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(nameField("Dinner")).toHaveValue("Dinner");
+    expect(removalQuestion("Lunch")).toBeInTheDocument();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("Escape closes an open time list and leaves the question", async () => {
+    // arrange
+    const { user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+    await user.click(removeButton("Lunch"));
+    await user.click(timeSelect("Dinner"));
+    await screen.findByRole("listbox");
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(removalQuestion("Lunch")).toBeInTheDocument();
+  });
+
+  it("removes the meal and its food on every day once she confirms", async () => {
+    // arrange
+    const { saved, user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+    await user.click(removeButton("Lunch"));
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Remove meal" }));
+
+    // assert
+    expect(namesInOrder()).toEqual(["Breakfast", "Snack", "Dinner"]);
+    expect(saved).toHaveBeenCalledOnce();
+    expect(saved.mock.lastCall?.[0].filledMeals).toEqual([DINNER_ON_MONDAY]);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    await expectStatus("Lunch removed");
+    expect(removeButton("Snack")).toHaveFocus();
+  });
+
+  it("moves the question to another row whose Remove is pressed", async () => {
+    // arrange
+    const { user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+    await user.click(removeButton("Lunch"));
+
+    // act
+    await user.click(removeButton("Dinner"));
+
+    // assert
+    expect(screen.getAllByRole("group")).toEqual([removalQuestion("Dinner")]);
+    expect(cancelButton()).toHaveFocus();
+  });
+
+  it("returns to Cancel when the same Remove is pressed again", async () => {
+    // arrange
+    const { user } = renderPanel({ filledMeals: LUNCH_ON_THREE_DAYS });
+    await user.click(removeButton("Lunch"));
+
+    // act
+    await user.click(removeButton("Lunch"));
+
+    // assert
+    expect(cancelButton()).toHaveFocus();
+  });
+
+  it("drops the question when another removal leaves its meal the only one", async () => {
+    // arrange
+    const { user } = renderPanel({
+      meals: FOUR_MEALS.slice(0, 2),
+      filledMeals: LUNCH_ON_THREE_DAYS.slice(0, 3),
+    });
+    await user.click(removeButton("Lunch"));
+
+    // act
+    await user.click(removeButton("Breakfast"));
+
+    // assert
+    expect(namesInOrder()).toEqual(["Lunch"]);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(nameField("Lunch")).toHaveFocus();
+  });
+});
+
 describe("the panel as a drawer", () => {
+  it("Escape closes the removal question before it closes the drawer", async () => {
+    // arrange
+    const { onClose, saved, user } = renderPanel({
+      filledMeals: LUNCH_ON_THREE_DAYS,
+      presentation: "drawer",
+    });
+    await user.click(removeButton("Lunch"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(removeButton("Lunch")).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(saved).not.toHaveBeenCalled();
+  });
+
   it("opens on its title", () => {
     // arrange, act
     renderPanel({ presentation: "drawer" });

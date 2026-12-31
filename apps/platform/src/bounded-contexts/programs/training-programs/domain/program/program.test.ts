@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { withFilledLunch } from "~test-support/placed-nutrition";
+
 import {
   CREATED_AT,
   FIRST_PUBLISHED_AT,
@@ -704,6 +706,39 @@ describe("Program draftUsage", () => {
 
     // act
     const usage = program.draftUsage("coach-account-1");
+
+    // assert
+    expect(usage).toBeNull();
+  });
+});
+
+describe("Program draftNutritionUsage", () => {
+  it("names, for the coach, the foods and recipes its draft places under the program and the draft's version number", () => {
+    // arrange
+    const program = programWith([
+      version(1, "published"),
+      { ...version(2, "draft"), content: withFilledLunch(suggestedContent()) },
+    ]);
+
+    // act
+    const usage = program.draftNutritionUsage("coach-account-1");
+
+    // assert
+    expect(usage).toEqual({
+      coachAccountId: "coach-account-1",
+      programId: "program-1",
+      versionNumber: 2,
+      foodIds: ["banana", "oats"],
+      recipeIds: ["porridge"],
+    });
+  });
+
+  it("names nothing when no version is a draft", () => {
+    // arrange
+    const program = programWith([version(1, "published")]);
+
+    // act
+    const usage = program.draftNutritionUsage("coach-account-1");
 
     // assert
     expect(usage).toBeNull();

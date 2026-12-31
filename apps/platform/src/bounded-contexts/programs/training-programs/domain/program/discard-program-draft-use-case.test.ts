@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+import { withFilledLunch } from "~test-support/placed-nutrition";
+
 import type { ClientIdentity } from "./client-identity-port";
 import { DiscardProgramDraftUseCase } from "./discard-program-draft-use-case";
 import type {
   ExerciseUsagePort,
   VersionExerciseUsage,
 } from "./exercise-usage-port";
+import type {
+  NutritionUsagePort,
+  VersionNutritionUsage,
+} from "./nutrition-usage-port";
 import { Program } from "./program";
 import type { ProgramContent } from "./program-content";
 import type { DraftProgramRemoval } from "./program-store-port";
@@ -59,6 +65,14 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
   });
 }
 
+class InMemoryNutritionUsageAdapter implements NutritionUsagePort {
+  readonly recorded: VersionNutritionUsage[] = [];
+
+  async recordVersionUsage(usage: VersionNutritionUsage): Promise<void> {
+    this.recorded.push(usage);
+  }
+}
+
 class InMemoryExerciseUsageAdapter implements ExerciseUsagePort {
   readonly recorded: VersionExerciseUsage[] = [];
 
@@ -80,6 +94,7 @@ function discard({
 }: Arrangement = {}) {
   const removed: Program[] = [];
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
+  const inMemoryNutritionUsageAdapter = new InMemoryNutritionUsageAdapter();
   const discardProgramDraftUseCase = new DiscardProgramDraftUseCase({
     clientIdentityPort: {
       find: async (clientId) =>
@@ -95,9 +110,15 @@ function discard({
       },
     },
     exerciseUsagePort: inMemoryExerciseUsageAdapter,
+    nutritionUsagePort: inMemoryNutritionUsageAdapter,
   });
 
-  return { discardProgramDraftUseCase, removed, inMemoryExerciseUsageAdapter };
+  return {
+    discardProgramDraftUseCase,
+    removed,
+    inMemoryExerciseUsageAdapter,
+    inMemoryNutritionUsageAdapter,
+  };
 }
 
 const COMMAND = { clientId: CLIENT_ID, coachAccountId: COACH_ACCOUNT_ID };
@@ -159,6 +180,33 @@ describe("DiscardProgramDraftUseCase", () => {
     ]);
   });
 
+  it("releases the foods and recipes the draft placed, under the draft's version", async () => {
+    // arrange
+    const { discardProgramDraftUseCase, inMemoryNutritionUsageAdapter } =
+      discard({
+        programs: [
+          anasProgram([
+            version(1, "published"),
+            { ...version(2, "draft"), content: withFilledLunch(CONTENT) },
+          ]),
+        ],
+      });
+
+    // act
+    await discardProgramDraftUseCase.execute(COMMAND);
+
+    // assert
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "program-1",
+        versionNumber: 2,
+        foodIds: [],
+        recipeIds: [],
+      },
+    ]);
+  });
+
   it.each([
     ["an unknown client", { clients: [] }, "unknown-client"],
     ["a client with no program", { programs: [] }, "no-program"],
@@ -184,6 +232,7 @@ describe("DiscardProgramDraftUseCase", () => {
         discardProgramDraftUseCase,
         removed,
         inMemoryExerciseUsageAdapter,
+        inMemoryNutritionUsageAdapter,
       } = discard(arrangement);
 
       // act
@@ -193,13 +242,17 @@ describe("DiscardProgramDraftUseCase", () => {
       expect(result).toEqual({ status });
       expect(removed).toEqual([]);
       expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+      expect(inMemoryNutritionUsageAdapter.recorded).toEqual([]);
     },
   );
 
   it("answers not-a-draft and releases nothing when the draft was published before the removal", async () => {
     // arrange
-    const { discardProgramDraftUseCase, inMemoryExerciseUsageAdapter } =
-      discard({ removal: "not-a-draft" });
+    const {
+      discardProgramDraftUseCase,
+      inMemoryExerciseUsageAdapter,
+      inMemoryNutritionUsageAdapter,
+    } = discard({ removal: "not-a-draft" });
 
     // act
     const result = await discardProgramDraftUseCase.execute(COMMAND);
@@ -207,5 +260,6 @@ describe("DiscardProgramDraftUseCase", () => {
     // assert
     expect(result).toEqual({ status: "not-a-draft" });
     expect(inMemoryExerciseUsageAdapter.recorded).toEqual([]);
+    expect(inMemoryNutritionUsageAdapter.recorded).toEqual([]);
   });
 });

@@ -11,3 +11,4 @@ export {
   type SortOption,
   type SortToggleSize,
 } from "./sort-control";
+export { StepPager } from "./step-pager";

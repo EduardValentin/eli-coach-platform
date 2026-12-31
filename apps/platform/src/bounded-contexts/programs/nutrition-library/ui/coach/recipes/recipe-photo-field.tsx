@@ -19,7 +19,7 @@ import {
 } from "react";
 
 import type { RecipeBuilderView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
-import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/ui/shared/recipe-icons";
+import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 
 import {
   browserPhotoRefusalMessage,

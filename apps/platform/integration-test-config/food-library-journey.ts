@@ -93,6 +93,14 @@ export class FoodLibraryJourney {
     });
   }
 
+  /** Removes the row itself, which no request of the application does. */
+  async delete(foodId: string): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: "delete from app.foods where id = $1",
+      values: [foodId],
+    });
+  }
+
   openLibrary(requester: Requester): Promise<Response> {
     return this.send(requester, LIBRARY_PAGE);
   }

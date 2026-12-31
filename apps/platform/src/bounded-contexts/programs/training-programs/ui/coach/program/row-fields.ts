@@ -1,4 +1,7 @@
-import { MOST_RIR } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  MOST_GRAMS,
+  MOST_RIR,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { Range } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
 export const RANGE_PROBLEM = "Use a number or a range like 8–12";
@@ -6,6 +9,7 @@ export const COUNT_PROBLEM = "Use a whole number";
 export const REST_PROBLEM = "Use seconds or m:ss like 1:30";
 export const RIR_PROBLEM = "Use one whole number, like 2";
 export const WEIGHT_PROBLEM = "Use a weight in kg, or leave it empty";
+export const GRAMS_PROBLEM = `Enter whole grams from 1 to ${MOST_GRAMS.toLocaleString("en-US")}`;
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
@@ -24,6 +28,12 @@ export function parseCount(text: string): number | null {
   const count = parseWholeNumber(text);
 
   return count !== null && count > 0 ? count : null;
+}
+
+export function parseGrams(text: string): number | null {
+  const grams = parseCount(text);
+
+  return grams !== null && grams <= MOST_GRAMS ? grams : null;
 }
 
 export function parseRange(text: string): Range | null {

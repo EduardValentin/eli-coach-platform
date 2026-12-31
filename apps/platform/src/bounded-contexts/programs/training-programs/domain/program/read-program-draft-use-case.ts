@@ -21,6 +21,10 @@ import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnFormula } from "./own-formula";
 import type { OwnFormulasPort } from "./own-formulas-port";
+import type {
+  PlaceableNutrition,
+  PlaceableNutritionPort,
+} from "./placeable-nutrition-port";
 import type { Program, PublishedPlan } from "./program";
 import type { Block } from "./program-content";
 import { ProgramSetup } from "./program-setup";
@@ -56,6 +60,7 @@ export type ProgramDraftReading =
       draft: DraftReading;
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
+      nutritionLibrary: PlaceableNutrition;
       coachingFacts: ClientCoachingFacts | null;
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormula[];
@@ -76,6 +81,7 @@ type ReadProgramDraftUseCaseOptions = {
   clientTimeZonePort: ClientTimeZonePort;
   zonedDaysPort: ZonedDaysPort;
   libraryExercisesPort: LibraryExercisesPort;
+  placeableNutritionPort: Pick<PlaceableNutritionPort, "listFor">;
   ownFormulasPort: Pick<OwnFormulasPort, "list">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   programWorkStartPort: ProgramWorkStartPort;
@@ -105,6 +111,7 @@ export class ReadProgramDraftUseCase {
       clientCoachingPort,
       clientNutritionPort,
       libraryExercisesPort,
+      placeableNutritionPort,
       ownFormulasPort,
       programStorePort,
       programWorkStartPort,
@@ -142,6 +149,7 @@ export class ReadProgramDraftUseCase {
       draft,
       startingBlockSetup: this.startingBlockSetupOf(program, coachingFacts),
       libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
+      nutritionLibrary: await placeableNutritionPort.listFor(coachAccountId),
       coachingFacts,
       nutritionFacts: this.nutritionFactsAt(
         now,

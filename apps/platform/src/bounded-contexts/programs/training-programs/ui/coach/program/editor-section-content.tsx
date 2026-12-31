@@ -5,6 +5,7 @@ import { Link, useLocation } from "react-router";
 import type {
   LibraryPicks,
   LibraryTarget,
+  MealSlot,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
@@ -26,12 +27,19 @@ export type SessionOpening = {
   libraryTarget: LibraryTarget | null;
 };
 
+/** The meal whose panel is on screen, and how a meal of the week opens. */
+type MealOpening = {
+  openMeal: MealSlot | null;
+  onOpenMeal: (slot: MealSlot) => void;
+};
+
 type EditorSectionContentProps = {
   builder: BuilderState;
   view: DraftView;
   libraryPicks: LibraryPicks;
   sessionOpening: SessionOpening;
   mealsPanel: MealsPanelToggle;
+  mealOpening: MealOpening;
   onAddBlock: () => void;
 };
 
@@ -80,6 +88,7 @@ function StructureSection({
   libraryPicks,
   sessionOpening,
   mealsPanel,
+  mealOpening,
   onAddBlock,
 }: EditorSectionContentProps) {
   const { draft, selected } = builder;
@@ -133,7 +142,15 @@ function StructureSection({
   }
 
   if (selected.kind === "meal-plan") {
-    return <MealPlanPage mealPlan={builder.mealPlan} mealsPanel={mealsPanel} />;
+    return (
+      <MealPlanPage
+        dailyTargets={draft.content.nutrition?.dailyTargets}
+        mealPlan={builder.mealPlan}
+        mealsPanel={mealsPanel}
+        onOpenMeal={mealOpening.onOpenMeal}
+        openMeal={mealOpening.openMeal}
+      />
+    );
   }
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);
