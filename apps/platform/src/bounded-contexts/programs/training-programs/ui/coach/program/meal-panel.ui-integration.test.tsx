@@ -71,6 +71,14 @@ const PILAF: PlacedRecipe = {
   ],
 };
 
+const PILAF_WITH_LOCKED_RICE: PlacedRecipe = {
+  ...PILAF,
+  ingredients: [
+    PILAF.ingredients[0]!,
+    { ...PILAF.ingredients[1]!, locked: true },
+  ],
+};
+
 const APPLE: PlacedFood = {
   id: "item-apple",
   kind: "food",
@@ -227,6 +235,14 @@ function itemOf(name: string): HTMLElement {
 
 function gramsOf(name: string): HTMLElement {
   return screen.getByRole("textbox", { name: `Grams of ${name}` });
+}
+
+function lockOf(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `Client can't swap ${name}` });
+}
+
+function ingredientRow(name: string): HTMLElement {
+  return gramsOf(name).closest("li")!;
 }
 
 function servingsOf(name: string): HTMLElement {
@@ -674,6 +690,141 @@ describe("an ingredient's grams", () => {
     // assert
     expect(gramsOf(RICE_IN_PILAF)).toHaveValue("50");
     expect(gramsOf("Rice in Risotto")).toHaveValue("80");
+  });
+});
+
+describe("locking an ingredient", () => {
+  it("starts every ingredient unlocked", () => {
+    // arrange, act
+    renderPanel();
+
+    // assert
+    expect(lockOf(CHICKEN_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Client can't swap")).not.toBeInTheDocument();
+  });
+
+  it("locks and unlocks one ingredient", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel();
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(lockOf(CHICKEN_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(ingredientRow(RICE_IN_PILAF)).getByText("Client can't swap"),
+    ).toBeVisible();
+    expect(
+      within(ingredientRow(CHICKEN_IN_PILAF)).queryByText("Client can't swap"),
+    ).not.toBeInTheDocument();
+    expect(storedItems()).toEqual([PILAF_WITH_LOCKED_RICE, APPLE]);
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Client can't swap")).not.toBeInTheDocument();
+    expect(storedItems()).toEqual([PILAF, APPLE]);
+  });
+
+  it("works from the keyboard and keeps the focus", async () => {
+    // arrange
+    const { user } = renderPanel();
+    const lock = lockOf(CHICKEN_IN_PILAF);
+    await user.click(servingsOf("Chicken pilaf"));
+
+    // act
+    await user.tab();
+    expect(removeButton("Chicken pilaf")).toHaveFocus();
+    await user.tab();
+
+    // assert
+    expect(lock).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Lock");
+
+    // act
+    await user.keyboard(" ");
+
+    // assert
+    expect(lock).toHaveAttribute("aria-pressed", "true");
+    expect(lock).toHaveFocus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(gramsOf(CHICKEN_IN_PILAF)).toHaveFocus();
+
+    // act
+    await user.tab({ shift: true });
+
+    // assert
+    expect(lock).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Unlock");
+
+    // act
+    await user.keyboard(" ");
+
+    // assert
+    expect(lock).toHaveAttribute("aria-pressed", "false");
+    expect(lock).toHaveFocus();
+  });
+
+  it("keeps a lock when the servings change", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF_WITH_LOCKED_RICE)],
+    });
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(storedItems()).toEqual([
+      {
+        ...PILAF,
+        servings: 2,
+        ingredients: [
+          { ...PILAF.ingredients[0]!, grams: 280 },
+          { ...PILAF.ingredients[1]!, grams: 100, locked: true },
+        ],
+      },
+    ]);
+  });
+
+  it("puts a locked ingredient's method on its own line", async () => {
+    // arrange
+    const { user } = renderPanel();
+    expect(ingredientRow(RICE_IN_PILAF)).toHaveTextContent("Rice · raw");
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(within(ingredientRow(RICE_IN_PILAF)).getByText("Raw")).toBeVisible();
+    expect(ingredientRow(RICE_IN_PILAF)).not.toHaveTextContent("· raw");
+  });
+
+  it("names each lock by its recipe", async () => {
+    // arrange
+    const risotto = pilafOf([100, 80], { id: "item-risotto", name: "Risotto" });
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF, risotto)],
+    });
+
+    // act
+    await user.click(lockOf(RICE_IN_PILAF));
+
+    // assert
+    expect(lockOf(RICE_IN_PILAF)).toHaveAttribute("aria-pressed", "true");
+    expect(lockOf("Rice in Risotto")).toHaveAttribute("aria-pressed", "false");
+    expect(storedItems()).toEqual([PILAF_WITH_LOCKED_RICE, risotto]);
   });
 });
 

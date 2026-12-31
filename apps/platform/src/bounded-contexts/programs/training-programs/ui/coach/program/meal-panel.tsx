@@ -1,4 +1,4 @@
-import { ArrowRight, Minus, Plus, X } from "lucide-react";
+import { ArrowRight, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
 import {
   useId,
   useRef,
@@ -14,6 +14,9 @@ import {
   Button,
   IconActionButton,
   InlineProblem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   UnitInput,
   ValueTile,
 } from "~/shared/design-system/primitives";
@@ -163,25 +166,76 @@ function useTypedGrams(grams: number, onGrams: (grams: number) => void) {
   };
 }
 
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+type IngredientLockProps = {
+  name: string;
+  locked: boolean;
+  onToggle: () => void;
+};
+
+function IngredientLock({ name, locked, onToggle }: IngredientLockProps) {
+  const Icon = locked ? Lock : LockOpen;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={`Client can't swap ${name}`}
+          aria-pressed={locked}
+          className={cn({
+            "text-text-primary": !locked,
+            "gap-1.5 px-1 text-sm has-[>svg]:px-1 @max-[20rem]:col-span-full @max-[20rem]:row-start-2 @max-[20rem]:-ml-1 @max-[20rem]:justify-self-start":
+              locked,
+          })}
+          onClick={onToggle}
+          size={locked ? "xs" : "icon-xs"}
+          variant={locked ? "ghost-brand" : "ghost"}
+          weight={locked ? "semibold" : "medium"}
+        >
+          <Icon aria-hidden="true" />
+          {locked && "Client can't swap"}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{locked ? "Unlock" : "Lock"}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 type IngredientRowProps = {
   ingredient: PlacedIngredient;
   recipeName: string;
   onGrams: (grams: number) => void;
+  onToggleLock: () => void;
 };
 
 function IngredientRow({
-  ingredient: { name, method, grams },
+  ingredient: { name, method, grams, locked = false },
   recipeName,
   onGrams,
+  onToggleLock,
 }: IngredientRowProps) {
   const { field, problem } = useTypedGrams(grams, onGrams);
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm">
-      <span className="wrap-anywhere text-text-primary">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm">
+      <span
+        className={cn("wrap-anywhere text-text-primary", {
+          "@max-[20rem]:col-span-2": locked,
+        })}
+      >
         {name}
-        <span className="text-text-secondary">{` · ${method}`}</span>
+        <span className={cn("text-text-secondary", { block: locked })}>
+          {locked ? capitalised(method) : ` · ${method}`}
+        </span>
       </span>
+      <IngredientLock
+        locked={locked}
+        name={`${name} in ${recipeName}`}
+        onToggle={onToggleLock}
+      />
       <UnitInput
         {...field}
         aria-label={`Grams of ${name} in ${recipeName}`}
@@ -241,6 +295,15 @@ function RecipeInMeal({
     );
   }
 
+  function toggleLock({ locked }: PlacedIngredient, position: number) {
+    const place = { itemId: recipe.id, position };
+    onChange((current) =>
+      locked
+        ? MealFilling.withIngredientUnlocked(current, place)
+        : MealFilling.withIngredientLocked(current, place),
+    );
+  }
+
   return (
     <>
       <ItemHead
@@ -270,7 +333,10 @@ function RecipeInMeal({
         }
       />
       {recipe.ingredients.length > 0 && (
-        <ul aria-label={`Ingredients of ${recipe.name}`} className="mt-2">
+        <ul
+          aria-label={`Ingredients of ${recipe.name}`}
+          className="@container mt-2"
+        >
           {recipe.ingredients.map((ingredient, position) => (
             <IngredientRow
               ingredient={ingredient}
@@ -284,6 +350,7 @@ function RecipeInMeal({
                   ),
                 )
               }
+              onToggleLock={() => toggleLock(ingredient, position)}
               recipeName={recipe.name}
             />
           ))}
