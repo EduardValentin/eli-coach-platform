@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
+import { WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import { Button, Checkbox } from "~/shared/design-system/primitives";
 
 import {
@@ -58,7 +58,6 @@ type CopyDaysProps = {
 /** The days a meal or a day can be copied to, with what each holds and what the copy will replace. */
 export function CopyDays({ source, mealPlan, onCopy }: CopyDaysProps) {
   const [chosen, setChosen] = useState<readonly Weekday[]>([]);
-  const headingId = useId();
   const wording = new CopyWording(mealPlan, source);
   const sourceDay = source.kind === "day" ? source.day : source.slot.day;
   const replacement = wording.replacement(chosen);
@@ -76,11 +75,11 @@ export function CopyDays({ source, mealPlan, onCopy }: CopyDaysProps) {
       <p className="text-sm wrap-anywhere text-text-secondary tabular-nums">
         {wording.summary()}
       </p>
-      <h3 className={cn(WIDGET_TITLE_CLASS, "mt-5")} id={headingId}>
-        Copy to
-      </h3>
-      <fieldset aria-labelledby={headingId} className="mt-2 min-w-0">
-        <ul>
+      <fieldset className="mt-5 min-w-0">
+        <legend>
+          <h3 className={WIDGET_TITLE_CLASS}>Copy to</h3>
+        </legend>
+        <ul className="mt-2">
           {WEEKDAYS.filter((day) => day !== sourceDay).map((day) => (
             <TargetDay
               chosen={chosen.includes(day)}
