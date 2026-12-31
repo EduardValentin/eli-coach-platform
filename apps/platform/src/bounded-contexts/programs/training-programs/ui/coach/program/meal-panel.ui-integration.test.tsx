@@ -561,6 +561,59 @@ describe("a placed recipe's servings", () => {
 
       // assert
       await waitFor(() => expect(status).toHaveTextContent(announced));
+
+      // arrange
+      const rewritten = vi.fn();
+      const observer = new MutationObserver(rewritten);
+      observer.observe(status, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+
+      // act
+      await user.click(servingsOf("Chicken pilaf"));
+      await user.tab();
+      await nextFrame();
+      observer.disconnect();
+
+      // assert
+      expect(servingsOf("Chicken pilaf")).not.toHaveFocus();
+      expect(rewritten).not.toHaveBeenCalled();
+      expect(status).toHaveTextContent(announced);
+    },
+  );
+
+  it.each([
+    {
+      invalid: "20.1",
+      corrected: "20",
+      announced: "Chicken pilaf: 20 servings, 11,920 kcal",
+    },
+    {
+      invalid: "25",
+      corrected: "2",
+      announced: "Chicken pilaf: 2 servings, 1,192 kcal",
+    },
+  ])(
+    'announce "$announced" when she corrects "$invalid" to the servings already saved',
+    async ({ invalid, corrected, announced }) => {
+      // arrange
+      const { user } = renderPanel();
+      const status = screen.getByRole("status");
+      await user.clear(servingsOf("Chicken pilaf"));
+      await user.type(servingsOf("Chicken pilaf"), invalid);
+      await user.tab();
+      await nextFrame();
+      expect(status).toBeEmptyDOMElement();
+
+      // act
+      await user.clear(servingsOf("Chicken pilaf"));
+      await user.type(servingsOf("Chicken pilaf"), corrected);
+      await user.tab();
+
+      // assert
+      await waitFor(() => expect(status).toHaveTextContent(announced));
     },
   );
 

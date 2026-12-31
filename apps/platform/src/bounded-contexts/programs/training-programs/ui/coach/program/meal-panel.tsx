@@ -265,6 +265,13 @@ function RecipeInMeal({
   const [explained, setExplained] = useState(false);
   const problemId = useId();
   const servings = MealFilling.servingsOf(recipe);
+  const [servingsBeforeEdit, setServingsBeforeEdit] = useState(servings);
+
+  function enter() {
+    setAtFocus(recipe);
+    const correctsInvalidText = typed !== null;
+    if (!correctsInvalidText) setServingsBeforeEdit(servings);
+  }
 
   function type(text: string) {
     setTyped(text);
@@ -285,7 +292,7 @@ function RecipeInMeal({
       return;
     }
     setTyped(null);
-    if (servings === MealFilling.servingsOf(atFocus)) return;
+    if (servings === servingsBeforeEdit) return;
     const calories = formatCalories(MealTotals.ofItem(recipe).kcal);
     announce(
       `${recipe.name}: ${servings} ${servingsUnit(servings)}, ${calories} kcal`,
@@ -314,7 +321,7 @@ function RecipeInMeal({
             inputMode="decimal"
             onBlur={leave}
             onChange={(event) => type(event.target.value)}
-            onFocus={() => setAtFocus(recipe)}
+            onFocus={enter}
             unit={servingsUnit(servings)}
             value={typed ?? String(servings)}
           />
