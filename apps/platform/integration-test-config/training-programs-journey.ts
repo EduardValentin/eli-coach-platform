@@ -215,7 +215,8 @@ export function placedFoodOf(food: FoodRow) {
   };
 }
 
-function placedRecipeOf(recipe: RecipeRow, foods: readonly FoodRow[]) {
+/** A library recipe as the builder copies it into a meal, with the ingredient foods given. */
+export function placedRecipeOf(recipe: RecipeRow, foods: readonly FoodRow[]) {
   return {
     id: `placed-${recipe.id}`,
     kind: "recipe",

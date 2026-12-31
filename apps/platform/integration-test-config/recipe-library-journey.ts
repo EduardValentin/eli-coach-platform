@@ -100,6 +100,21 @@ export class RecipeLibraryJourney {
     );
   }
 
+  async archive(recipeId: string): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: "update app.recipes set archived_at = now() where id = $1",
+      values: [recipeId],
+    });
+  }
+
+  /** Removes the row itself, which no request of the application does. */
+  async delete(recipeId: string): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: "delete from app.recipes where id = $1",
+      values: [recipeId],
+    });
+  }
+
   createWithPhoto(
     requester: Requester,
     fields: unknown,

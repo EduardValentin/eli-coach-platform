@@ -48,8 +48,10 @@ import {
   MEAL_PLAN,
   mealPlanFilledWith,
   NO_TEXTS,
+  OATS,
   ownFormulaTargets,
   placedFoodOf,
+  placedRecipeOf,
   planWithSession,
   porridgeOf,
   programBuilderPage,
@@ -1717,14 +1719,15 @@ describe("a client's training program, from her profile", () => {
       ]);
     });
 
-    it("keeps saving a placed food that was archived since, and no longer offers it", async () => {
+    it("keeps saving a placed food and recipe that were archived since, and no longer offers them", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
       await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
-      const { banana, oats, mealPlan } =
+      const { banana, oats, porridge, mealPlan } =
         await programs.mealPlanFilledFromLibrary();
       await expectSaved(saveNutrition(clientId, { mealPlan }));
       await foods.archive(banana.id);
+      await recipes.archive(porridge.id);
 
       // act
       const saved = await saveNutrition(clientId, { mealPlan });
@@ -1737,28 +1740,89 @@ describe("a client's training program, from her profile", () => {
       expect(nutritionLibrary.foods.map(({ foodId }) => foodId)).toEqual([
         oats.id,
       ]);
+      expect(nutritionLibrary.recipes).toEqual([]);
     });
 
-    it("refuses a placed food of another coach as not well formed and keeps the stored draft", async () => {
+    it.each([
+      {
+        placed: "food",
+        itemOf: ({ others }: BothLibraries) => placedFoodOf(others.oats),
+      },
+      {
+        placed: "recipe",
+        itemOf: ({ own, others }: BothLibraries) =>
+          placedRecipeOf(
+            { ...others.porridge, ingredients: own.porridge.ingredients },
+            [own.oats],
+          ),
+      },
+      {
+        placed: "recipe ingredient",
+        itemOf: ({ own, others }: BothLibraries) =>
+          placedRecipeOf(
+            { ...own.porridge, ingredients: others.porridge.ingredients },
+            [others.oats],
+          ),
+      },
+    ])(
+      "refuses a placed $placed of another coach as not well formed and keeps the stored draft",
+      async ({ itemOf }) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+        await rig.provisionOtherCoach();
+        const libraries = {
+          own: await porridgeStoredBy(COACH_SESSION),
+          others: await porridgeStoredBy(OTHER_COACH_SESSION),
+        };
+
+        // act
+        const response = await saveNutrition(clientId, {
+          mealPlan: mealPlanFilledWith([itemOf(libraries)]),
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
+    it("lets a food and a recipe be deleted once they are taken out of the draft", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
       await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
-      const stored = await storedDraftOf(clientId);
-      await rig.provisionOtherCoach();
-      const othersBanana = await foods.createAccepted(
-        OTHER_COACH_SESSION,
-        BANANA,
-      );
+      const { banana, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+      await expectSaved(saveNutrition(clientId, { mealPlan: MEAL_PLAN }));
 
       // act
-      const response = await saveNutrition(clientId, {
-        mealPlan: mealPlanFilledWith([placedFoodOf(othersBanana)]),
-      });
+      await foods.delete(banana.id);
+      await recipes.delete(porridge.id);
 
       // assert
-      expect(response.status).toBe(400);
-      expect(await response.text()).toContain("not well formed");
-      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      const { nutritionLibrary } = await openedDraftOf(clientId);
+
+      expect(nutritionLibrary.foods.map(({ name }) => name)).toEqual(["Oats"]);
+      expect(nutritionLibrary.recipes).toEqual([]);
+    });
+
+    it("keeps an ingredient of a placed recipe from being deleted after the library's recipe drops it", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { banana, oats, porridge, mealPlan } =
+        await programs.mealPlanFilledFromLibrary();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+      await recipes.edit(COACH_SESSION, porridge.id, porridgeOf(banana.id));
+
+      // act
+      const deleting = foods.delete(oats.id);
+
+      // assert
+      await expect(deleting).rejects.toThrow(/food_program_usages_food_id/);
     });
 
     it("keeps a placed food and a placed recipe from being deleted", async () => {
@@ -1770,14 +1834,8 @@ describe("a client's training program, from her profile", () => {
       await expectSaved(saveNutrition(clientId, { mealPlan }));
 
       // act
-      const deletingFood = suite.postgres.executeSql({
-        sql: "delete from app.foods where id = $1",
-        values: [banana.id],
-      });
-      const deletingRecipe = suite.postgres.executeSql({
-        sql: "delete from app.recipes where id = $1",
-        values: [porridge.id],
-      });
+      const deletingFood = foods.delete(banana.id);
+      const deletingRecipe = recipes.delete(porridge.id);
 
       // assert
       const [food, recipe] = await Promise.allSettled([
@@ -2133,6 +2191,18 @@ async function saveNutrition(
     language: "en",
     updatedAt: updatedAt.toISOString(),
   });
+}
+
+type StoredPorridge = Awaited<ReturnType<typeof porridgeStoredBy>>;
+
+type BothLibraries = { own: StoredPorridge; others: StoredPorridge };
+
+/** A porridge and its oats, stored in the library of the coach given. */
+async function porridgeStoredBy(coach: AccountSession) {
+  const oats = await foods.createAccepted(coach, OATS);
+  const porridge = await recipes.createAccepted(coach, porridgeOf(oats.id));
+
+  return { oats, porridge };
 }
 
 /** Her draft's nutrition and the coach's nutrition library, as the builder is given them. */
