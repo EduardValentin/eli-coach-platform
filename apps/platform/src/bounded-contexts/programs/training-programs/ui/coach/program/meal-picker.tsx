@@ -245,7 +245,7 @@ function RecipePicker({
         onChange={(event) =>
           onView({ query: event.target.value, page: FIRST_PAGE })
         }
-        placeholder="Search by name"
+        placeholder="Search recipes"
         ref={searchField}
         value={view.query}
       />
@@ -448,7 +448,7 @@ function FoodPicker({ foods, view, onView, onPlace }: FoodPickerProps) {
         onChange={(event) =>
           changeView({ query: event.target.value, page: FIRST_PAGE })
         }
-        placeholder="Search by name"
+        placeholder="Search foods"
         ref={searchField}
         value={view.query}
       />

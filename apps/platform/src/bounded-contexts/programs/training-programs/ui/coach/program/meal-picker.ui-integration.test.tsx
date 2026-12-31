@@ -429,6 +429,19 @@ describe("the foods offered for a meal", () => {
 });
 
 describe("moving around the picker", () => {
+  it("says in the search field what each tab searches", async () => {
+    // arrange
+    const { user } = renderPicker();
+    const recipesHint = search("recipes").getAttribute("placeholder");
+
+    // act
+    await openFoods(user);
+
+    // assert
+    expect(recipesHint).toBe("Search recipes");
+    expect(search("foods")).toHaveAttribute("placeholder", "Search foods");
+  });
+
   it("keeps each tab's own search", async () => {
     // arrange
     const { user } = renderPicker();
