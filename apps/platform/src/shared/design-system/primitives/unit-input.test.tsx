@@ -53,6 +53,22 @@ describe("UnitInput", () => {
     expect(field.parentElement).toContainElement(screen.getByText("g"));
   });
 
+  it.each([
+    { unit: "serving", clearance: "pr-16" },
+    { unit: "servings", clearance: "pr-17.5" },
+  ] as const)(
+    "is described by $unit and keeps the number clear of it",
+    ({ unit, clearance }) => {
+      // arrange, act
+      render(<UnitInput aria-label="Amount" unit={unit} />);
+
+      // assert
+      const field = screen.getByRole("textbox", { name: "Amount" });
+      expect(field).toHaveAccessibleDescription(unit);
+      expect(field).toHaveClass(clearance);
+    },
+  );
+
   it("has the plain field border by default", () => {
     // arrange, act
     render(<UnitInput aria-label="Protein share" unit="%" />);

@@ -1,5 +1,13 @@
 import { ArrowRight, Minus, Plus, X } from "lucide-react";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import {
@@ -39,7 +47,12 @@ import {
 } from "./editor-announcer";
 import { MealPicker } from "./meal-picker";
 import { MealTotals, type Macros } from "./meal-totals";
-import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
+import {
+  GRAMS_PROBLEM,
+  parseGrams,
+  parseServings,
+  SERVINGS_PROBLEM,
+} from "./row-fields";
 import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
@@ -119,33 +132,160 @@ function ItemHead({ item, onRemove, amount, problem }: ItemHeadProps) {
   );
 }
 
-function IngredientRow({ name, method, grams }: PlacedIngredient) {
+function useTypedGrams(grams: number, onGrams: (grams: number) => void) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const problemId = useId();
+  const refused = typed !== null && parseGrams(typed) === null;
+
+  function type(text: string) {
+    setTyped(text);
+    const typedGrams = parseGrams(text);
+    if (typedGrams !== null) onGrams(typedGrams);
+  }
+
+  return {
+    field: {
+      "aria-describedby": refused ? problemId : undefined,
+      "aria-invalid": refused || undefined,
+      autoComplete: "off",
+      inputMode: "numeric",
+      onBlur: () => !refused && setTyped(null),
+      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+        type(event.target.value),
+      unit: "g",
+      value: typed ?? String(grams),
+    } satisfies ComponentPropsWithoutRef<typeof UnitInput>,
+    problem: refused && (
+      <InlineProblem id={problemId} role="alert">
+        {GRAMS_PROBLEM}
+      </InlineProblem>
+    ),
+  };
+}
+
+type IngredientRowProps = {
+  ingredient: PlacedIngredient;
+  recipeName: string;
+  onGrams: (grams: number) => void;
+};
+
+function IngredientRow({
+  ingredient: { name, method, grams },
+  recipeName,
+  onGrams,
+}: IngredientRowProps) {
+  const { field, problem } = useTypedGrams(grams, onGrams);
+
   return (
-    <li className="flex justify-between gap-3 border-b border-border-subtle py-2.5 text-sm">
-      <span className="min-w-0 wrap-anywhere text-text-primary">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm">
+      <span className="wrap-anywhere text-text-primary">
         {name}
         <span className="text-text-secondary">{` · ${method}`}</span>
-      </span>{" "}
-      <span className="whitespace-nowrap text-text-secondary">
-        <span className="font-semibold text-text-primary tabular-nums">
-          {grams}
-        </span>
-        {" g"}
       </span>
+      <UnitInput
+        {...field}
+        aria-label={`Grams of ${name} in ${recipeName}`}
+        className="w-20"
+      />
+      {problem && <div className="col-span-full mt-1.5 pb-1.5">{problem}</div>}
     </li>
   );
 }
 
-type RecipeInMealProps = { recipe: PlacedRecipe; onRemove: () => void };
+function servingsUnit(servings: number) {
+  return servings === 1 ? "serving" : "servings";
+}
 
-function RecipeInMeal({ recipe, onRemove }: RecipeInMealProps) {
+type RecipeInMealProps = {
+  recipe: PlacedRecipe;
+  onChange: MealPanelProps["onChange"];
+  onRemove: () => void;
+  announce: Announce;
+};
+
+function RecipeInMeal({
+  recipe,
+  onChange,
+  onRemove,
+  announce,
+}: RecipeInMealProps) {
+  const [atFocus, setAtFocus] = useState(recipe);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [explained, setExplained] = useState(false);
+  const problemId = useId();
+  const servings = MealFilling.servingsOf(recipe);
+
+  function type(text: string) {
+    setTyped(text);
+    const typedServings = parseServings(text);
+    if (typedServings === null) return;
+    setExplained(false);
+    onChange((current) =>
+      MealFilling.withRecipe(
+        current,
+        MealFilling.scaledTo(atFocus, typedServings),
+      ),
+    );
+  }
+
+  function leave() {
+    if (typed !== null && parseServings(typed) === null) {
+      setExplained(true);
+      return;
+    }
+    setTyped(null);
+    if (servings === MealFilling.servingsOf(atFocus)) return;
+    const calories = formatCalories(MealTotals.ofItem(recipe).kcal);
+    announce(
+      `${recipe.name}: ${servings} ${servingsUnit(servings)}, ${calories} kcal`,
+    );
+  }
+
   return (
     <>
-      <ItemHead item={recipe} onRemove={onRemove} />
+      <ItemHead
+        amount={
+          <UnitInput
+            aria-describedby={explained ? problemId : undefined}
+            aria-invalid={explained || undefined}
+            aria-label={`Servings of ${recipe.name}`}
+            autoComplete="off"
+            className="w-34"
+            inputMode="decimal"
+            onBlur={leave}
+            onChange={(event) => type(event.target.value)}
+            onFocus={() => setAtFocus(recipe)}
+            unit={servingsUnit(servings)}
+            value={typed ?? String(servings)}
+          />
+        }
+        item={recipe}
+        onRemove={onRemove}
+        problem={
+          explained && (
+            <InlineProblem id={problemId} role="alert">
+              {SERVINGS_PROBLEM}
+            </InlineProblem>
+          )
+        }
+      />
       {recipe.ingredients.length > 0 && (
         <ul aria-label={`Ingredients of ${recipe.name}`} className="mt-2">
-          {recipe.ingredients.map((ingredient, index) => (
-            <IngredientRow key={index} {...ingredient} />
+          {recipe.ingredients.map((ingredient, position) => (
+            <IngredientRow
+              ingredient={ingredient}
+              key={position}
+              onGrams={(grams) =>
+                onChange((current) =>
+                  MealFilling.withIngredientGrams(
+                    current,
+                    { itemId: recipe.id, position },
+                    grams,
+                  ),
+                )
+              }
+              recipeName={recipe.name}
+            />
           ))}
         </ul>
       )}
@@ -160,41 +300,20 @@ type FoodInMealProps = {
 };
 
 function FoodInMeal({ food, onGrams, onRemove }: FoodInMealProps) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const problemId = useId();
-  const refused = typed !== null && parseGrams(typed) === null;
-
-  function type(text: string) {
-    setTyped(text);
-    const grams = parseGrams(text);
-    if (grams !== null) onGrams(grams);
-  }
+  const { field, problem } = useTypedGrams(food.grams, onGrams);
 
   return (
     <ItemHead
       amount={
         <UnitInput
-          aria-describedby={refused ? problemId : undefined}
-          aria-invalid={refused || undefined}
+          {...field}
           aria-label={`Grams of ${food.name}`}
-          autoComplete="off"
           className="w-24"
-          inputMode="numeric"
-          onBlur={() => !refused && setTyped(null)}
-          onChange={(event) => type(event.target.value)}
-          unit="g"
-          value={typed ?? String(food.grams)}
         />
       }
       item={food}
       onRemove={onRemove}
-      problem={
-        refused && (
-          <InlineProblem id={problemId} role="alert">
-            {GRAMS_PROBLEM}
-          </InlineProblem>
-        )
-      }
+      problem={problem}
     />
   );
 }
@@ -244,7 +363,12 @@ function MealContent({
           {placed.map((item) => (
             <li data-item-id={item.id} key={item.id}>
               {item.kind === "recipe" ? (
-                <RecipeInMeal onRemove={() => remove(item)} recipe={item} />
+                <RecipeInMeal
+                  announce={announce}
+                  onChange={onChange}
+                  onRemove={() => remove(item)}
+                  recipe={item}
+                />
               ) : (
                 <FoodInMeal
                   food={item}

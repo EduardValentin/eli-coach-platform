@@ -1,6 +1,9 @@
 import {
+  LEAST_SERVINGS,
+  MealFilling,
   MOST_GRAMS,
   MOST_RIR,
+  MOST_SERVINGS,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { Range } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
@@ -10,10 +13,12 @@ export const REST_PROBLEM = "Use seconds or m:ss like 1:30";
 export const RIR_PROBLEM = "Use one whole number, like 2";
 export const WEIGHT_PROBLEM = "Use a weight in kg, or leave it empty";
 export const GRAMS_PROBLEM = `Enter whole grams from 1 to ${MOST_GRAMS.toLocaleString("en-US")}`;
+export const SERVINGS_PROBLEM = `Enter servings from ${LEAST_SERVINGS} to ${MOST_SERVINGS}, with up to two decimals`;
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 const WEIGHT_PATTERN = /^\d+(?:[.,]\d+)?$/;
+const SERVINGS_PATTERN = /^\d+(?:[.,]\d{1,2})?$/;
 const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;
@@ -34,6 +39,14 @@ export function parseGrams(text: string): number | null {
   const grams = parseCount(text);
 
   return grams !== null && grams <= MOST_GRAMS ? grams : null;
+}
+
+export function parseServings(text: string): number | null {
+  const trimmed = text.trim();
+  if (!SERVINGS_PATTERN.test(trimmed)) return null;
+  const servings = Number(trimmed.replace(",", "."));
+
+  return MealFilling.isServings(servings) ? servings : null;
 }
 
 export function parseRange(text: string): Range | null {
