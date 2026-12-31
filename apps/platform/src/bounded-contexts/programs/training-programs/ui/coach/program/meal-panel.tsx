@@ -1,5 +1,6 @@
 import { ArrowRight, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -247,6 +248,39 @@ function servingsUnit(servings: number) {
   return servings === 1 ? "serving" : "servings";
 }
 
+/**
+ * A problem that appears between a press and its release moves the page, and the
+ * click misses. Mouse events, not pointer events: a touch takes focus away in its
+ * emulated mousedown.
+ */
+function useOnceClickLands() {
+  const mousePressed = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const notePress = (event: MouseEvent) => {
+      if (event.button === 0) mousePressed.current = true;
+    };
+    const noteRelease = () => {
+      mousePressed.current = false;
+      if (waiting.current) window.setTimeout(waiting.current, 0);
+      waiting.current = null;
+    };
+    window.addEventListener("mousedown", notePress, true);
+    window.addEventListener("mouseup", noteRelease, true);
+
+    return () => {
+      window.removeEventListener("mousedown", notePress, true);
+      window.removeEventListener("mouseup", noteRelease, true);
+    };
+  }, []);
+
+  return (action: () => void) => {
+    if (mousePressed.current) waiting.current = action;
+    else action();
+  };
+}
+
 type RecipeInMealProps = {
   recipe: PlacedRecipe;
   onChange: MealPanelProps["onChange"];
@@ -263,6 +297,7 @@ function RecipeInMeal({
   const [atFocus, setAtFocus] = useState(recipe);
   const [typed, setTyped] = useState<string | null>(null);
   const [explained, setExplained] = useState(false);
+  const onceClickLands = useOnceClickLands();
   const problemId = useId();
   const servings = MealFilling.servingsOf(recipe);
   const [servingsBeforeEdit, setServingsBeforeEdit] = useState(servings);
@@ -288,7 +323,7 @@ function RecipeInMeal({
 
   function leave() {
     if (typed !== null && parseServings(typed) === null) {
-      setExplained(true);
+      onceClickLands(() => setExplained(true));
       return;
     }
     setTyped(null);

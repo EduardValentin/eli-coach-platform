@@ -514,6 +514,31 @@ describe("a placed recipe's servings", () => {
     },
   );
 
+  it("explain an invalid value only once the click that leaves the field has landed", async () => {
+    // arrange
+    const { user } = renderPanel();
+    const servings = servingsOf("Chicken pilaf");
+    const lock = lockOf(CHICKEN_IN_PILAF);
+    await user.clear(servings);
+    await user.type(servings, "0");
+
+    // act
+    await user.pointer({ keys: "[MouseLeft>]", target: lock });
+
+    // assert
+    expect(servings).not.toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // act
+    await user.pointer({ keys: "[/MouseLeft]", target: lock });
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      SERVINGS_PROBLEM,
+    );
+    expect(lock).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("keep the last valid servings behind an invalid value", async () => {
     // arrange
     const { storedItems, user } = renderPanel();
