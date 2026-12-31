@@ -19,7 +19,7 @@ export function StepPager({ page, onPage }: StepPagerProps) {
       aria-label="pagination"
       className="mt-4 flex items-center justify-between gap-3"
     >
-      <p className="text-xs text-text-muted">
+      <p className="text-xs text-text-muted" role="status">
         Showing {page.firstShown}–{page.lastShown} of {page.total}
       </p>
 

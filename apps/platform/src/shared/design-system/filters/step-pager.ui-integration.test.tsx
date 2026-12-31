@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pageOf } from "../lib/list-paging";
@@ -24,6 +25,15 @@ function renderPager(paging: { page: number; total: number }) {
   return { onPage, view };
 }
 
+function PagedNumbers() {
+  const [page, setPage] = useState(1);
+  const numbers = Array.from({ length: 34 }, (_, index) => index);
+
+  return (
+    <StepPager onPage={setPage} page={pageOf(numbers, { page, perPage: 10 })} />
+  );
+}
+
 function previousButton() {
   return screen.getByRole("button", { name: "Go to previous page" });
 }
@@ -39,6 +49,19 @@ describe("StepPager", () => {
 
     // assert
     expect(screen.getByText("Showing 1–10 of 34")).toBeInTheDocument();
+  });
+
+  it("announces the run shown after the page changes", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<PagedNumbers />);
+
+    // act
+    await user.click(nextButton());
+
+    // assert
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 11–20 of 34");
+    expect(nextButton()).toHaveFocus();
   });
 
   it("keeps Previous in place but leading nowhere on the first page", async () => {
