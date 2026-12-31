@@ -106,7 +106,7 @@ import {
   type InvitationSeed,
 } from "./paid-clients";
 import {
-  insertClientInState,
+  provisionClient,
   insertProfiledClientRecords,
   isInvitedState,
   insertReviewedClientRecords,
@@ -325,16 +325,6 @@ const INVITED_CLIENT_SURNAME: Record<InvitationStanding, string> = {
   pending: "Pending",
   expired: "Expired",
   "email-failed": "Unsent",
-};
-const CLIENT_FIRST_NAME_BY_STATE: Record<ClientState, string> = {
-  "invited-pending": "Bianca",
-  "invited-expired": "Bianca",
-  "invited-email-failed": "Bianca",
-  onboarding: "Carla",
-  "awaiting-review": "Dana",
-  "in-review": "Elena",
-  "needs-details": "Flavia",
-  approved: "Gina",
 };
 const MEASURED_CLIENT_FIRST_NAME = "Ana";
 const OTHER_MEASURED_CLIENT_FIRST_NAME = "Bianca";
@@ -1107,23 +1097,12 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
         ? await createProviderInvitation(clerkBackendClient, email)
         : undefined;
 
-      return insertClientInState(
-        databasePool,
-        {
-          identity: {
-            authSubjectId: `user_e2e_${randomUUID()}`,
-            email,
-            firstName: CLIENT_FIRST_NAME_BY_STATE[state],
-            lastName: `Roster ${scenarioTag}`,
-            gender: "female",
-            dateOfBirth: ADULT_DATE_OF_BIRTH,
-          },
-          start: "waiting",
-          now: wallClock.testStartedAt,
-          invitation,
-        },
-        state,
-      );
+      return provisionClient(databasePool, state, {
+        email,
+        scenarioTag,
+        now: wallClock.testStartedAt,
+        invitation,
+      });
     });
   },
 

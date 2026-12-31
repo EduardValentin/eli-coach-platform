@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# usage: local_environment.sh up|down [name]
+# usage: local_environment.sh up|seed|down [name]
 # Without a name this is the checkout's everyday environment on port 3000. A
 # named environment has its own database, storage folders and port, so several
 # run side by side.
@@ -9,10 +9,28 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../apps/platform/db/scripts/common.sh"
 
 COMMAND="${1:-}"
-ENVIRONMENT="${2:-default}"
+shift
+ENVIRONMENT=default
+if [[ "${1:-}" != -* && $# -gt 0 ]]; then
+  ENVIRONMENT="$1"
+  shift
+fi
+if [[ "$COMMAND" == seed && ( $# == 0 || "$*" == *--help* ) ]]; then
+  cat <<'HELP'
+Usage: pnpm dev:seed [name] --coach | --client <state> [--program draft|published]
+
+Start with pnpm dev [name]. Each seed reuses the coach and saves a fresh
+Playwright session. Each --client adds a new client in one of these states:
+onboarding, awaiting-review, in-review, needs-details, approved, active.
+Programs require approved or active. Active starts coaching immediately.
+Sign in with a printed test email and code 424242.
+pnpm dev:down [name] removes the test users, session and database.
+HELP
+  exit 0
+fi
 FIRST_NAMED_PORT=3001
 
-if [[ ! "$COMMAND" =~ ^(up|down)$ || ! "$ENVIRONMENT" =~ ^[a-z][a-z0-9-]{0,23}$ ]]; then
+if [[ ! "$COMMAND" =~ ^(up|seed|down)$ || ! "$ENVIRONMENT" =~ ^[a-z][a-z0-9-]{0,23}$ ]]; then
   echo "usage: pnpm dev [name] | pnpm dev:down [name]   (name: up to 24 lowercase letters, digits and dashes)" >&2
   exit 1
 fi
@@ -260,10 +278,30 @@ MESSAGE
   wait "${PIDS[0]}"
 }
 
+seed_tool() {
+  (
+    cd "$ROOT_DIR/apps/platform"
+    umask 077
+    DATABASE_HOST=127.0.0.1 DATABASE_PORT="$LOCAL_POSTGRES_PORT" DATABASE_NAME="$DATABASE" \
+      node --env-file=../../.env --import tsx tooling/dev-seed.ts "$STATE_DIR" "$@"
+  )
+}
+
+seed() {
+  if [[ -z "$(running_process_id)" ]]; then
+    echo "Start this environment first with pnpm dev $ENVIRONMENT" >&2
+    exit 1
+  fi
+  seed_tool create "$(recorded "$STATE_DIR/port")" "$@"
+}
+
 down() {
   local process_id=""
   local checks_left=50
 
+  if [[ -f "$STATE_DIR/seed-users" ]]; then
+    seed_tool cleanup
+  fi
   process_id=$(running_process_id)
 
   if [[ -n "$process_id" ]]; then
@@ -316,4 +354,4 @@ STATE_DIR="$STATE_ROOT/$DATABASE"
 SETUP_LOCK="$STATE_ROOT/.setup-lock"
 STORAGE_DIR="$ROOT_DIR/local/environments/$ENVIRONMENT"
 
-"$COMMAND"
+"$COMMAND" "$@"
