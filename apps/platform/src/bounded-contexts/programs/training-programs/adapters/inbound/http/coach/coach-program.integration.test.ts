@@ -1683,6 +1683,62 @@ describe("a client's training program, from her profile", () => {
       ]);
     });
 
+    it("saves a recipe's servings, grams and locks and reads them back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await programs.mealPlanFilledFromLibrary();
+      const mealPlan = mealPlanFilledWith([
+        placedFoodOf(stored.banana),
+        fittedPorridgeOf(stored, {
+          servings: 1.5,
+          grams: 95,
+          locked: true,
+        }),
+      ]);
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content, nutritionLibrary } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual({ mealPlan });
+      expect(nutritionLibrary.recipes).toEqual([
+        expect.objectContaining({
+          recipeId: stored.porridge.id,
+          ingredients: [expect.objectContaining({ grams: 40 })],
+        }),
+      ]);
+    });
+
+    it.each([
+      { problem: "0 servings", fit: { servings: 0 } },
+      { problem: "20.01 servings", fit: { servings: 20.01 } },
+      { problem: "1.234 servings", fit: { servings: 1.234 } },
+      { problem: "an ingredient of 0 grams", fit: { grams: 0 } },
+    ])(
+      "refuses a placed recipe with $problem as not well formed and keeps the stored draft",
+      async ({ fit }) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+        const porridge = await porridgeStoredBy(COACH_SESSION);
+
+        // act
+        const response = await saveNutrition(clientId, {
+          mealPlan: mealPlanFilledWith([fittedPorridgeOf(porridge, fit)]),
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
     it("leaves what is placed as it was when the library's recipe and food change", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -2219,6 +2275,26 @@ async function porridgeStoredBy(coach: AccountSession) {
   const porridge = await recipes.createAccepted(coach, porridgeOf(oats.id));
 
   return { oats, porridge };
+}
+
+/** The porridge placed in a meal, with its servings and its oats changed as given. */
+function fittedPorridgeOf(
+  { oats, porridge }: StoredPorridge,
+  {
+    servings,
+    ...oatsChanges
+  }: { servings?: number; grams?: number; locked?: boolean },
+) {
+  const recipe = placedRecipeOf(porridge, [oats]);
+
+  return {
+    ...recipe,
+    ...(servings !== undefined && { servings }),
+    ingredients: recipe.ingredients.map((ingredient) => ({
+      ...ingredient,
+      ...oatsChanges,
+    })),
+  };
 }
 
 /** Ten meals on each of the seven days, each with eight recipes of eight ingredients and the longest instructions. */

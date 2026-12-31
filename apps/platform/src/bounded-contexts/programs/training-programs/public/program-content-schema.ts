@@ -222,8 +222,10 @@ const placedItemSchema = z.discriminatedUnion("kind", [
         grams: z.number(),
         method: z.string(),
         per100g: foodValuesPer100gSchema,
+        locked: z.boolean().optional(),
       }),
     ),
+    servings: z.number().optional(),
   }),
   z.strictObject({
     id: z.string(),

@@ -210,16 +210,174 @@ describe("MealFilling placing items", () => {
 
   it("changes no plan it is given", () => {
     // arrange
-    const plan = mondayBreakfastOf(banana("a"));
+    const plan = mondayBreakfastOf(
+      banana("a"),
+      porridge("c", { ingredients: [oats(), oats({ locked: true })] }),
+    );
     const asGiven = structuredClone(plan);
 
     // act
     MealFilling.withItem(plan, MONDAY_BREAKFAST, banana("b"));
     MealFilling.withFoodGrams(plan, "a", 10);
     MealFilling.withoutItem(plan, "a");
+    MealFilling.withRecipe(plan, porridge("c", { servings: 2 }));
+    MealFilling.withIngredientGrams(plan, { itemId: "c", position: 0 }, 10);
+    MealFilling.withIngredientLocked(plan, { itemId: "c", position: 0 });
+    MealFilling.withIngredientUnlocked(plan, { itemId: "c", position: 1 });
 
     // assert
     expect(plan).toEqual(asGiven);
+  });
+});
+
+describe("MealFilling.scaledTo", () => {
+  it.each([
+    { from: undefined, to: 1.5, grams: 60, scaled: 90 },
+    { from: 2, to: 1, grams: 60, scaled: 30 },
+    { from: 1, to: 1.15, grams: 50, scaled: 58 },
+    { from: 1, to: 0.1, grams: 3, scaled: 1 },
+    { from: 1, to: 20, grams: 99_999, scaled: 99_999 },
+    { from: 1.5, to: 1.5, grams: 61, scaled: 61 },
+  ])(
+    "scales $grams g from $from to $to servings into $scaled g",
+    ({ from, to, grams, scaled }) => {
+      // arrange
+      const recipe = porridge("a", {
+        servings: from,
+        ingredients: [oats({ grams, locked: true })],
+      });
+
+      // act
+      const fitted = MealFilling.scaledTo(recipe, to);
+
+      // assert
+      expect(fitted).toEqual(
+        porridge("a", {
+          servings: to,
+          ingredients: [oats({ grams: scaled, locked: true })],
+        }),
+      );
+    },
+  );
+
+  it("scales every ingredient", () => {
+    // arrange
+    const recipe = porridge("a", {
+      ingredients: [oats({ grams: 60 }), oats({ grams: 25 })],
+    });
+
+    // act
+    const fitted = MealFilling.scaledTo(recipe, 2);
+
+    // assert
+    expect(fitted.ingredients).toEqual([
+      oats({ grams: 120 }),
+      oats({ grams: 50 }),
+    ]);
+  });
+
+  it("scales the grams as they are after an edit", () => {
+    // arrange
+    const plan = MealFilling.withIngredientGrams(
+      mondayBreakfastOf(porridge("a")),
+      { itemId: "a", position: 0 },
+      70,
+    );
+    const [edited] = MealFilling.itemsOf(plan, MONDAY_BREAKFAST);
+
+    // act
+    const fitted = MealFilling.scaledTo(edited as PlacedRecipe, 2);
+
+    // assert
+    expect(fitted.ingredients).toEqual([oats({ grams: 140 })]);
+  });
+
+  it("never scales an ingredient away", () => {
+    // arrange
+    const recipe = porridge("a", { ingredients: [oats({ grams: 1 })] });
+
+    // act
+    const first = MealFilling.scaledTo(recipe, 0.1);
+    const second = MealFilling.scaledTo(first, 0.2);
+    const third = MealFilling.scaledTo(second, 0.1);
+
+    // assert
+    for (const { ingredients } of [first, second, third]) {
+      expect(ingredients[0]?.grams).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe("MealFilling fitting a placed recipe", () => {
+  it("counts a recipe without servings as one", () => {
+    // act
+    const servings = [porridge("a"), porridge("a", { servings: 2.5 })].map(
+      (recipe) => MealFilling.servingsOf(recipe),
+    );
+
+    // assert
+    expect(servings).toEqual([1, 2.5]);
+  });
+
+  it("replaces only the recipe with the same id", () => {
+    // arrange
+    const plan = planWith([
+      { ...MONDAY_BREAKFAST, items: [porridge("a")] },
+      { ...SUNDAY_LUNCH, items: [porridge("b")] },
+    ]);
+    const fitted = porridge("a", { servings: 2 });
+
+    // act
+    const changed = MealFilling.withRecipe(plan, fitted);
+
+    // assert
+    expect(changed.filledMeals).toEqual([
+      { ...MONDAY_BREAKFAST, items: [fitted] },
+      { ...SUNDAY_LUNCH, items: [porridge("b")] },
+    ]);
+  });
+
+  it("changes the grams of only the ingredient at the given place", () => {
+    // arrange
+    const plan = mondayBreakfastOf(
+      porridge("a", { ingredients: [oats(), oats()] }),
+      porridge("b", { ingredients: [oats(), oats()] }),
+    );
+
+    // act
+    const changed = MealFilling.withIngredientGrams(
+      plan,
+      { itemId: "a", position: 1 },
+      95,
+    );
+
+    // assert
+    expect(changed).toEqual(
+      mondayBreakfastOf(
+        porridge("a", { ingredients: [oats(), oats({ grams: 95 })] }),
+        porridge("b", { ingredients: [oats(), oats()] }),
+      ),
+    );
+  });
+
+  it("locks and unlocks only the ingredient at the given place", () => {
+    // arrange
+    const plan = mondayBreakfastOf(
+      porridge("a", { ingredients: [oats(), oats()] }),
+    );
+    const place = { itemId: "a", position: 0 };
+
+    // act
+    const locked = MealFilling.withIngredientLocked(plan, place);
+    const unlocked = MealFilling.withIngredientUnlocked(locked, place);
+
+    // assert
+    expect(locked).toEqual(
+      mondayBreakfastOf(
+        porridge("a", { ingredients: [oats({ locked: true }), oats()] }),
+      ),
+    );
+    expect(unlocked).toStrictEqual(plan);
   });
 });
 
@@ -394,6 +552,16 @@ describe("MealFilling.isWellFormed", () => {
         }),
       ),
     ],
+    ...[0.1, 1.15, 20].map((servings): [string, MealPlan] => [
+      `a recipe at ${servings} servings`,
+      mondayBreakfastOf(porridge("a", { servings })),
+    ]),
+    [
+      "a locked ingredient",
+      mondayBreakfastOf(
+        porridge("a", { ingredients: [oats({ locked: true })] }),
+      ),
+    ],
   ])("accepts %s", (_case, plan) => {
     // act
     const wellFormed = MealFilling.isWellFormed(plan);
@@ -436,6 +604,12 @@ describe("MealFilling.isWellFormed", () => {
   });
 
   it.each<[string, PlacedItem]>([
+    ...[0, 0.09, 1.234, 20.01, Number.NaN].map(
+      (servings): [string, PlacedItem] => [
+        `a recipe at ${servings} servings`,
+        porridge("a", { servings }),
+      ],
+    ),
     ...[0, 1.5, 100_000].flatMap((grams): [string, PlacedItem][] => [
       [`${grams} grams of a food`, banana("a", { grams })],
       [

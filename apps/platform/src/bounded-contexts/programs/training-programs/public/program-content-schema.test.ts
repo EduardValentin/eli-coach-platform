@@ -172,6 +172,30 @@ describe("programContentSchema", () => {
         },
       },
     ],
+    [
+      "a recipe fitted to the client",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [
+            {
+              day: "mon",
+              mealId: "meal-1",
+              items: [
+                {
+                  ...PORRIDGE,
+                  servings: 1.5,
+                  ingredients: PORRIDGE.ingredients.map((ingredient) => ({
+                    ...ingredient,
+                    locked: true,
+                  })),
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
     ["neither daily targets nor meals yet", {}],
     [
       "calories by cycle phase, a correction and published facts",
@@ -267,13 +291,24 @@ describe("programContentSchema", () => {
     ],
     [
       "an unknown key in a placed recipe",
-      mondayBreakfastOf({ ...PORRIDGE, servings: 1 }),
+      mondayBreakfastOf({ ...PORRIDGE, yield: 1 }),
     ],
     [
       "an unknown key in an ingredient",
       mondayBreakfastOf({
         ...PORRIDGE,
-        ingredients: [{ ...PORRIDGE.ingredients[0], locked: true }],
+        ingredients: [{ ...PORRIDGE.ingredients[0], note: "" }],
+      }),
+    ],
+    [
+      "servings that are not a number",
+      mondayBreakfastOf({ ...PORRIDGE, servings: "2" }),
+    ],
+    [
+      "a lock that is not a yes or no",
+      mondayBreakfastOf({
+        ...PORRIDGE,
+        ingredients: [{ ...PORRIDGE.ingredients[0], locked: "yes" }],
       }),
     ],
     [
