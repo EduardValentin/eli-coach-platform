@@ -7,18 +7,18 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { createClerkClient } from "@clerk/backend";
-import { clerkSetup, setupClerkTestingToken } from "@clerk/testing/playwright";
+import {
+  clerk,
+  clerkSetup,
+  setupClerkTestingToken,
+} from "@clerk/testing/playwright";
 import { chromium, type Page } from "@playwright/test";
 import {
   programBuilderPath,
   programPagePath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
-import { AccountPortal } from "../e2e/support/account-portal";
 import { insertAccount } from "../e2e/support/account-records";
-import {
-  clerkActivityOf,
-  holdAppRequestsWhileClerkWritesCookies,
-} from "../e2e/support/clerk-cookie-writes";
+import { holdAppRequestsWhileClerkWritesCookies } from "../e2e/support/clerk-cookie-writes";
 import { deleteRecordedClerkUsers } from "../e2e/support/clerk-users";
 import { createE2eDatabasePool } from "../e2e/support/database";
 import { requireEnv } from "../e2e/support/env";
@@ -29,7 +29,6 @@ import {
   PREFILLED_PROGRAM_SETUP,
 } from "../e2e/support/program-requests";
 import { ProgramSeed } from "../e2e/support/program-seed";
-import { PublicNav } from "../e2e/support/public-nav";
 import {
   SESSION_LIBRARY,
   WARM_UP_LIBRARY,
@@ -49,7 +48,7 @@ if (!secretKey.startsWith("sk_test_"))
 const { users } = createClerkClient({ secretKey });
 
 async function createUser() {
-  const email = `local-${randomUUID()}+clerk_test@evoa.fit`;
+  const email = `local-${randomUUID()}+clerk_test@example.com`;
   appendFileSync(registry, email + "\n");
   const user = await users.createUser({ emailAddress: [email] });
   return { email, id: user.id };
@@ -85,13 +84,10 @@ async function signIn(page: Page, email: string) {
     reportTimedOutHold,
   });
   await page.goto("/store");
-  const portal = new AccountPortal(page, {
-    activity: clerkActivityOf(page),
-    reportTimedOutHold,
-  });
-  await new PublicNav(page).openSignIn();
-  await portal.signInWithEmail(email);
-  await portal.completeEmailOtp();
+  await clerk.signIn({ page, emailAddress: email });
+  const response = await page.goto("/coach");
+  if (!response?.ok() || !page.url().startsWith(baseURL + "/coach"))
+    throw new Error("Coach sign-in failed.");
   await page.context().storageState({ path: session });
 }
 
@@ -102,7 +98,7 @@ async function addClient(
 ) {
   if (!options.client) return;
   const user = await createUser();
-  const active = options.client === "active";
+  await insertAccount(pool, user.id, "CLIENT");
   const { clientId } = await provisionClient(
     pool,
     options.client === "active" ? "approved" : options.client,
@@ -110,7 +106,7 @@ async function addClient(
       email: user.email,
       authSubjectId: user.id,
       scenarioTag: randomUUID().slice(0, 8),
-      start: active ? "immediate" : "waiting",
+      start: options.client === "active" ? "immediate" : "waiting",
       now: new Date(),
     },
   );

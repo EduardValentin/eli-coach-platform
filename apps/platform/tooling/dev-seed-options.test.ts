@@ -11,7 +11,6 @@ it.each([
   "in-review",
   "needs-details",
   "approved",
-  "active",
 ])("accepts a client in %s", (client) => {
   expect(seedOptions(["--client", client])).toEqual({ client });
 });
@@ -33,6 +32,14 @@ it.each([
   "--coach --program draft",
   "--client onboarding --program published",
   "--database other",
+  "--client active --program draft",
 ])("rejects invalid setup %s", (input) => {
   expect(() => seedOptions(input.split(" ").filter(Boolean))).toThrow();
+});
+
+it("publishes a program to activate coaching", () => {
+  expect(seedOptions(["--client", "active"])).toEqual({
+    client: "active",
+    program: "published",
+  });
 });

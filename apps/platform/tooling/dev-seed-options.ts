@@ -38,5 +38,10 @@ export function seedOptions(args: string[]) {
   ) {
     throw new Error("A program requires --client approved or --client active.");
   }
+  if (result.data.client === "active") {
+    if (result.data.program === "draft")
+      throw new Error("An active client needs a published program.");
+    result.data.program = "published";
+  }
   return result.data;
 }

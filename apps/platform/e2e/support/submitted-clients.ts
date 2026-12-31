@@ -514,7 +514,7 @@ export function provisionClient(
   );
 }
 
-export async function insertClientInState(
+async function insertClientInState(
   pool: pg.Pool,
   seed: ClientStateSeed,
   state: ClientState,

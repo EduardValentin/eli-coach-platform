@@ -22,7 +22,7 @@ Usage: pnpm dev:seed [name] --coach | --client <state> [--program draft|publishe
 Start with pnpm dev [name]. Each seed reuses the coach and saves a fresh
 Playwright session. Each --client adds a new client in one of these states:
 onboarding, awaiting-review, in-review, needs-details, approved, active.
-Programs require approved or active. Active starts coaching immediately.
+Use approved for a draft or published program. Active includes publication.
 Sign in with a printed test email and code 424242.
 pnpm dev:down [name] removes the test users, session and database.
 HELP
@@ -30,8 +30,8 @@ HELP
 fi
 FIRST_NAMED_PORT=3001
 
-if [[ ! "$COMMAND" =~ ^(up|seed|down)$ || ! "$ENVIRONMENT" =~ ^[a-z][a-z0-9-]{0,23}$ ]]; then
-  echo "usage: pnpm dev [name] | pnpm dev:down [name]   (name: up to 24 lowercase letters, digits and dashes)" >&2
+if [[ ( "$COMMAND" != seed && $# -ne 0 ) || ! "$COMMAND" =~ ^(up|seed|down)$ || ! "$ENVIRONMENT" =~ ^[a-z][a-z0-9-]{0,23}$ ]]; then
+  echo "usage: pnpm dev [name] | pnpm dev:seed [name] --help | pnpm dev:down [name]   (name: up to 24 lowercase letters, digits and dashes)" >&2
   exit 1
 fi
 
@@ -292,6 +292,10 @@ seed() {
     echo "Start this environment first with pnpm dev $ENVIRONMENT" >&2
     exit 1
   fi
+  if [[ ! "$(recorded "$STATE_DIR/port")" =~ ^[0-9]+$ ]]; then
+    echo "Wait for the environment to print its URL." >&2
+    exit 1
+  fi
   seed_tool create "$(recorded "$STATE_DIR/port")" "$@"
 }
 
@@ -353,5 +357,11 @@ STATE_ROOT="$GIT_DIR_OF_REPOSITORY/local-environments"
 STATE_DIR="$STATE_ROOT/$DATABASE"
 SETUP_LOCK="$STATE_ROOT/.setup-lock"
 STORAGE_DIR="$ROOT_DIR/local/environments/$ENVIRONMENT"
+
+if [[ "$COMMAND" == seed || "$COMMAND" == down ]]; then
+  mkdir -p "$STATE_ROOT"
+  SETUP_LOCK="$STATE_ROOT/.$DATABASE-seed-lock"
+  wait_for_setup_turn
+fi
 
 "$COMMAND" "$@"
