@@ -1657,6 +1657,189 @@ describe("the Meal plan in the program builder", () => {
       expect(pane("Meals & times")).toBeNull();
       expect(pane("Monday · Brunch")).toBeInTheDocument();
     });
+
+    it("saves a copied meal with the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openBrunch();
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+      await user.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+
+      // act
+      await user.click(
+        screen.getByRole("button", { name: "Copy brunch to 1 day" }),
+      );
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      const filledMeals =
+        saveRequests[0].content.nutrition?.mealPlan?.filledMeals ?? [];
+      expect(filledMeals).toEqual(
+        ["mon", "tue"].map((day) => ({
+          day,
+          mealId: "meal-1",
+          items: [
+            expect.objectContaining({
+              foodId: "apple",
+              name: "Apple",
+              grams: 100,
+            }),
+          ],
+        })),
+      );
+      const [original, copy] = filledMeals.map(({ items }) => items[0].id);
+      expect(original).toBe("item-apple");
+      expect(copy).not.toBe(original);
+      expect(
+        screen.getByRole("button", { name: /^Tuesday, Brunch/ }),
+      ).toHaveAccessibleName("Tuesday, Brunch: Apple, 48 kcal");
+    });
+
+    it("saves a copied day with the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const [brunch] = FILLED_WEEK.filledMeals!;
+      const [apple] = brunch.items;
+      const supper = {
+        day: "mon" as const,
+        mealId: "meal-2",
+        items: [{ ...apple, id: "item-supper-apple" }],
+      };
+      storedView = draftView({
+        content: {
+          ...beginnerPlan(),
+          nutrition: {
+            mealPlan: { ...FILLED_WEEK, filledMeals: [brunch, supper] },
+          },
+        },
+      });
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      const copyMonday = () =>
+        screen.getByRole("button", { name: "Copy Monday" });
+
+      // act
+      await user.click(copyMonday());
+
+      // assert
+      expect(pane("Copy Monday")).toBeInTheDocument();
+      expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+      expect(copyMonday()).toHaveAttribute("aria-current", "true");
+
+      // act
+      await user.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+      await user.click(copyMonday());
+
+      // assert
+      expect(screen.getByRole("checkbox", { name: "Tuesday" })).toBeChecked();
+      expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+      expect(document.activeElement).not.toBe(copyMonday());
+
+      // act
+      await user.click(
+        screen.getByRole("button", { name: "Copy day to 1 day" }),
+      );
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      const filledMeals =
+        saveRequests[0].content.nutrition?.mealPlan?.filledMeals ?? [];
+      expect(filledMeals).toEqual([
+        brunch,
+        supper,
+        ...[brunch, supper].map(({ mealId }) => ({
+          day: "tue",
+          mealId,
+          items: [{ ...apple, id: expect.any(String) }],
+        })),
+      ]);
+      const ids = filledMeals.flatMap(({ items }) => items.map(({ id }) => id));
+      expect(new Set(ids).size).toBe(4);
+      expect(copyMonday()).toHaveFocus();
+      expect(copyMonday()).not.toHaveAttribute("aria-current");
+    });
+
+    it("moves the focus to the copy's title, in the drawer the meal was in", async () => {
+      // arrange
+      stubScreen("phone");
+      const user = await openBrunch();
+      const drawer = await screen.findByRole("dialog", {
+        name: "Monday · Brunch",
+      });
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(screen.getByRole("dialog", { name: "Copy Monday’s brunch" })).toBe(
+        drawer,
+      );
+      expect(document.activeElement).toHaveTextContent(
+        /^Copy Monday’s brunch$/,
+      );
+    });
+
+    it("keeps the meal being copied marked in the week until its copy closes", async () => {
+      // arrange
+      const user = await openBrunch();
+      const markedCells = () =>
+        screen
+          .getAllByRole("button", { name: /^\w+day, (Brunch|Supper)/ })
+          .filter((cell) => cell.getAttribute("aria-current") === "true");
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(pane("Copy Monday’s brunch")).toBeInTheDocument();
+      expect(markedCells()).toEqual([brunchCell()]);
+
+      // act
+      await user.click(
+        within(pane("Copy Monday’s brunch")!).getByRole("button", {
+          name: "Close",
+        }),
+      );
+
+      // assert
+      expect(markedCells()).toEqual([]);
+      expect(brunchCell()).toHaveFocus();
+    });
+
+    it("gives the copy's place to the panel she opens next", async () => {
+      // arrange
+      const user = await openBrunch();
+      const panels = () =>
+        screen
+          .getAllByRole("complementary")
+          .filter((landmark) => landmark.hasAttribute("aria-labelledby"))
+          .map(
+            (panel) =>
+              within(panel).getByRole("heading", { level: 2 }).textContent,
+          );
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+      expect(panels()).toEqual(["Copy Monday’s brunch"]);
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Meals & times" }));
+
+      // assert
+      expect(panels()).toEqual(["Meals & times"]);
+
+      // act
+      await user.click(brunchCell());
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(panels()).toEqual(["Copy Monday’s brunch"]);
+
+      // act
+      await user.click(brunchCell());
+
+      // assert
+      expect(panels()).toEqual(["Monday · Brunch"]);
+    });
   });
 });
 

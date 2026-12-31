@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { tabTo } from "./keyboard";
+
 export class CoachMealPlanPage {
   constructor(private readonly page: Page) {}
 
@@ -32,6 +34,11 @@ export class CoachMealPlanPage {
     await this.page
       .getByRole("button", { name: "Meal plan", exact: true })
       .click();
+  }
+
+  async openFromPhoneSections(): Promise<void> {
+    await this.page.getByRole("button", { name: "Program sections" }).click();
+    await this.openFromSections();
   }
 
   async openPanel(): Promise<void> {
@@ -123,6 +130,10 @@ export class CoachMealPlanPage {
     await this.page
       .getByRole("button", { name: "Add recipe or food", exact: true })
       .click();
+    await this.addFoodToEmptyMeal(food, grams);
+  }
+
+  async addFoodToEmptyMeal(food: string, grams: number): Promise<void> {
     await this.picker.tab("Foods").click();
     await this.picker.add(food).click();
     await this.page
@@ -225,5 +236,98 @@ export class CoachMealPlanPage {
   ): Promise<void> {
     await expect(this.page.getByRole("dialog")).toHaveCount(0);
     await expect(this.cell(day, meal)).toBeFocused();
+  }
+
+  private copyDayButton(day: string): Locator {
+    return this.page.getByRole("button", { name: `Copy ${day}`, exact: true });
+  }
+
+  private target(day: string): Locator {
+    return this.page.getByRole("checkbox", { name: day, exact: true });
+  }
+
+  private copyHeading(title: string): Locator {
+    return this.page.getByRole("heading", { name: title, exact: true });
+  }
+
+  async startMealCopy(day: string, meal: string): Promise<void> {
+    await this.openMeal(day, meal);
+    await this.page.getByRole("button", { name: "Copy meal" }).click();
+  }
+
+  async startDayCopy(day: string): Promise<void> {
+    await this.copyDayButton(day).click();
+  }
+
+  async startDayCopyByKeyboard(day: string): Promise<void> {
+    await tabTo(this.page, this.copyDayButton(day));
+    await this.page.keyboard.press("Enter");
+  }
+
+  async expectCopyPanel(title: string): Promise<void> {
+    await expect(this.copyHeading(title)).toBeVisible();
+    await expect(this.copyHeading(title).locator("..")).toBeFocused();
+  }
+
+  async expectTargetHolds(day: string, holding: string): Promise<void> {
+    await expect(this.target(day)).toHaveAccessibleDescription(holding);
+  }
+
+  async chooseDay(day: string): Promise<void> {
+    await this.target(day).click();
+  }
+
+  async chooseDayByKeyboard(day: string): Promise<void> {
+    await tabTo(this.page, this.target(day));
+    await this.page.keyboard.press("Space");
+  }
+
+  async expectReplacement(sentence: string): Promise<void> {
+    await expect(
+      this.page.getByRole("status").filter({ hasText: "replaced" }),
+    ).toHaveText(sentence);
+  }
+
+  async copy(button: string): Promise<void> {
+    await this.page.getByRole("button", { name: button, exact: true }).click();
+  }
+
+  async copyByKeyboard(button: string): Promise<void> {
+    await tabTo(
+      this.page,
+      this.page.getByRole("button", { name: button, exact: true }),
+    );
+    await this.page.keyboard.press("Enter");
+  }
+
+  async expectFocusOnMeal(day: string, meal: string): Promise<void> {
+    await expect(this.cell(day, meal)).toBeFocused();
+  }
+
+  async expectDayCopyClosedWithFocusOn(day: string): Promise<void> {
+    await expect(this.page.getByRole("dialog")).toHaveCount(0);
+    await expect(this.copyDayButton(day)).toBeFocused();
+  }
+
+  async expectNoDayCopy(day: string): Promise<void> {
+    await expect(this.copyDayButton(day)).toHaveCount(0);
+  }
+
+  async expectNoMealCopy(): Promise<void> {
+    await expect(
+      this.page.getByRole("button", { name: "Copy meal" }),
+    ).toHaveCount(0);
+  }
+
+  async setGrams(food: string, grams: number): Promise<void> {
+    await this.page
+      .getByRole("textbox", { name: `Grams of ${food}`, exact: true })
+      .fill(String(grams));
+  }
+
+  async expectGrams(food: string, grams: number): Promise<void> {
+    await expect(
+      this.page.getByRole("textbox", { name: `Grams of ${food}`, exact: true }),
+    ).toHaveValue(String(grams));
   }
 }

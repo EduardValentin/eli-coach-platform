@@ -1,4 +1,4 @@
-import { ArrowRight, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
+import { ArrowRight, Copy, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -36,6 +36,7 @@ import {
   type PlacedIngredient,
   type PlacedItem,
   type PlacedRecipe,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   SidePanelFrame,
@@ -43,7 +44,14 @@ import {
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
+import { newBuilderId } from "./builder-editing";
 import { capitalised } from "./capitalised";
+import { CopyDays } from "./copy-days";
+import {
+  CopyWording,
+  type CopySource,
+  type OpenMealPanel,
+} from "./copy-wording";
 import {
   AnnouncementRegion,
   useAnnouncement,
@@ -62,21 +70,32 @@ import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
 type MealPanelProps = {
-  slot: MealSlot;
+  open: OpenMealPanel;
   mealPlan: MealPlan;
   dailyTargets: DailyTargets | undefined;
   nutritionLibrary: PlaceableNutrition;
   presentation: SidePanelPresentation;
-  /** Takes the focus when a meal is opened or its view changes. */
+  /** Takes the focus when a meal or a copy is opened, or a meal's view changes. */
   titleRef: RefObject<HTMLDivElement | null>;
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onOpenMeal: (slot: MealSlot) => void;
+  onOpenCopy: (source: CopySource) => void;
   onClose: () => void;
 };
 
 function cellOf({ day, mealId }: MealSlot): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `[data-meal-cell][data-day="${day}"][data-meal-id="${mealId}"]`,
+  );
+}
+
+/** Where the panel was opened from, which takes the focus back when it closes. */
+function openerOf(open: OpenMealPanel): HTMLElement | null {
+  if (open.kind === "meal") return cellOf(open.slot);
+  if (open.source.kind === "meal") return cellOf(open.source.slot);
+
+  return document.querySelector<HTMLElement>(
+    `[data-copy-day="${open.source.day}"]`,
   );
 }
 
@@ -431,6 +450,7 @@ type MealContentProps = {
   time: string;
   onChange: MealPanelProps["onChange"];
   onAdd: () => void;
+  onCopy: () => void;
   announce: Announce;
 };
 
@@ -439,6 +459,7 @@ function MealContent({
   time,
   onChange,
   onAdd,
+  onCopy,
   announce,
 }: MealContentProps) {
   const focusLater = usePendingFocus();
@@ -460,7 +481,20 @@ function MealContent({
 
   return (
     <>
-      <p className="text-sm text-text-secondary tabular-nums">{time}</p>
+      <div className="-mt-2 flex min-h-10 items-center justify-between gap-3">
+        <p className="text-sm text-text-secondary tabular-nums">{time}</p>
+        {placed.length > 0 && (
+          <Button
+            className="-mr-3"
+            onClick={onCopy}
+            size="sm"
+            variant="ghost-brand"
+          >
+            <Copy aria-hidden="true" size={16} />
+            Copy meal
+          </Button>
+        )}
+      </div>
       <MealTiles macros={MealTotals.ofMeal(placed)} />
       {placed.length > 0 && (
         <ul
@@ -508,7 +542,11 @@ function MealContent({
   );
 }
 
-type MealBodyProps = Omit<MealPanelProps, "presentation" | "onClose"> & {
+type MealBodyProps = Omit<
+  MealPanelProps,
+  "open" | "presentation" | "onClose"
+> & {
+  slot: MealSlot;
   meal: Meal;
   announce: Announce;
 };
@@ -522,6 +560,7 @@ function MealBody({
   titleRef,
   onChange,
   onOpenMeal,
+  onOpenCopy,
   announce,
 }: MealBodyProps) {
   const placed = MealFilling.itemsOf(mealPlan, slot);
@@ -558,6 +597,7 @@ function MealBody({
           announce={announce}
           onAdd={() => show("picker")}
           onChange={onChange}
+          onCopy={() => onOpenCopy({ kind: "meal", slot })}
           placed={placed}
           time={meal.time}
         />
@@ -582,7 +622,7 @@ function MealBody({
 }
 
 export function MealPanel({
-  slot,
+  open,
   mealPlan,
   dailyTargets,
   nutritionLibrary,
@@ -590,23 +630,81 @@ export function MealPanel({
   titleRef,
   onChange,
   onOpenMeal,
+  onOpenCopy,
   onClose,
 }: MealPanelProps) {
   const announceOnPage = useEditorAnnouncer();
   const drawerAnnouncement = useAnnouncement();
   const headingId = useId();
-
-  const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
-  if (!meal) return null;
-
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
 
-  function closePane() {
-    cellOf(slot)?.focus();
+  function close() {
+    if (!isDrawer) openerOf(open)?.focus();
     onClose();
   }
+
+  function copyTo(source: CopySource, days: readonly Weekday[]) {
+    const copy = { days, newId: newBuilderId };
+    const copied = new CopyWording(mealPlan, source).copied(days);
+    onChange((current) =>
+      source.kind === "meal"
+        ? MealFilling.withMealCopied(current, source.slot, copy)
+        : MealFilling.withDayCopied(current, source.day, copy),
+    );
+    close();
+    // The drawer is gone by the time this is heard, so the page says it.
+    announceOnPage(copied);
+  }
+
+  function content(): { title: string; body: ReactNode } | null {
+    if (open.kind === "copy") {
+      const { source } = open;
+
+      return {
+        title: new CopyWording(mealPlan, source).title(),
+        body: (
+          <CopyDays
+            key={
+              source.kind === "meal"
+                ? `copy ${source.slot.day} ${source.slot.mealId}`
+                : `copy ${source.day}`
+            }
+            mealPlan={mealPlan}
+            onCopy={(days) => copyTo(source, days)}
+            source={source}
+          />
+        ),
+      };
+    }
+
+    const { slot } = open;
+    const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
+    if (!meal) return null;
+
+    return {
+      title: `${WEEKDAY_LABELS[slot.day]} · ${meal.name}`,
+      body: (
+        <MealBody
+          announce={announce}
+          dailyTargets={dailyTargets}
+          key={`${slot.day} ${slot.mealId}`}
+          meal={meal}
+          mealPlan={mealPlan}
+          nutritionLibrary={nutritionLibrary}
+          onChange={onChange}
+          onOpenCopy={onOpenCopy}
+          onOpenMeal={onOpenMeal}
+          slot={slot}
+          titleRef={titleRef}
+        />
+      ),
+    };
+  }
+
+  const shown = content();
+  if (!shown) return null;
 
   return (
     <SidePanelFrame
@@ -614,7 +712,7 @@ export function MealPanel({
       onClose={onClose}
       onDrawerCloseAutoFocus={(event) => {
         event.preventDefault();
-        cellOf(slot)?.focus();
+        openerOf(open)?.focus();
       }}
       onDrawerOpenAutoFocus={(event) => {
         event.preventDefault();
@@ -635,16 +733,14 @@ export function MealPanel({
             presentation={presentation}
             size="display"
           >
-            <span className="min-w-0 wrap-anywhere">
-              {`${WEEKDAY_LABELS[slot.day]} · ${meal.name}`}
-            </span>
+            <span className="min-w-0 wrap-anywhere">{shown.title}</span>
           </SidePanelTitle>
         </div>
         {!isDrawer && (
           <Button
             aria-label="Close"
             className="-mr-1"
-            onClick={closePane}
+            onClick={close}
             size="icon-sm"
             variant="ghost"
           >
@@ -652,18 +748,7 @@ export function MealPanel({
           </Button>
         )}
       </div>
-      <MealBody
-        announce={announce}
-        dailyTargets={dailyTargets}
-        key={`${slot.day} ${slot.mealId}`}
-        meal={meal}
-        mealPlan={mealPlan}
-        nutritionLibrary={nutritionLibrary}
-        onChange={onChange}
-        onOpenMeal={onOpenMeal}
-        slot={slot}
-        titleRef={titleRef}
-      />
+      {shown.body}
     </SidePanelFrame>
   );
 }

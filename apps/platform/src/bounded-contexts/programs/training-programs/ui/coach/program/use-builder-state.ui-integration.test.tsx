@@ -30,6 +30,7 @@ import {
   type PlacedFood,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import type { OpenMealPanel } from "./copy-wording";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import {
   useBuilderState,
@@ -54,6 +55,7 @@ const APPLE: PlacedFood = {
 const LUNCH = { id: "lunch", name: "Lunch", time: "12:30" };
 const DINNER = { id: "dinner", name: "Dinner", time: "19:30" };
 const MONDAY_LUNCH: MealSlot = { day: "mon", mealId: LUNCH.id };
+const LUNCH_PANEL: OpenMealPanel = { kind: "meal", slot: MONDAY_LUNCH };
 
 function draftView(mealPlan?: MealPlan): DraftView {
   return {
@@ -220,24 +222,24 @@ describe("the open meal", () => {
   it("is the meal she opened until she closes it", async () => {
     // arrange
     await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
-    const atFirst = builder().openMeal;
+    const atFirst = builder().mealPanel;
 
     // act
-    act(() => builder().openMealAt(MONDAY_LUNCH));
-    const whileOpen = builder().openMeal;
-    act(() => builder().closeMeal());
+    act(() => builder().openMealPanel(LUNCH_PANEL));
+    const whileOpen = builder().mealPanel;
+    act(() => builder().closeMealPanel());
 
     // assert
     expect(atFirst).toBeNull();
-    expect(whileOpen).toEqual(MONDAY_LUNCH);
-    expect(builder().openMeal).toBeNull();
+    expect(whileOpen).toBe(LUNCH_PANEL);
+    expect(builder().mealPanel).toBeNull();
   });
 
   it("closes once its meal is removed and stays closed if the meal comes back", async () => {
     // arrange
     const mealPlan: MealPlan = { meals: [LUNCH, DINNER] };
     await openBuilder(draftView(mealPlan));
-    act(() => builder().openMealAt(MONDAY_LUNCH));
+    act(() => builder().openMealPanel(LUNCH_PANEL));
 
     // act
     act(() =>
@@ -245,18 +247,18 @@ describe("the open meal", () => {
         MealPlanEditing.without(plan, LUNCH.id),
       ),
     );
-    const onceRemoved = builder().openMeal;
+    const onceRemoved = builder().mealPanel;
     act(() => builder().updateMealPlan(() => mealPlan));
 
     // assert
     expect(onceRemoved).toBeNull();
-    expect(builder().openMeal).toBeNull();
+    expect(builder().mealPanel).toBeNull();
   });
 
   it("stays open when another meal is removed", async () => {
     // arrange
     await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
-    act(() => builder().openMealAt(MONDAY_LUNCH));
+    act(() => builder().openMealPanel(LUNCH_PANEL));
 
     // act
     act(() =>
@@ -266,13 +268,13 @@ describe("the open meal", () => {
     );
 
     // assert
-    expect(builder().openMeal).toEqual(MONDAY_LUNCH);
+    expect(builder().mealPanel).toBe(LUNCH_PANEL);
   });
 
   it("closes when the draft changed elsewhere comes back without its meal", async () => {
     // arrange
     await openBuilder(draftView({ meals: [LUNCH, DINNER] }));
-    act(() => builder().openMealAt(MONDAY_LUNCH));
+    act(() => builder().openMealPanel(LUNCH_PANEL));
     act(() => builder().saving.markChangedElsewhere());
     storedView = { ...draftView({ meals: [DINNER] }), updatedAt: SAVED_AT };
 
@@ -281,6 +283,78 @@ describe("the open meal", () => {
 
     // assert
     await waitFor(() => expect(builder().mealPlan.meals).toEqual([DINNER]));
-    expect(builder().openMeal).toBeNull();
+    expect(builder().mealPanel).toBeNull();
+  });
+});
+
+describe("the open copy", () => {
+  const FILLED: MealPlan = {
+    meals: [LUNCH, DINNER],
+    filledMeals: [{ ...MONDAY_LUNCH, items: [APPLE] }],
+  };
+  const MEAL_COPY: OpenMealPanel = {
+    kind: "copy",
+    source: { kind: "meal", slot: MONDAY_LUNCH },
+  };
+  const DAY_COPY: OpenMealPanel = {
+    kind: "copy",
+    source: { kind: "day", day: "mon" },
+  };
+
+  it("takes the open meal's place", async () => {
+    // arrange
+    await openBuilder(draftView(FILLED));
+    act(() => builder().openMealPanel(LUNCH_PANEL));
+
+    // act
+    act(() => builder().openMealPanel(MEAL_COPY));
+
+    // assert
+    expect(builder().mealPanel).toBe(MEAL_COPY);
+  });
+
+  it.each([
+    { copied: "a meal", panel: MEAL_COPY },
+    { copied: "a day", panel: DAY_COPY },
+  ])("stays open for $copied that holds food", async ({ panel }) => {
+    // arrange
+    await openBuilder(draftView(FILLED));
+
+    // act
+    act(() => builder().openMealPanel(panel));
+    act(() =>
+      builder().updateMealPlan((plan) =>
+        MealFilling.withItem(
+          plan,
+          { day: "tue", mealId: DINNER.id },
+          {
+            ...APPLE,
+            id: "item-other",
+          },
+        ),
+      ),
+    );
+
+    // assert
+    expect(builder().mealPanel).toBe(panel);
+  });
+
+  it.each([
+    { copied: "a meal", panel: MEAL_COPY },
+    { copied: "a day", panel: DAY_COPY },
+  ])("closes once $copied holds no food", async ({ panel }) => {
+    // arrange
+    await openBuilder(draftView(FILLED));
+    act(() => builder().openMealPanel(panel));
+
+    // act
+    act(() =>
+      builder().updateMealPlan((plan) =>
+        MealFilling.withoutItem(plan, APPLE.id),
+      ),
+    );
+
+    // assert
+    expect(builder().mealPanel).toBeNull();
   });
 });

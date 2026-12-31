@@ -45,6 +45,7 @@ export type MealSlot = { day: Weekday; mealId: string };
 export type FilledMeal = MealSlot & { items: PlacedItem[] };
 export type Meal = { id: string; name: string; time: string };
 export type MealPlan = { meals: Meal[]; filledMeals?: FilledMeal[] };
+export type MealCopy = { days: readonly Weekday[]; newId: () => string };
 
 export const MOST_ITEMS_IN_A_MEAL = 8;
 export const MOST_GRAMS = 99_999;
@@ -174,6 +175,30 @@ export class MealFilling {
     );
   }
 
+  static withMealCopied(
+    plan: MealPlan,
+    source: MealSlot,
+    copy: MealCopy,
+  ): MealPlan {
+    return MealFilling.withSlotsCopied(plan, [source], copy);
+  }
+
+  static withDayCopied(
+    plan: MealPlan,
+    source: Weekday,
+    copy: MealCopy,
+  ): MealPlan {
+    const slots = plan.meals.map((meal) => ({ day: source, mealId: meal.id }));
+
+    return MealFilling.withSlotsCopied(plan, slots, copy);
+  }
+
+  static mealsHeldOn(plan: MealPlan, day: Weekday): Meal[] {
+    return plan.meals.filter((meal) =>
+      MealFilling.isFilled(plan, { day, mealId: meal.id }),
+    );
+  }
+
   static daysHolding(plan: MealPlan, mealId: string): Weekday[] {
     return WEEKDAYS.filter((day) =>
       MealFilling.isFilled(plan, { day, mealId }),
@@ -287,6 +312,42 @@ export class MealFilling {
     );
 
     return Math.min(Math.max(scaled, 1), MOST_GRAMS);
+  }
+
+  private static withSlotsCopied(
+    plan: MealPlan,
+    sources: MealSlot[],
+    { days, newId }: MealCopy,
+  ): MealPlan {
+    if (sources.every((source) => !MealFilling.isFilled(plan, source))) {
+      return plan;
+    }
+
+    const targets = WEEKDAYS.filter(
+      (day) =>
+        days.includes(day) && sources.every((source) => source.day !== day),
+    );
+    const replaced = targets.flatMap((day) =>
+      sources.map(({ mealId }) => ({ day, mealId })),
+    );
+    const kept = (plan.filledMeals ?? []).filter(
+      (filled) =>
+        !replaced.some((slot) => MealFilling.isSameSlot(filled, slot)),
+    );
+    const copies = targets.flatMap((day) =>
+      sources
+        .filter((source) => MealFilling.isFilled(plan, source))
+        .map((source) => ({
+          day,
+          mealId: source.mealId,
+          items: MealFilling.itemsOf(plan, source).map((item) => ({
+            ...item,
+            id: newId(),
+          })),
+        })),
+    );
+
+    return { ...plan, filledMeals: [...kept, ...copies] };
   }
 
   private static isItemWellFormed(item: PlacedItem): boolean {

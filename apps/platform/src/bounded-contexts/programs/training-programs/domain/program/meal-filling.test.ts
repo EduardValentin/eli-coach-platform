@@ -668,3 +668,223 @@ describe("MealFilling.isWellFormed", () => {
     expect(wellFormed).toBe(false);
   });
 });
+
+describe("MealFilling copying to other days", () => {
+  function countingIds(): () => string {
+    let count = 0;
+
+    return () => `copy-${++count}`;
+  }
+
+  const MONDAY_PORRIDGE_AND_BANANA = [
+    porridge("a"),
+    banana("b", { grams: 90 }),
+  ];
+
+  it("replaces the same meal on each chosen day, in the same order, under new ids", () => {
+    // arrange
+    const plan = planWith([
+      { ...MONDAY_BREAKFAST, items: MONDAY_PORRIDGE_AND_BANANA },
+      { day: "tue", mealId: "breakfast", items: [banana("c")] },
+    ]);
+
+    // act
+    const copied = MealFilling.withMealCopied(plan, MONDAY_BREAKFAST, {
+      days: ["tue", "sun"],
+      newId: countingIds(),
+    });
+
+    // assert
+    expect(
+      MealFilling.itemsOf(copied, { day: "tue", mealId: "breakfast" }),
+    ).toEqual([porridge("copy-1"), banana("copy-2", { grams: 90 })]);
+    expect(
+      MealFilling.itemsOf(copied, { day: "sun", mealId: "breakfast" }),
+    ).toEqual([porridge("copy-3"), banana("copy-4", { grams: 90 })]);
+    expect(MealFilling.itemsOf(copied, MONDAY_BREAKFAST)).toEqual(
+      MONDAY_PORRIDGE_AND_BANANA,
+    );
+  });
+
+  it("leaves the other meals and days as they were", () => {
+    // arrange
+    const plan = planWith([
+      { ...MONDAY_BREAKFAST, items: [banana("a")] },
+      { day: "tue", mealId: "lunch", items: [banana("b")] },
+      { day: "wed", mealId: "breakfast", items: [banana("c")] },
+    ]);
+
+    // act
+    const copied = MealFilling.withMealCopied(plan, MONDAY_BREAKFAST, {
+      days: ["tue"],
+      newId: countingIds(),
+    });
+
+    // assert
+    expect(
+      MealFilling.itemsOf(copied, { day: "tue", mealId: "lunch" }),
+    ).toEqual([banana("b")]);
+    expect(
+      MealFilling.itemsOf(copied, { day: "wed", mealId: "breakfast" }),
+    ).toEqual([banana("c")]);
+  });
+
+  it("brings along whatever an item holds", () => {
+    // arrange
+    const plan = mondayBreakfastOf({
+      ...banana("a"),
+      servings: 2,
+    } as PlacedItem);
+
+    // act
+    const copied = MealFilling.withMealCopied(plan, MONDAY_BREAKFAST, {
+      days: ["tue"],
+      newId: countingIds(),
+    });
+
+    // assert
+    expect(
+      MealFilling.itemsOf(copied, { day: "tue", mealId: "breakfast" }),
+    ).toEqual([{ ...banana("copy-1"), servings: 2 }]);
+  });
+
+  it("brings along a recipe's servings, grams and locks, and fits the copy on its own", () => {
+    // arrange
+    const fitted = porridge("a", {
+      servings: 1.5,
+      ingredients: [oats({ grams: 95, locked: true })],
+    });
+    const copied = MealFilling.withMealCopied(
+      mondayBreakfastOf(fitted),
+      MONDAY_BREAKFAST,
+      { days: ["tue"], newId: countingIds() },
+    );
+    const copy: PlacedRecipe = { ...fitted, id: "copy-1" };
+
+    // act
+    const changed = MealFilling.withIngredientUnlocked(
+      MealFilling.withRecipe(copied, MealFilling.scaledTo(copy, 3)),
+      { itemId: "copy-1", position: 0 },
+    );
+
+    // assert
+    const tuesday: MealSlot = { day: "tue", mealId: "breakfast" };
+    expect(MealFilling.itemsOf(copied, tuesday)).toEqual([copy]);
+    expect(MealFilling.itemsOf(changed, tuesday)).toEqual([
+      porridge("copy-1", { servings: 3, ingredients: [oats({ grams: 190 })] }),
+    ]);
+    expect(MealFilling.itemsOf(changed, MONDAY_BREAKFAST)).toEqual([fitted]);
+  });
+
+  it("copies every meal of a day and empties the ones the day leaves empty", () => {
+    // arrange
+    const plan = planWith([
+      { ...MONDAY_BREAKFAST, items: [banana("a")] },
+      { day: "fri", mealId: "breakfast", items: [banana("b")] },
+      { day: "fri", mealId: "lunch", items: [banana("c")] },
+    ]);
+
+    // act
+    const copied = MealFilling.withDayCopied(plan, "mon", {
+      days: ["fri"],
+      newId: countingIds(),
+    });
+
+    // assert
+    expect(
+      MealFilling.itemsOf(copied, { day: "fri", mealId: "breakfast" }),
+    ).toEqual([banana("copy-1")]);
+    expect(
+      MealFilling.itemsOf(copied, { day: "fri", mealId: "lunch" }),
+    ).toEqual([]);
+    expect(copied.filledMeals).toHaveLength(2);
+  });
+
+  it("keeps the plan well formed when a copy is copied again", () => {
+    // arrange
+    const newId = countingIds();
+    const once = MealFilling.withMealCopied(
+      mondayBreakfastOf(banana("a")),
+      MONDAY_BREAKFAST,
+      { days: ["tue"], newId },
+    );
+
+    // act
+    const copied = MealFilling.withDayCopied(once, "tue", {
+      days: ["wed", "thu"],
+      newId,
+    });
+
+    // assert
+    expect(MealFilling.isWellFormed(copied)).toBe(true);
+    expect(MealFilling.daysHolding(copied, "breakfast")).toEqual([
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+    ]);
+  });
+
+  it("changes a copy without changing its original", () => {
+    // arrange
+    const copied = MealFilling.withMealCopied(
+      mondayBreakfastOf(banana("a")),
+      MONDAY_BREAKFAST,
+      { days: ["tue"], newId: countingIds() },
+    );
+
+    // act
+    const changed = MealFilling.withFoodGrams(copied, "copy-1", 10);
+
+    // assert
+    expect(MealFilling.itemsOf(changed, MONDAY_BREAKFAST)).toEqual([
+      banana("a"),
+    ]);
+  });
+
+  it("copies nothing from an empty meal or an empty day", () => {
+    // arrange
+    const plan = mondayBreakfastOf(banana("a"));
+    const copy = { days: ["mon" as const], newId: countingIds() };
+
+    // act
+    const fromMeal = MealFilling.withMealCopied(plan, SUNDAY_LUNCH, copy);
+    const fromDay = MealFilling.withDayCopied(plan, "sun", copy);
+
+    // assert
+    expect(fromMeal).toBe(plan);
+    expect(fromDay).toBe(plan);
+  });
+
+  it("never copies a meal onto its own day", () => {
+    // arrange
+    const plan = mondayBreakfastOf(banana("a"));
+
+    // act
+    const copied = MealFilling.withMealCopied(plan, MONDAY_BREAKFAST, {
+      days: ["mon"],
+      newId: countingIds(),
+    });
+
+    // assert
+    expect(MealFilling.itemsOf(copied, MONDAY_BREAKFAST)).toEqual([
+      banana("a"),
+    ]);
+  });
+
+  it("lists the meals a day holds, in the order of the meals", () => {
+    // arrange
+    const plan = planWith([
+      { ...MONDAY_LUNCH, items: [banana("a")] },
+      { ...MONDAY_BREAKFAST, items: [banana("b")] },
+    ]);
+
+    // act
+    const monday = MealFilling.mealsHeldOn(plan, "mon");
+    const tuesday = MealFilling.mealsHeldOn(plan, "tue");
+
+    // assert
+    expect(monday.map(({ id }) => id)).toEqual(["breakfast", "lunch"]);
+    expect(tuesday).toEqual([]);
+  });
+});
