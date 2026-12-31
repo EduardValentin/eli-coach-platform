@@ -40,7 +40,7 @@ export type PlacedRecipe = {
 };
 
 export type PlacedItem = PlacedRecipe | PlacedFood;
-export type IngredientPlace = { itemId: string; position: number };
+type IngredientPlace = { itemId: string; position: number };
 export type MealSlot = { day: Weekday; mealId: string };
 export type FilledMeal = MealSlot & { items: PlacedItem[] };
 export type Meal = { id: string; name: string; time: string };

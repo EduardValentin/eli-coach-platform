@@ -117,7 +117,6 @@ export {
   type FoodValuesPer100g,
   type FormulaVersion,
   type HealthFlags,
-  type IngredientPlace,
   type LastSetTechnique,
   type LibraryExercise,
   type LibraryOffer,

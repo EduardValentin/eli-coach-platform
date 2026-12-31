@@ -139,7 +139,6 @@ export {
   MOST_SERVINGS,
   type FilledMeal,
   type FoodValuesPer100g,
-  type IngredientPlace,
   type MealSlot,
   type PlacedFood,
   type PlacedIngredient,
