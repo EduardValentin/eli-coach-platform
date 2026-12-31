@@ -6,6 +6,7 @@ import type {
   LibraryPicks,
   LibraryTarget,
   MealSlot,
+  Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
@@ -27,10 +28,12 @@ export type SessionOpening = {
   libraryTarget: LibraryTarget | null;
 };
 
-/** The meal whose panel is on screen, and how a meal of the week opens. */
+/** The meal whose panel is on screen or the day being copied, and how each opens from the week. */
 type MealOpening = {
   openMeal: MealSlot | null;
   onOpenMeal: (slot: MealSlot) => void;
+  copiedDay: Weekday | null;
+  onCopyDay: (day: Weekday) => void;
 };
 
 type EditorSectionContentProps = {
@@ -144,9 +147,11 @@ function StructureSection({
   if (selected.kind === "meal-plan") {
     return (
       <MealPlanPage
+        copiedDay={mealOpening.copiedDay}
         dailyTargets={draft.content.nutrition?.dailyTargets}
         mealPlan={builder.mealPlan}
         mealsPanel={mealsPanel}
+        onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}
       />

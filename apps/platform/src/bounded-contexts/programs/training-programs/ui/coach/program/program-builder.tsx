@@ -42,6 +42,7 @@ import {
   type LibraryTarget,
   type MealSlot,
   type PublishSchedule,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -233,6 +234,12 @@ function mealMarkedBy(shown: OpenMealPanel | null): MealSlot | null {
   }
 
   return null;
+}
+
+function dayCopiedBy(shown: OpenMealPanel | null): Weekday | null {
+  return shown?.kind === "copy" && shown.source.kind === "day"
+    ? shown.source.day
+    : null;
 }
 
 /** A panel another part of the app puts beside the draft, in the library's place while it is open. */
@@ -547,6 +554,8 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                   mealOpening={{
                     openMeal: mealMarkedBy(shownMealPanel),
                     onOpenMeal: openMealAt,
+                    copiedDay: dayCopiedBy(shownMealPanel),
+                    onCopyDay: (day) => openCopyOf({ kind: "day", day }),
                   }}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}

@@ -23,6 +23,7 @@ import {
   type PlacedFood,
   type PlacedItem,
   type PlacedRecipe,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { SidePanelPresentation } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 import { stubBrowserApis } from "~test-support/program-session-harness";
@@ -132,6 +133,12 @@ function markedMealOf(open: OpenMealPanel | null): MealSlot | null {
   return null;
 }
 
+function copiedDayOf(open: OpenMealPanel | null): Weekday | null {
+  return open?.kind === "copy" && open.source.kind === "day"
+    ? open.source.day
+    : null;
+}
+
 function apples(count: number): PlacedFood[] {
   return Array.from({ length: count }, (_, index) => ({
     ...APPLE,
@@ -143,11 +150,13 @@ function apples(count: number): PlacedFood[] {
 type PanelStart = {
   filledMeals?: FilledMeal[];
   presentation?: SidePanelPresentation;
+  startsOpen?: OpenMealPanel | null;
 };
 
 function renderPanel({
   filledMeals = [mondayLunchOf(PILAF, APPLE)],
   presentation = "pane",
+  startsOpen = { kind: "meal", slot: MONDAY_LUNCH },
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onOpenMeal = vi.fn<(slot: MealSlot) => void>();
@@ -157,10 +166,9 @@ function renderPanel({
       meals: MEALS,
       filledMeals,
     });
-    const [openPanel, setOpenPanel] = useState<OpenMealPanel | null>({
-      kind: "meal",
-      slot: MONDAY_LUNCH,
-    });
+    const [openPanel, setOpenPanel] = useState<OpenMealPanel | null>(
+      startsOpen,
+    );
     const title = useRef<HTMLDivElement>(null);
     const focusLater = usePendingFocus();
 
@@ -177,8 +185,12 @@ function renderPanel({
     return (
       <>
         <MealWeek
+          copiedDay={copiedDayOf(openPanel)}
           dailyTargets={undefined}
           mealPlan={mealPlan}
+          onCopyDay={(day) =>
+            open({ kind: "copy", source: { kind: "day", day } })
+          }
           onOpenMeal={openMeal}
           openMeal={markedMealOf(openPanel)}
         />
@@ -595,6 +607,11 @@ describe("the meal as a drawer", () => {
   });
 });
 
+function expectNoPanel() {
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+}
+
 describe("copying a meal", () => {
   const COPY_TITLE = "Copy Monday’s lunch";
   const MONDAY_LUNCH_CELL = /^Monday, Lunch:/;
@@ -610,11 +627,6 @@ describe("copying a meal", () => {
     await rendered.user.click(copyMealButton());
 
     return rendered;
-  }
-
-  function expectNoPanel() {
-    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   }
 
   it("offers to copy a filled meal only", async () => {
@@ -795,5 +807,92 @@ describe("copying a meal", () => {
       ],
     );
     expect(cell(MONDAY_LUNCH_CELL)).toHaveFocus();
+  });
+});
+
+describe("copying a day", () => {
+  const COPY_TITLE = "Copy Monday";
+
+  function copyMondayButton(): HTMLElement {
+    return screen.getByRole("button", { name: COPY_TITLE });
+  }
+
+  async function openCopy(presentation: SidePanelPresentation = "pane") {
+    const rendered = renderPanel({
+      filledMeals: [
+        mondayLunchOf(PILAF, APPLE),
+        {
+          day: "fri",
+          mealId: "breakfast",
+          items: [{ ...APPLE, id: "friday-apple" }],
+        },
+        { day: "fri", mealId: "lunch", items: [SOUP] },
+      ],
+      presentation,
+      startsOpen: null,
+    });
+    await rendered.user.click(copyMondayButton());
+
+    return rendered;
+  }
+
+  it.each(PRESENTATIONS)(
+    "copies a whole day and returns to its copy button, as a %s",
+    async (presentation) => {
+      // arrange
+      const { saved, user } = await openCopy(presentation);
+      expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+      expect(screen.getByText("1 meal · 644 kcal")).toBeVisible();
+      expect(dayBox("Friday")).toHaveAccessibleDescription("2 meals");
+
+      // act
+      await user.click(dayBox("Friday"));
+
+      // assert
+      expect(
+        screen.getByText(
+          "Friday’s 2 meals will be replaced. Meals that are empty on Monday will be left empty.",
+        ),
+      ).toBeVisible();
+
+      // act
+      await user.click(
+        screen.getByRole("button", { name: "Copy day to 1 day" }),
+      );
+
+      // assert
+      expect(saved).toHaveBeenCalledOnce();
+      const plan = saved.mock.lastCall![0];
+      expect(
+        MealFilling.itemsOf(plan, { day: "fri", mealId: "breakfast" }),
+      ).toEqual([]);
+      expect(
+        MealFilling.itemsOf(plan, { day: "fri", mealId: "lunch" }),
+      ).toEqual([
+        { ...PILAF, id: expect.any(String) },
+        { ...APPLE, id: expect.any(String) },
+      ]);
+      expectNoPanel();
+      await waitFor(() => expect(copyMondayButton()).toHaveFocus());
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Monday copied to Friday",
+        ),
+      );
+    },
+  );
+
+  it("keeps the chosen days when the same day is opened again", async () => {
+    // arrange
+    const { user } = await openCopy();
+    await user.click(dayBox("Tuesday"));
+
+    // act
+    await user.click(copyMondayButton());
+
+    // assert
+    expect(dayBox("Tuesday")).toBeChecked();
+    expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+    expect(document.activeElement).not.toBe(copyMondayButton());
   });
 });

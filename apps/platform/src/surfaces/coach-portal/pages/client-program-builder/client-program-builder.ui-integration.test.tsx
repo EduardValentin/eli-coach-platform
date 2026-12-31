@@ -1696,6 +1696,62 @@ describe("the Meal plan in the program builder", () => {
       ).toHaveAccessibleName("Tuesday, Brunch: Apple, 48 kcal");
     });
 
+    it("saves a copied day with the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const [brunch] = FILLED_WEEK.filledMeals!;
+      const [apple] = brunch.items;
+      const supper = {
+        day: "mon" as const,
+        mealId: "meal-2",
+        items: [{ ...apple, id: "item-supper-apple" }],
+      };
+      storedView = draftView({
+        content: {
+          ...beginnerPlan(),
+          nutrition: {
+            mealPlan: { ...FILLED_WEEK, filledMeals: [brunch, supper] },
+          },
+        },
+      });
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      const copyMonday = () =>
+        screen.getByRole("button", { name: "Copy Monday" });
+
+      // act
+      await user.click(copyMonday());
+
+      // assert
+      expect(pane("Copy Monday")).toBeInTheDocument();
+      expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
+      expect(copyMonday()).toHaveAttribute("aria-current", "true");
+
+      // act
+      await user.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+      await user.click(
+        screen.getByRole("button", { name: "Copy day to 1 day" }),
+      );
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      const filledMeals =
+        saveRequests[0].content.nutrition?.mealPlan?.filledMeals ?? [];
+      expect(filledMeals).toEqual([
+        brunch,
+        supper,
+        ...[brunch, supper].map(({ mealId }) => ({
+          day: "tue",
+          mealId,
+          items: [{ ...apple, id: expect.any(String) }],
+        })),
+      ]);
+      const ids = filledMeals.flatMap(({ items }) => items.map(({ id }) => id));
+      expect(new Set(ids).size).toBe(4);
+      expect(copyMonday()).toHaveFocus();
+      expect(copyMonday()).not.toHaveAttribute("aria-current");
+    });
+
     it("moves the focus to the copy's title, in the drawer the meal was in", async () => {
       // arrange
       stubScreen("phone");
