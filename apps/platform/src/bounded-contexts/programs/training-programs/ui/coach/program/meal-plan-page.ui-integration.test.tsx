@@ -199,6 +199,7 @@ describe("the week of meals", () => {
     });
     expect(within(lunch).getByText("Chicken pilaf + Apple")).toBeVisible();
     expect(within(lunch).getByText("644 kcal")).toBeVisible();
+    expect(lunch).toHaveTextContent("Chicken pilaf + Apple 644 kcal");
 
     // act
     await user.click(lunch);

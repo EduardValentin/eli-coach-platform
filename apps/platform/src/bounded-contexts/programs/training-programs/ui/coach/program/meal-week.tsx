@@ -301,7 +301,7 @@ function MealCell({ day, meal, mealPlan, isOpen, onOpenMeal }: MealCellProps) {
             )}
           >
             {names.join(" + ")}
-          </span>
+          </span>{" "}
           <span className="mt-0.5 text-sm whitespace-nowrap text-text-secondary tabular-nums">
             {kcal}
           </span>
