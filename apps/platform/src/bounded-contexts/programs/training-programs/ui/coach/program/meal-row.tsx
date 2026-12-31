@@ -1,5 +1,5 @@
 import { Minus } from "lucide-react";
-import { useId } from "react";
+import { useId, type FocusEvent, type ReactNode } from "react";
 
 import {
   IconActionButton,
@@ -29,6 +29,9 @@ type MealRowProps = {
   onOpenTimes: () => void;
   /** Absent for the only meal of the day, which stays. */
   onRemove?: () => void;
+  onRemoveFocus: (event: FocusEvent<HTMLButtonElement>) => void;
+  /** Asked under the row before the meal is removed. */
+  removalQuestion?: ReactNode;
 };
 
 function parseMealName(text: string): string | null {
@@ -50,6 +53,8 @@ export function MealRow({
   onRetime,
   onOpenTimes,
   onRemove,
+  onRemoveFocus,
+  removalQuestion,
 }: MealRowProps) {
   const timeProblemId = useId();
   const name = useRowTextField({
@@ -85,6 +90,7 @@ export function MealRow({
             icon={Minus}
             label={`Remove ${meal.name}`}
             onClick={onRemove}
+            onFocus={onRemoveFocus}
           />
         </span>
       )}
@@ -101,6 +107,9 @@ export function MealRow({
             </InlineProblem>
           )}
         </div>
+      )}
+      {removalQuestion && (
+        <div className="col-span-3 mt-3">{removalQuestion}</div>
       )}
     </li>
   );
