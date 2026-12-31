@@ -1789,6 +1789,22 @@ describe("a client's training program, from her profile", () => {
       },
     );
 
+    it("saves a full week of the longest recipes", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const mealPlan = fullWeekOf(await porridgeStoredBy(COACH_SESSION));
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content } = await storedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content).toMatchObject({ nutrition: { mealPlan } });
+    });
+
     it("lets a food and a recipe be deleted once they are taken out of the draft", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -2203,6 +2219,37 @@ async function porridgeStoredBy(coach: AccountSession) {
   const porridge = await recipes.createAccepted(coach, porridgeOf(oats.id));
 
   return { oats, porridge };
+}
+
+/** Ten meals on each of the seven days, each with eight recipes of eight ingredients and the longest instructions. */
+function fullWeekOf({ oats, porridge }: StoredPorridge) {
+  const recipe = placedRecipeOf(
+    {
+      ...porridge,
+      ingredients: Array.from({ length: 8 }, () => porridge.ingredients).flat(),
+      instructions: "ă".repeat(2_000),
+    },
+    [oats],
+  );
+  const meals = Array.from({ length: 10 }, (_, index) => ({
+    id: `meal-${index}`,
+    name: `Meal ${index}`,
+    time: `${10 + index}:00`,
+  }));
+
+  return {
+    meals,
+    filledMeals: Object.keys(EMPTY_WEEK).flatMap((day) =>
+      meals.map(({ id: mealId }) => ({
+        day,
+        mealId,
+        items: Array.from({ length: 8 }, (_, index) => ({
+          ...recipe,
+          id: `${day}-${mealId}-${index}`,
+        })),
+      })),
+    ),
+  };
 }
 
 /** Her draft's nutrition and the coach's nutrition library, as the builder is given them. */
