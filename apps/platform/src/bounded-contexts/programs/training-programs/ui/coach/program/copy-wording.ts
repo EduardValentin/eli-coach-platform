@@ -14,6 +14,9 @@ import { formatCalories } from "./target-figures";
 export type CopySource =
   { kind: "meal"; slot: MealSlot } | { kind: "day"; day: Weekday };
 
+export type OpenMealPanel =
+  { kind: "meal"; slot: MealSlot } | { kind: "copy"; source: CopySource };
+
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** What the coach reads while copying a meal or a day to other days. */

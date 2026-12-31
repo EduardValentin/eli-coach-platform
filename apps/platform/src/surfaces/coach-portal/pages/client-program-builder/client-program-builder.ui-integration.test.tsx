@@ -1657,6 +1657,98 @@ describe("the Meal plan in the program builder", () => {
       expect(pane("Meals & times")).toBeNull();
       expect(pane("Monday · Brunch")).toBeInTheDocument();
     });
+
+    it("saves a copied meal with the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openBrunch();
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+      await user.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+
+      // act
+      await user.click(
+        screen.getByRole("button", { name: "Copy brunch to 1 day" }),
+      );
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      const filledMeals =
+        saveRequests[0].content.nutrition?.mealPlan?.filledMeals ?? [];
+      expect(filledMeals).toEqual(
+        ["mon", "tue"].map((day) => ({
+          day,
+          mealId: "meal-1",
+          items: [
+            expect.objectContaining({
+              foodId: "apple",
+              name: "Apple",
+              grams: 100,
+            }),
+          ],
+        })),
+      );
+      const [original, copy] = filledMeals.map(({ items }) => items[0].id);
+      expect(original).toBe("item-apple");
+      expect(copy).not.toBe(original);
+      expect(
+        screen.getByRole("button", { name: /^Tuesday, Brunch/ }),
+      ).toHaveAccessibleName("Tuesday, Brunch: Apple, 48 kcal");
+    });
+
+    it("moves the focus to the copy's title, in the drawer the meal was in", async () => {
+      // arrange
+      stubScreen("phone");
+      const user = await openBrunch();
+      const drawer = await screen.findByRole("dialog", {
+        name: "Monday · Brunch",
+      });
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(screen.getByRole("dialog", { name: "Copy Monday’s brunch" })).toBe(
+        drawer,
+      );
+      expect(document.activeElement).toHaveTextContent(
+        /^Copy Monday’s brunch$/,
+      );
+    });
+
+    it("gives the copy's place to the panel she opens next", async () => {
+      // arrange
+      const user = await openBrunch();
+      const panels = () =>
+        screen
+          .getAllByRole("complementary")
+          .filter((landmark) => landmark.hasAttribute("aria-labelledby"))
+          .map(
+            (panel) =>
+              within(panel).getByRole("heading", { level: 2 }).textContent,
+          );
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+      expect(panels()).toEqual(["Copy Monday’s brunch"]);
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Meals & times" }));
+
+      // assert
+      expect(panels()).toEqual(["Meals & times"]);
+
+      // act
+      await user.click(brunchCell());
+      await user.click(screen.getByRole("button", { name: "Copy meal" }));
+
+      // assert
+      expect(panels()).toEqual(["Copy Monday’s brunch"]);
+
+      // act
+      await user.click(brunchCell());
+
+      // assert
+      expect(panels()).toEqual(["Monday · Brunch"]);
+    });
   });
 });
 

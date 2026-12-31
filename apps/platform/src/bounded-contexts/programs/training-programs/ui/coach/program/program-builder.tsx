@@ -51,6 +51,7 @@ import type { SidePanelPresentation } from "~/bounded-contexts/programs/training
 import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
 import { ChangedElsewhereDialog } from "./changed-elsewhere-dialog";
+import type { CopySource, OpenMealPanel } from "./copy-wording";
 import { DiscardDraftDialog } from "./discard-draft-dialog";
 import type { FindingTarget } from "./draft-findings";
 import { libraryLinkFooter } from "./exercise-library-link";
@@ -224,6 +225,16 @@ function railViewOf(
   };
 }
 
+/** The meal whose cell stays marked in the week: the open one, or the one being copied. */
+function mealMarkedBy(shown: OpenMealPanel | null): MealSlot | null {
+  if (shown?.kind === "meal") return shown.slot;
+  if (shown?.kind === "copy" && shown.source.kind === "meal") {
+    return shown.source.slot;
+  }
+
+  return null;
+}
+
 /** A panel another part of the app puts beside the draft, in the library's place while it is open. */
 type DraftSidePanel = TopBarSidePanel & {
   onClose: () => void;
@@ -249,7 +260,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const [mealsOpen, setMealsOpen] = useState(false);
   const mealsButton = useRef<HTMLButtonElement>(null);
   const mealTitle = useRef<HTMLDivElement>(null);
-  const justOpenedMeal = useRef<MealSlot | null>(null);
+  const justOpenedMealPanel = useRef<OpenMealPanel | null>(null);
   const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -306,8 +317,8 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const libraryShows = editsBlock && panel.visible && !sidePanel.open;
   const mealsShow =
     selected.kind === "meal-plan" && mealsOpen && !sidePanel.open;
-  const shownMeal =
-    selected.kind === "meal-plan" && !sidePanel.open ? builder.openMeal : null;
+  const shownMealPanel =
+    selected.kind === "meal-plan" && !sidePanel.open ? builder.mealPanel : null;
   const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
@@ -330,21 +341,23 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     );
   }, [placeTitle, view.client, builder.mode]);
 
-  // A closing check-in form can render the builder once more before the meal shows, so the request waits for its own meal. A meal that only comes back into view leaves the focus alone.
+  // A closing check-in form can render the builder once more before the meal or its copy shows, so the request waits for its own panel. One that only comes back into view leaves the focus alone.
   useEffect(() => {
-    if (!shownMeal || shownMeal !== justOpenedMeal.current) return;
-    justOpenedMeal.current = null;
+    if (!shownMealPanel || shownMealPanel !== justOpenedMealPanel.current) {
+      return;
+    }
+    justOpenedMealPanel.current = null;
     mealTitle.current?.focus();
-  }, [shownMeal]);
+  }, [shownMealPanel]);
 
   function openLibraryFor(target: LibraryTarget) {
     sidePanel.onClose();
-    builder.closeMeal();
+    builder.closeMealPanel();
     panel.openFor(target);
   }
 
   function toggleLibrary() {
-    if (!libraryShows) builder.closeMeal();
+    if (!libraryShows) builder.closeMealPanel();
     if (!sidePanel.open) {
       panel.toggle();
 
@@ -356,16 +369,24 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
 
   function toggleMeals() {
     if (sidePanel.open) sidePanel.onClose();
-    if (!mealsShow) builder.closeMeal();
+    if (!mealsShow) builder.closeMealPanel();
     setMealsOpen(!mealsShow);
   }
 
-  function openMealAt(slot: MealSlot) {
+  function openMealPanel(opened: OpenMealPanel) {
     if (sidePanel.open) sidePanel.onClose();
     setMealsOpen(false);
     panel.close();
-    justOpenedMeal.current = slot;
-    builder.openMealAt(slot);
+    justOpenedMealPanel.current = opened;
+    builder.openMealPanel(opened);
+  }
+
+  function openMealAt(slot: MealSlot) {
+    openMealPanel({ kind: "meal", slot });
+  }
+
+  function openCopyOf(source: CopySource) {
+    openMealPanel({ kind: "copy", source });
   }
 
   function closeMeals() {
@@ -523,7 +544,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                     onToggle: toggleMeals,
                     button: mealsButton,
                   }}
-                  mealOpening={{ openMeal: shownMeal, onOpenMeal: openMealAt }}
+                  mealOpening={{
+                    openMeal: mealMarkedBy(shownMealPanel),
+                    onOpenMeal: openMealAt,
+                  }}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
                   view={view}
@@ -554,16 +578,17 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 presentation={presentation}
               />
             )}
-            {shownMeal && (
+            {shownMealPanel && (
               <MealPanel
                 dailyTargets={draft.content.nutrition?.dailyTargets}
                 mealPlan={builder.mealPlan}
                 nutritionLibrary={builder.nutritionLibrary}
                 onChange={builder.updateMealPlan}
-                onClose={builder.closeMeal}
+                onClose={builder.closeMealPanel}
+                onOpenCopy={openCopyOf}
                 onOpenMeal={openMealAt}
+                open={shownMealPanel}
                 presentation={presentation}
-                slot={shownMeal}
                 titleRef={mealTitle}
               />
             )}
