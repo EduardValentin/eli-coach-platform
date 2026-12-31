@@ -69,6 +69,4 @@ The QA agent, and no other checking agent, adds its browser checks to the e2e su
 
 `pnpm dev <name>` is the only way to start the app locally. It gives you your own database and port and prints the URL; pick a name no other agent uses. Keep it running in the background and wait until the URL answers before testing. Never test against an app you did not start. Run `pnpm dev:down <name>` when you are done.
 
-The local app starts with no accounts and no client data. Create what the pages you check need in your own database, with the helpers `apps/platform/e2e/support/fixtures.ts` combines: Clerk users and their accounts, client records, and programs published as a signed-in coach. The app runs on the real clock, so to open a time window move the dates you seeded.
-
-To sign in through Clerk, do what the same file does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).
+Use `pnpm dev:seed <name> --help` to choose the accounts and data your screens need. Seed your own environment and open the printed URLs in separate Playwright contexts using the printed coach and client `storageState` files. Keep these files private. `pnpm dev:down <name>` removes the seeded users and sessions. Run it before removing a worktree. The app uses the real clock, so adjust seeded dates for time-sensitive checks.
