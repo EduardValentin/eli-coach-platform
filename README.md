@@ -74,6 +74,16 @@ pnpm dev:down        # stop the environment and drop its database; takes the sam
 
 Every environment has its own database in the one local Postgres container (`127.0.0.1:55437`), and a git worktree never shares a database with the main checkout. A named environment also has its own port, from 3001 up, and its own storage folders under `local/environments/<name>/`, so several run side by side, in one checkout or across worktrees. Starting one that is already running prints its URL and does nothing else. The URL is printed before the server answers.
 
+Run `pnpm dev:seed --help` for the available states. Install the browser once with `pnpm --dir apps/platform exec playwright install chromium --only-shell`. With `pnpm dev qa` running, use another terminal to prepare the screens you need.
+
+```bash
+pnpm dev:seed qa --coach
+pnpm dev:seed qa --client approved --program draft
+pnpm dev:seed qa --client active --program published
+```
+
+Omit `qa` for the default environment. Each command reuses the coach and each `--client` creates another client. Open the printed URLs and sign in with the corresponding test email and code `424242`. For automation, pass each printed session file as `storageState` to a separate Playwright context. Each client has its own file. Run the seed command again with `--coach` to refresh the coach session. Stopping the server leaves the data in place. `pnpm dev:down qa` removes the seeded Clerk test users, sessions and database. Run it before removing the worktree. If Clerk is unavailable, teardown stops before removing local data. Retry the same command once Clerk is back.
+
 When a database no longer matches the checkout's migrations, `pnpm dev` says so and stops; `pnpm dev:down` drops it and the next start builds it again.
 
 LOCAL and TEST browsers may override a persisted feature flag without changing

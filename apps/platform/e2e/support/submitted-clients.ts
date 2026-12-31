@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { VisitorGender } from "~/bounded-contexts/scheduling/public/visitor";
 import {
   ONBOARDING_FORMS,
@@ -471,7 +472,49 @@ async function recordCoachingSeeded(
   ]);
 }
 
-export async function insertClientInState(
+const CLIENT_FIRST_NAME_BY_STATE: Record<ClientState, string> = {
+  "invited-pending": "Bianca",
+  "invited-expired": "Bianca",
+  "invited-email-failed": "Bianca",
+  onboarding: "Carla",
+  "awaiting-review": "Dana",
+  "in-review": "Elena",
+  "needs-details": "Flavia",
+  approved: "Gina",
+};
+
+export function provisionClient(
+  pool: pg.Pool,
+  state: ClientState,
+  seed: {
+    email: string;
+    scenarioTag: string;
+    now: Date;
+    invitation?: ClientStateSeed["invitation"];
+    authSubjectId?: string;
+    start?: StartChoice;
+  },
+) {
+  return insertClientInState(
+    pool,
+    {
+      identity: {
+        authSubjectId: seed.authSubjectId ?? `user_e2e_${randomUUID()}`,
+        email: seed.email,
+        firstName: CLIENT_FIRST_NAME_BY_STATE[state],
+        lastName: `Roster ${seed.scenarioTag}`,
+        gender: "female",
+        dateOfBirth: "1994-03-14",
+      },
+      start: seed.start ?? "waiting",
+      now: seed.now,
+      invitation: seed.invitation,
+    },
+    state,
+  );
+}
+
+async function insertClientInState(
   pool: pg.Pool,
   seed: ClientStateSeed,
   state: ClientState,
