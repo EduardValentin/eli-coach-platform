@@ -10,7 +10,7 @@ export type PlaceableFood = {
   defaultPortionGrams: number;
 };
 
-export type PlaceableIngredient = {
+type PlaceableIngredient = {
   foodId: string;
   name: string;
   grams: number;

@@ -186,12 +186,10 @@ export {
   type MealTimeTag,
   type NutritionOwnershipQuestion,
   type PlaceableFood,
-  type PlaceableIngredient,
   type PlaceableNutrition,
   type PlaceableNutritionPort,
   type PlaceableRecipe,
 } from "./placeable-nutrition-port";
-export { PlacedNutritionIds } from "./placed-nutrition-ids";
 export { PlanCalendar } from "./plan-calendar";
 export {
   PlanUnderWay,
