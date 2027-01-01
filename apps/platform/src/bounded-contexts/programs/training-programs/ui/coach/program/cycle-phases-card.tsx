@@ -16,8 +16,8 @@ import {
   calendarDayOf,
   dayMonthText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { CyclePhaseDot } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/cycle-phase-dot";
 import {
-  CYCLE_PHASE_FILL_CLASS,
   CYCLE_PHASE_LABELS,
   formatCalories,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
@@ -119,13 +119,7 @@ function PhaseTarget({
         className="absolute inset-y-0 -left-6 hidden border-l border-border-default @min-[36rem]:group-even/phase:block @min-[60rem]:group-not-first/phase:block"
       />
       <p className="flex items-center gap-2 text-base font-semibold text-text-primary">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "size-2.5 shrink-0 rounded-full",
-            CYCLE_PHASE_FILL_CLASS[phase],
-          )}
-        />
+        <CyclePhaseDot phase={phase} />
         {label}
       </p>
       <div className="mt-4 flex items-center justify-between gap-2">

@@ -21,9 +21,9 @@ import {
   type VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { CyclePhaseDot } from "./cycle-phase-dot";
 import { DAY_CARD_CLASS, DAY_TITLE_CLASS, QUIET_INK_CLASS } from "./day-layout";
 import {
-  CYCLE_PHASE_FILL_CLASS,
   CYCLE_PHASE_LABELS,
   formatCalories,
   gramsText,
@@ -50,13 +50,7 @@ function isNotesOnly({ targets, mealWeek }: VersionNutrition): boolean {
 function PhaseName({ phase }: { phase: CyclePhase }) {
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-2.5 shrink-0 rounded-full",
-          CYCLE_PHASE_FILL_CLASS[phase],
-        )}
-      />
+      <CyclePhaseDot phase={phase} />
       {CYCLE_PHASE_LABELS[phase]}
     </p>
   );

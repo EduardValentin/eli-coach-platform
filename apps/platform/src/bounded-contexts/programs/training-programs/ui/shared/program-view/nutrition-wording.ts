@@ -13,13 +13,6 @@ export const CYCLE_PHASE_LABELS: Record<CyclePhase, string> = {
   luteal: "Luteal",
 };
 
-export const CYCLE_PHASE_FILL_CLASS: Record<CyclePhase, string> = {
-  menstrual: "bg-cycle-menstrual",
-  follicular: "bg-cycle-follicular",
-  ovulatory: "bg-cycle-ovulatory",
-  luteal: "bg-cycle-luteal",
-};
-
 function dayName({ weekday, isToday }: WeekDay): string {
   return isToday ? "Today" : WEEKDAY_LABELS[weekday];
 }
