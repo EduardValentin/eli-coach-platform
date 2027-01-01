@@ -32,6 +32,7 @@ import {
   type MealPlan,
   type MealSlot,
   type PlaceableNutrition,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
   type PlacedItem,
@@ -44,6 +45,11 @@ import {
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
+import {
+  signedCalories,
+  type AlternativesList,
+  type MealPanelClient,
+} from "./alternatives";
 import { newBuilderId } from "./builder-editing";
 import { capitalised } from "./capitalised";
 import { CopyDays } from "./copy-days";
@@ -58,6 +64,7 @@ import {
   useEditorAnnouncer,
   type Announce,
 } from "./editor-announcer";
+import { MealAlternatives } from "./meal-alternatives";
 import { MealPicker } from "./meal-picker";
 import { MealTotals, type Macros } from "./meal-totals";
 import {
@@ -69,11 +76,14 @@ import {
 import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
+const PANEL_BODY_CLASS = "min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5";
+
 type MealPanelProps = {
   open: OpenMealPanel;
   mealPlan: MealPlan;
   dailyTargets: DailyTargets | undefined;
   nutritionLibrary: PlaceableNutrition;
+  client: MealPanelClient;
   presentation: SidePanelPresentation;
   /** Takes the focus when a meal or a copy is opened, or a meal's view changes. */
   titleRef: RefObject<HTMLDivElement | null>;
@@ -302,9 +312,127 @@ function useOnceClickLands() {
   };
 }
 
+type AlternativeInMealProps = {
+  alternative: PlacedAlternative;
+  originalCalories: number;
+  onRemove: () => void;
+};
+
+function AlternativeInMeal({
+  alternative,
+  originalCalories,
+  onRemove,
+}: AlternativeInMealProps) {
+  const { id, name } = alternative;
+  const { kcal } = MealTotals.ofItem(alternative);
+
+  return (
+    <li
+      className="grid grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-x-2 border-b border-border-subtle py-1 text-sm @max-[20rem]:grid-cols-[minmax(0,1fr)_2rem]"
+      data-alternative-id={id}
+    >
+      <span className="wrap-anywhere text-text-primary">{name}</span>
+      <span className="flex gap-3 whitespace-nowrap text-text-secondary tabular-nums @max-[20rem]:row-start-2">
+        <span>{`${formatCalories(kcal)} kcal`}</span>
+        <span>{signedCalories(kcal - originalCalories)}</span>
+      </span>
+      <span className="flex items-center justify-center @max-[20rem]:col-start-2 @max-[20rem]:row-span-2 @max-[20rem]:row-start-1">
+        <IconActionButton
+          hint="Remove"
+          icon={Minus}
+          label={`Remove ${name} from alternatives`}
+          onClick={onRemove}
+        />
+      </span>
+    </li>
+  );
+}
+
+type AlternativesInMealProps = {
+  recipe: PlacedRecipe;
+  onChange: MealPanelProps["onChange"];
+  onOpen: (list: AlternativesList) => void;
+  announce: Announce;
+};
+
+function AlternativesInMeal({
+  recipe,
+  onChange,
+  onOpen,
+  announce,
+}: AlternativesInMealProps) {
+  const focusLater = usePendingFocus();
+  const rows = useRef<HTMLUListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const alternatives = MealFilling.alternativesOf(recipe);
+  const originalCalories = MealTotals.ofItem(recipe).kcal;
+
+  function remove({ id, name }: PlacedAlternative, position: number) {
+    const next = alternatives[position + 1];
+    onChange((current) => MealFilling.withoutAlternative(current, id));
+    focusLater(() =>
+      next
+        ? rows.current?.querySelector<HTMLElement>(
+            `[data-alternative-id="${next.id}"] button`,
+          )
+        : addButton.current,
+    );
+    announce(`${name} removed from alternatives`);
+  }
+
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-md font-semibold text-text-primary">
+          Alternatives
+        </h4>
+        <div className="-mr-2.5 flex">
+          <Button
+            aria-label={`Suggest alternatives to ${recipe.name}`}
+            onClick={() => onOpen("suggested")}
+            size="xs"
+            variant="ghost-brand"
+            weight="semibold"
+          >
+            Suggest
+          </Button>
+          <Button
+            aria-label={`Add an alternative to ${recipe.name}`}
+            onClick={() => onOpen("all")}
+            ref={addButton}
+            size="xs"
+            variant="ghost-brand"
+            weight="semibold"
+          >
+            <Plus aria-hidden="true" />
+            Add
+          </Button>
+        </div>
+      </div>
+      {alternatives.length > 0 && (
+        <ul
+          aria-label={`Alternatives to ${recipe.name}`}
+          className="@container"
+          ref={rows}
+        >
+          {alternatives.map((alternative, position) => (
+            <AlternativeInMeal
+              alternative={alternative}
+              key={alternative.id}
+              onRemove={() => remove(alternative, position)}
+              originalCalories={originalCalories}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 type RecipeInMealProps = {
   recipe: PlacedRecipe;
   onChange: MealPanelProps["onChange"];
+  onOpenAlternatives: (list: AlternativesList) => void;
   onRemove: () => void;
   announce: Announce;
 };
@@ -312,6 +440,7 @@ type RecipeInMealProps = {
 function RecipeInMeal({
   recipe,
   onChange,
+  onOpenAlternatives,
   onRemove,
   announce,
 }: RecipeInMealProps) {
@@ -416,6 +545,12 @@ function RecipeInMeal({
           ))}
         </ul>
       )}
+      <AlternativesInMeal
+        announce={announce}
+        onChange={onChange}
+        onOpen={onOpenAlternatives}
+        recipe={recipe}
+      />
     </>
   );
 }
@@ -450,6 +585,7 @@ type MealContentProps = {
   time: string;
   onChange: MealPanelProps["onChange"];
   onAdd: () => void;
+  onOpenAlternatives: (itemId: string, list: AlternativesList) => void;
   onCopy: () => void;
   announce: Announce;
 };
@@ -459,6 +595,7 @@ function MealContent({
   time,
   onChange,
   onAdd,
+  onOpenAlternatives,
   onCopy,
   announce,
 }: MealContentProps) {
@@ -508,6 +645,9 @@ function MealContent({
                 <RecipeInMeal
                   announce={announce}
                   onChange={onChange}
+                  onOpenAlternatives={(list) =>
+                    onOpenAlternatives(item.id, list)
+                  }
                   onRemove={() => remove(item)}
                   recipe={item}
                 />
@@ -542,82 +682,178 @@ function MealContent({
   );
 }
 
-type MealBodyProps = Omit<
+type PanelHeaderProps = {
+  title: string;
+  titleRef: RefObject<HTMLDivElement | null>;
+  headingId: string;
+  presentation: SidePanelPresentation;
+  onClose: () => void;
+};
+
+function PanelHeader({
+  title,
+  titleRef,
+  headingId,
+  presentation,
+  onClose,
+}: PanelHeaderProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-5 pt-5">
+      <div className="min-w-0 focus:outline-none" ref={titleRef} tabIndex={-1}>
+        <SidePanelTitle
+          headingId={headingId}
+          presentation={presentation}
+          size="display"
+        >
+          <span className="min-w-0 wrap-anywhere">{title}</span>
+        </SidePanelTitle>
+      </div>
+      {presentation === "pane" && (
+        <Button
+          aria-label="Close"
+          className="-mr-1"
+          onClick={onClose}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+type AlternativesView = {
+  kind: "alternatives";
+  itemId: string;
+  list: AlternativesList;
+};
+type MealView = { kind: "meal" } | { kind: "picker" } | AlternativesView;
+
+function isRecipe(item: PlacedItem): item is PlacedRecipe {
+  return item.kind === "recipe";
+}
+
+type OpenedMealProps = Omit<
   MealPanelProps,
-  "open" | "presentation" | "onClose"
+  "open" | "presentation" | "titleRef" | "onClose"
 > & {
   slot: MealSlot;
   meal: Meal;
+  header: Omit<PanelHeaderProps, "title">;
   announce: Announce;
 };
 
-function MealBody({
+function OpenedMeal({
   slot,
   meal,
+  header,
   mealPlan,
   dailyTargets,
   nutritionLibrary,
-  titleRef,
+  client,
   onChange,
   onOpenMeal,
   onOpenCopy,
   announce,
-}: MealBodyProps) {
+}: OpenedMealProps) {
   const placed = MealFilling.itemsOf(mealPlan, slot);
   const nextEmptyMeal = MealFilling.nextEmptyAfter(mealPlan, slot);
-  const [view, setView] = useState<"meal" | "picker">(
-    placed.length === 0 ? "picker" : "meal",
-  );
+  const [view, setView] = useState<MealView>({
+    kind: placed.length === 0 ? "picker" : "meal",
+  });
+  const focusLater = usePendingFocus();
+  const original =
+    view.kind === "alternatives"
+      ? placed.filter(isRecipe).find(({ id }) => id === view.itemId)
+      : undefined;
 
-  function show(next: typeof view) {
+  function show(next: MealView) {
     setView(next);
-    titleRef.current?.focus();
+    focusLater(() => header.titleRef.current);
   }
 
   function place(item: PlacedItem) {
     onChange((current) => MealFilling.withItem(current, slot, item));
-    show("meal");
+    show({ kind: "meal" });
     announce(`${item.name} added`);
   }
 
+  function addAlternative(to: PlacedRecipe, alternative: PlacedAlternative) {
+    onChange((current) =>
+      MealFilling.withAlternative(current, to.id, alternative),
+    );
+    announce(`${alternative.name} added as an alternative to ${to.name}`);
+  }
+
+  if (view.kind === "alternatives" && original) {
+    return (
+      <>
+        <PanelHeader {...header} title="Alternatives" />
+        <div className={PANEL_BODY_CLASS} key="alternatives">
+          <MealAlternatives
+            client={client}
+            list={view.list}
+            meal={meal}
+            nutritionLibrary={nutritionLibrary}
+            onAdd={(alternative) => addAlternative(original, alternative)}
+            onDone={() => show({ kind: "meal" })}
+            onList={(list) => setView({ ...view, list })}
+            original={original}
+          />
+        </div>
+      </>
+    );
+  }
+
+  const picking = view.kind === "picker";
+
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5" key={view}>
-      {view === "picker" ? (
-        <MealPicker
-          dailyTargets={dailyTargets}
-          meal={meal}
-          mealPlan={mealPlan}
-          nutritionLibrary={nutritionLibrary}
-          onBack={placed.length > 0 ? () => show("meal") : undefined}
-          onPlace={place}
-          slot={slot}
-        />
-      ) : (
-        <MealContent
-          announce={announce}
-          onAdd={() => show("picker")}
-          onChange={onChange}
-          onCopy={() => onOpenCopy({ kind: "meal", slot })}
-          placed={placed}
-          time={meal.time}
-        />
-      )}
-      {nextEmptyMeal && (
-        <Button
-          className={cn({
-            "mt-6": view === "picker",
-            "mt-3": view === "meal",
-          })}
-          onClick={() => onOpenMeal(nextEmptyMeal)}
-          size="sm"
-          variant="outline"
-          width="full"
-        >
-          Next empty meal
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      )}
-    </div>
+    <>
+      <PanelHeader
+        {...header}
+        title={`${WEEKDAY_LABELS[slot.day]} · ${meal.name}`}
+      />
+      <div className={PANEL_BODY_CLASS} key={picking ? "picker" : "meal"}>
+        {picking ? (
+          <MealPicker
+            dailyTargets={dailyTargets}
+            meal={meal}
+            mealPlan={mealPlan}
+            nutritionLibrary={nutritionLibrary}
+            onBack={
+              placed.length > 0 ? () => show({ kind: "meal" }) : undefined
+            }
+            onPlace={place}
+            slot={slot}
+          />
+        ) : (
+          <MealContent
+            announce={announce}
+            onAdd={() => show({ kind: "picker" })}
+            onChange={onChange}
+            onCopy={() => onOpenCopy({ kind: "meal", slot })}
+            onOpenAlternatives={(itemId, list) =>
+              show({ kind: "alternatives", itemId, list })
+            }
+            placed={placed}
+            time={meal.time}
+          />
+        )}
+        {nextEmptyMeal && (
+          <Button
+            className={cn({ "mt-6": picking, "mt-3": !picking })}
+            onClick={() => onOpenMeal(nextEmptyMeal)}
+            size="sm"
+            variant="outline"
+            width="full"
+          >
+            Next empty meal
+            <ArrowRight aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -626,6 +862,7 @@ export function MealPanel({
   mealPlan,
   dailyTargets,
   nutritionLibrary,
+  client,
   presentation,
   titleRef,
   onChange,
@@ -658,13 +895,18 @@ export function MealPanel({
     announceOnPage(copied);
   }
 
-  function content(): { title: string; body: ReactNode } | null {
+  const header = { titleRef, headingId, presentation, onClose: close };
+
+  function content(): ReactNode {
     if (open.kind === "copy") {
       const { source } = open;
 
-      return {
-        title: new CopyWording(mealPlan, source).title(),
-        body: (
+      return (
+        <>
+          <PanelHeader
+            {...header}
+            title={new CopyWording(mealPlan, source).title()}
+          />
           <CopyDays
             key={
               source.kind === "meal"
@@ -675,32 +917,30 @@ export function MealPanel({
             onCopy={(days) => copyTo(source, days)}
             source={source}
           />
-        ),
-      };
+        </>
+      );
     }
 
     const { slot } = open;
     const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
     if (!meal) return null;
 
-    return {
-      title: `${WEEKDAY_LABELS[slot.day]} · ${meal.name}`,
-      body: (
-        <MealBody
-          announce={announce}
-          dailyTargets={dailyTargets}
-          key={`${slot.day} ${slot.mealId}`}
-          meal={meal}
-          mealPlan={mealPlan}
-          nutritionLibrary={nutritionLibrary}
-          onChange={onChange}
-          onOpenCopy={onOpenCopy}
-          onOpenMeal={onOpenMeal}
-          slot={slot}
-          titleRef={titleRef}
-        />
-      ),
-    };
+    return (
+      <OpenedMeal
+        announce={announce}
+        client={client}
+        dailyTargets={dailyTargets}
+        header={header}
+        key={`${slot.day} ${slot.mealId}`}
+        meal={meal}
+        mealPlan={mealPlan}
+        nutritionLibrary={nutritionLibrary}
+        onChange={onChange}
+        onOpenCopy={onOpenCopy}
+        onOpenMeal={onOpenMeal}
+        slot={slot}
+      />
+    );
   }
 
   const shown = content();
@@ -722,33 +962,7 @@ export function MealPanel({
       width="wide"
     >
       {isDrawer && <AnnouncementRegion message={drawerAnnouncement.message} />}
-      <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <div
-          className="min-w-0 focus:outline-none"
-          ref={titleRef}
-          tabIndex={-1}
-        >
-          <SidePanelTitle
-            headingId={headingId}
-            presentation={presentation}
-            size="display"
-          >
-            <span className="min-w-0 wrap-anywhere">{shown.title}</span>
-          </SidePanelTitle>
-        </div>
-        {!isDrawer && (
-          <Button
-            aria-label="Close"
-            className="-mr-1"
-            onClick={close}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <X aria-hidden="true" className="size-5" />
-          </Button>
-        )}
-      </div>
-      {shown.body}
+      {shown}
     </SidePanelFrame>
   );
 }

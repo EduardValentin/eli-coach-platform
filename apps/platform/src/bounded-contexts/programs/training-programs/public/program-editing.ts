@@ -101,7 +101,6 @@ export {
   type CardioPresetKind,
   type CardioSegment,
   type CardioSession,
-  type CheckedFood,
   type ClientAllergens,
   type ClientCycle,
   type ClientLevel,

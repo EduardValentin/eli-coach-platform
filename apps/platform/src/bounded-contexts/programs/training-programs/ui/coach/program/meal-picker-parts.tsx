@@ -5,7 +5,7 @@ import { pageOf } from "~/shared/design-system/lib";
 import { EmptyState } from "~/shared/design-system/portal";
 import { Button } from "~/shared/design-system/primitives";
 
-export const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 10;
 
 type PickerRowProps = {
   visual: ReactNode;

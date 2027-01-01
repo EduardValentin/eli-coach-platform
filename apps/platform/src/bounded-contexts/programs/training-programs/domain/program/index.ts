@@ -342,11 +342,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
-export {
-  RecipeSafety,
-  type CheckedFood,
-  type RecipeSafetyFinding,
-} from "./recipe-safety";
+export { RecipeSafety, type RecipeSafetyFinding } from "./recipe-safety";
 export { RowWeeks } from "./row-weeks";
 export { SessionTiming } from "./session-timing";
 export {

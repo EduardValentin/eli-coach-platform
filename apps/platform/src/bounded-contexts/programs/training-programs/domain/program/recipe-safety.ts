@@ -1,6 +1,6 @@
 import type { ClientAllergens } from "./client-allergens-port";
 
-export type CheckedFood = {
+type CheckedFood = {
   name: string;
   allergens: readonly string[] | null;
 };

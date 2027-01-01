@@ -21,6 +21,7 @@ import {
   type MealPlan,
   type MealSlot,
   type PlaceableNutrition,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedItem,
   type PlacedRecipe,
@@ -29,6 +30,7 @@ import {
 import type { SidePanelPresentation } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 import { stubBrowserApis } from "~test-support/program-session-harness";
 
+import type { MealPanelClient } from "./alternatives";
 import type { OpenMealPanel } from "./copy-wording";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import { MealPanel } from "./meal-panel";
@@ -134,6 +136,11 @@ const LIBRARY: PlaceableNutrition = {
   mealTimeTags: [],
 };
 
+const CLIENT: MealPanelClient = {
+  firstName: "Mara",
+  allergens: { status: "none" },
+};
+
 function pilafOf(
   [chicken, rice]: [chicken: number, rice: number],
   changes: Partial<PlacedRecipe> = {},
@@ -177,12 +184,14 @@ function apples(count: number): PlacedFood[] {
 
 type PanelStart = {
   filledMeals?: FilledMeal[];
+  nutritionLibrary?: PlaceableNutrition;
   presentation?: SidePanelPresentation;
   startsOpen?: OpenMealPanel | null;
 };
 
 function renderPanel({
   filledMeals = [mondayLunchOf(PILAF, APPLE)],
+  nutritionLibrary = LIBRARY,
   presentation = "pane",
   startsOpen = { kind: "meal", slot: MONDAY_LUNCH },
 }: PanelStart = {}) {
@@ -224,9 +233,10 @@ function renderPanel({
         />
         {openPanel && (
           <MealPanel
+            client={CLIENT}
             dailyTargets={undefined}
             mealPlan={mealPlan}
-            nutritionLibrary={LIBRARY}
+            nutritionLibrary={nutritionLibrary}
             onChange={(update) => {
               const next = update(mealPlan);
               saved(next);
@@ -1499,5 +1509,354 @@ describe("copying a day", () => {
     expect(dayBox("Tuesday")).toBeChecked();
     expect(document.activeElement).toHaveTextContent(/^Copy Monday$/);
     expect(document.activeElement).not.toBe(copyMondayButton());
+  });
+});
+
+describe("alternatives", () => {
+  const LUNCH_TAG = { id: "tag-lunch", label: "Lunch" };
+  const TURKEY_WRAP: PlacedAlternative = {
+    id: "alternative-turkey",
+    kind: "recipe",
+    recipeId: "turkey-wrap",
+    name: "Turkey wrap",
+    icon: null,
+    prepMinutes: 10,
+    cookMinutes: 5,
+    instructions: "",
+    ingredients: [
+      {
+        foodId: "turkey",
+        name: "Turkey",
+        grams: 200,
+        method: "grilled",
+        per100g: { kcal: 322, protein: 20, carb: 30, fat: 10 },
+      },
+    ],
+  };
+  const LENTIL_SALAD: PlacedAlternative = {
+    ...TURKEY_WRAP,
+    id: "alternative-lentils",
+    recipeId: "lentil-salad",
+    name: "Lentil salad",
+    ingredients: [
+      {
+        foodId: "lentils",
+        name: "Lentils",
+        grams: 100,
+        method: "boiled",
+        per100g: { kcal: 585, protein: 20, carb: 30, fat: 10 },
+      },
+    ],
+  };
+  const LIBRARY_WITH_LUNCHES: PlaceableNutrition = {
+    ...LIBRARY,
+    recipes: [
+      ...LIBRARY.recipes,
+      {
+        recipeId: "turkey-wrap",
+        name: "Turkey wrap",
+        icon: null,
+        prepMinutes: 10,
+        cookMinutes: 5,
+        instructions: "",
+        tagIds: [LUNCH_TAG.id],
+        ingredients: [
+          {
+            foodId: "turkey",
+            name: "Turkey",
+            grams: 200,
+            method: "grilled",
+            kcal: 322,
+            protein: 20,
+            carb: 30,
+            fat: 10,
+            allergens: [],
+          },
+        ],
+      },
+    ],
+    mealTimeTags: [LUNCH_TAG],
+  };
+  const PILAF_WITH_TWO: PlacedRecipe = {
+    ...PILAF,
+    alternatives: [TURKEY_WRAP, LENTIL_SALAD],
+  };
+
+  function suggestButton(name = "Chicken pilaf"): HTMLElement {
+    return screen.getByRole("button", {
+      name: `Suggest alternatives to ${name}`,
+    });
+  }
+
+  function addAlternativeButton(name = "Chicken pilaf"): HTMLElement {
+    return screen.getByRole("button", {
+      name: `Add an alternative to ${name}`,
+    });
+  }
+
+  function rowOf(name: string): HTMLElement {
+    return within(
+      screen.getByRole("list", { name: "Alternatives to Chicken pilaf" }),
+    )
+      .getByText(name)
+      .closest("li")!;
+  }
+
+  function removeAlternativeButton(name: string): HTMLElement {
+    return screen.getByRole("button", {
+      name: `Remove ${name} from alternatives`,
+    });
+  }
+
+  function announcements(presentation: SidePanelPresentation): HTMLElement {
+    return presentation === "drawer"
+      ? within(screen.getByRole("dialog")).getByRole("status")
+      : screen.getByRole("status");
+  }
+
+  it("are offered for every placed recipe and no placed food", () => {
+    // arrange, act
+    renderPanel({ filledMeals: [mondayLunchOf(PILAF, SOUP, APPLE)] });
+
+    // assert
+    for (const name of ["Chicken pilaf", "Tomato soup"]) {
+      expect(
+        within(itemOf(name)).getByRole("heading", {
+          level: 4,
+          name: "Alternatives",
+        }),
+      ).toBeVisible();
+      expect(itemOf(name)).toContainElement(suggestButton(name));
+      expect(itemOf(name)).toContainElement(addAlternativeButton(name));
+    }
+    expect(
+      within(itemOf("Apple")).queryByRole("heading", { name: "Alternatives" }),
+    ).not.toBeInTheDocument();
+    expect(within(itemOf("Apple")).getAllByRole("button")).toEqual([
+      removeButton("Apple"),
+    ]);
+  });
+
+  describe.each(PRESENTATIONS)("as a %s", (presentation) => {
+    it.each([
+      { from: "Suggest", open: suggestButton, heading: "Suggested for lunch" },
+      { from: "Add", open: addAlternativeButton, heading: "All recipes" },
+    ])(
+      'open from "$from" on "$heading" with the focus on the title',
+      async ({ open, heading }) => {
+        // arrange
+        const { user } = renderPanel({
+          nutritionLibrary: LIBRARY_WITH_LUNCHES,
+          presentation,
+        });
+
+        // act
+        await user.click(open());
+
+        // assert
+        expect(
+          screen.getByRole(
+            presentation === "drawer" ? "dialog" : "complementary",
+            { name: "Alternatives" },
+          ),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: heading })).toBeVisible();
+        expect(document.activeElement).toHaveTextContent(/^Alternatives$/);
+        expect(
+          screen.queryByRole("button", { name: "Next empty meal" }),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it("are added one after another, then listed in the meal", async () => {
+      // arrange
+      const { storedItems, user } = renderPanel({
+        nutritionLibrary: LIBRARY_WITH_LUNCHES,
+        presentation,
+      });
+      await user.click(suggestButton());
+
+      // act
+      await user.click(
+        screen.getByRole("button", {
+          name: "Add Turkey wrap as an alternative",
+        }),
+      );
+
+      // assert
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Alternatives" }),
+      ).toBeVisible();
+      expect(within(itemOf("Turkey wrap")).getByText("Added")).toBeVisible();
+      expect(storedItems()).toEqual([
+        {
+          ...PILAF,
+          alternatives: [{ ...TURKEY_WRAP, id: expect.any(String) }],
+        },
+        APPLE,
+      ]);
+      await waitFor(() =>
+        expect(announcements(presentation)).toHaveTextContent(
+          "Turkey wrap added as an alternative to Chicken pilaf",
+        ),
+      );
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Done" }));
+
+      // assert
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Monday · Lunch" }),
+      ).toBeVisible();
+      expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
+      expect(within(rowOf("Turkey wrap")).getByText("644 kcal")).toBeVisible();
+      expect(within(rowOf("Turkey wrap")).getByText("+48 kcal")).toBeVisible();
+    });
+
+    it("are removed one by one, moving on to the next", async () => {
+      // arrange
+      const { storedItems, user } = renderPanel({
+        filledMeals: [mondayLunchOf(PILAF_WITH_TWO)],
+        presentation,
+      });
+
+      // act
+      await user.click(removeAlternativeButton("Turkey wrap"));
+
+      // assert
+      expect(storedItems()).toEqual([
+        { ...PILAF, alternatives: [LENTIL_SALAD] },
+      ]);
+      expect(removeAlternativeButton("Lentil salad")).toHaveFocus();
+      await waitFor(() =>
+        expect(announcements(presentation)).toHaveTextContent(
+          "Turkey wrap removed from alternatives",
+        ),
+      );
+
+      // act
+      await user.click(removeAlternativeButton("Lentil salad"));
+
+      // assert
+      expect(storedItems()).toEqual([PILAF]);
+      expect(addAlternativeButton()).toHaveFocus();
+      expect(
+        screen.queryByRole("list", { name: "Alternatives to Chicken pilaf" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("close with the whole panel", async () => {
+      // arrange
+      const { user } = renderPanel({ presentation });
+      await user.click(addAlternativeButton());
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Close" }));
+
+      // assert
+      expectNoPanel();
+      await waitFor(() => expect(cell(/^Monday, Lunch:/)).toHaveFocus());
+    });
+  });
+
+  it("go to the recipe they were opened for", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF, SOUP)],
+      nutritionLibrary: LIBRARY_WITH_LUNCHES,
+    });
+
+    // act
+    await user.click(addAlternativeButton("Tomato soup"));
+    await user.click(
+      screen.getByRole("button", { name: "Add Turkey wrap as an alternative" }),
+    );
+
+    // assert
+    expect(storedItems()).toEqual([
+      PILAF,
+      { ...SOUP, alternatives: [{ ...TURKEY_WRAP, id: expect.any(String) }] },
+    ]);
+  });
+
+  it("show when none of her recipes is suggested, and lead to all of them", async () => {
+    // arrange
+    const { user } = renderPanel({
+      nutritionLibrary: {
+        ...LIBRARY_WITH_LUNCHES,
+        recipes: LIBRARY.recipes,
+      },
+    });
+    await user.click(suggestButton());
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Show all recipes" }));
+
+    // assert
+    expect(screen.getByRole("heading", { name: "All recipes" })).toBeVisible();
+    expect(itemOf("Tomato soup")).toBeVisible();
+  });
+
+  it("leave the meal's totals and the recipe's calories alone", () => {
+    // arrange, act
+    renderPanel({ filledMeals: [mondayLunchOf(PILAF_WITH_TWO, APPLE)] });
+
+    // assert
+    expect(rowOf("Turkey wrap")).toBeVisible();
+    expect(tiles()).toEqual(["644", "52g", "64g", "20g"]);
+    expect(within(itemOf("Chicken pilaf")).getByText("596 kcal")).toBeVisible();
+  });
+
+  it("show their difference from the recipe as it is fitted", async () => {
+    // arrange
+    const { user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF_WITH_TWO)],
+    });
+    expect(within(rowOf("Turkey wrap")).getByText("+48 kcal")).toBeVisible();
+    expect(
+      within(rowOf("Lentil salad")).getByText("\u221211 kcal"),
+    ).toBeVisible();
+
+    // act
+    await user.clear(servingsOf("Chicken pilaf"));
+    await user.type(servingsOf("Chicken pilaf"), "2");
+
+    // assert
+    expect(within(rowOf("Turkey wrap")).getByText("644 kcal")).toBeVisible();
+    expect(
+      within(rowOf("Turkey wrap")).getByText("\u2212548 kcal"),
+    ).toBeVisible();
+  });
+
+  it("stay listed and removable when the library no longer has their recipe", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf({ ...PILAF, alternatives: [LENTIL_SALAD] })],
+    });
+    expect(within(rowOf("Lentil salad")).getByText("585 kcal")).toBeVisible();
+
+    // act
+    await user.click(removeAlternativeButton("Lentil salad"));
+
+    // assert
+    expect(storedItems()).toEqual([PILAF]);
+  });
+
+  it("go with the recipe when it is removed", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({
+      filledMeals: [mondayLunchOf(PILAF_WITH_TWO, APPLE)],
+    });
+    expect(rowOf("Turkey wrap")).toBeVisible();
+
+    // act
+    await user.click(removeButton("Chicken pilaf"));
+
+    // assert
+    expect(storedItems()).toEqual([APPLE]);
+    expect(
+      screen.queryByRole("heading", { name: "Alternatives" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Turkey wrap")).not.toBeInTheDocument();
   });
 });
