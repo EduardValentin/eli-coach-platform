@@ -161,6 +161,15 @@ export {
   type Macros,
 } from "./meal-totals";
 export {
+  NutritionWarnings,
+  type AllergenKey,
+  type ClientAllergens,
+  type FoodAllergens,
+  type NutritionWarning,
+  type NutritionWarningFacts,
+  type PlacedFoodPlace,
+} from "./nutrition-warnings";
+export {
   type NutritionUsagePort,
   type VersionNutritionUsage,
 } from "./nutrition-usage-port";
