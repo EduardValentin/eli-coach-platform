@@ -149,6 +149,15 @@ export function MealAlternatives({
   const ofMeal = mealTimeTag
     ? recipes.filter(({ tagIds }) => tagIds.includes(mealTimeTag.id))
     : recipes;
+  const originalInLibrary = nutritionLibrary.recipes.find(
+    ({ recipeId }) => recipeId === original.recipeId,
+  );
+  const originalIsForMeal =
+    mealTimeTag !== undefined &&
+    originalInLibrary?.tagIds.includes(mealTimeTag.id) === true;
+  const noneForMeal = originalIsForMeal
+    ? `None of your other recipes is${forMeal}.`
+    : `None of your recipes is${forMeal}.`;
 
   const searching = query.trim() !== "";
   const suggesting = list === "suggested" && !searching;
@@ -218,7 +227,9 @@ export function MealAlternatives({
           <EmptyState
             density="compact"
             description="Active recipes in your library appear here."
-            title="No recipes yet"
+            title={
+              originalInLibrary ? "No other recipes yet" : "No recipes yet"
+            }
           />
         </div>
       ) : (
@@ -266,7 +277,7 @@ export function MealAlternatives({
           description={
             ofMeal.length > 0
               ? `None of your recipes${forMeal} is safe for ${client.firstName}.`
-              : `None of your recipes is${forMeal}.`
+              : noneForMeal
           }
           onAction={() => {
             onList("all");

@@ -233,16 +233,20 @@ describe("the alternatives view", () => {
   });
 
   it.each([
-    { library: "is empty", recipes: [] },
-    { library: "holds only the original", recipes: [PILAF] },
+    { library: "is empty", recipes: [], title: "No recipes yet" },
+    {
+      library: "holds only the original",
+      recipes: [PILAF],
+      title: "No other recipes yet",
+    },
   ])(
     "says there is nothing to add when the library $library",
-    ({ recipes }) => {
+    ({ recipes, title }) => {
       // arrange, act
       renderAlternatives({ recipes });
 
       // assert
-      expect(screen.getByText("No recipes yet")).toBeVisible();
+      expect(screen.getByText(title)).toBeVisible();
       expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
       expect(
         screen.queryByRole("heading", { name: /^Suggested|^All recipes/ }),
@@ -302,6 +306,12 @@ describe("suggestions", () => {
       meal: LUNCH,
       recipes: [SALMON],
       description: "None of your recipes is for lunch.",
+    },
+    {
+      reason: "only the original is for the meal",
+      meal: LUNCH,
+      recipes: [PILAF, SALMON],
+      description: "None of your other recipes is for lunch.",
     },
     {
       reason: "the meal has no meal time and every recipe is unsafe",
