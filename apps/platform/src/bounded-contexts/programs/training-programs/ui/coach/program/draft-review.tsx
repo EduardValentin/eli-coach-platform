@@ -6,7 +6,7 @@ import {
   PopoverTrigger,
 } from "~/shared/design-system/primitives";
 import { AlertCircle, AlertTriangle, type LucideIcon } from "lucide-react";
-import { useId, useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -26,8 +26,8 @@ type DraftReviewProps = ListedFindings & {
   blocks: readonly Block[];
   client: FindingsClient;
   onOpenFinding: (target: FindingTarget) => void;
-  /** What the chosen finding's place gives the focus to, read once the list has closed. */
-  findingFocus: RefObject<HTMLElement | null>;
+  /** Called once the list has closed on a chosen finding: shows what waited for that and returns what takes the focus. */
+  arriveAtFinding: () => HTMLElement | null;
   onRestore: () => void;
 };
 
@@ -67,7 +67,7 @@ function draftCountOf({
 }
 
 function DraftReviewCount(props: DraftReviewProps) {
-  const { coachingEnded, onOpenFinding, findingFocus, onRestore } = props;
+  const { coachingEnded, onOpenFinding, arriveAtFinding, onRestore } = props;
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -89,12 +89,12 @@ function DraftReviewCount(props: DraftReviewProps) {
     else placeHeading.current?.focus();
   }
 
-  // Read once the list has closed, after the chosen place has rendered;
+  // Runs once the list has closed, after the chosen place has rendered;
   // otherwise focus returns to the count.
   function focusChosenPlace(event: Event) {
     if (!placeChosen.current) return;
     placeChosen.current = false;
-    const shown = findingFocus.current;
+    const shown = arriveAtFinding();
     if (!shown?.isConnected) return;
     event.preventDefault();
     shown.focus();

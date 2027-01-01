@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { DndProvider } from "react-dnd";
 import { TouchBackend } from "react-dnd-touch-backend";
 import { Link } from "react-router";
@@ -340,20 +341,11 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const publishButton = useRef<HTMLButtonElement>(null);
   const draftActionsButton = useRef<HTMLButtonElement>(null);
   const findingDestination = useRef<FocusTarget | null>(null);
-  // Read as the list closes: the page under a closing dialog is hidden from
-  // assistive technology until then.
-  const findingFocus = useMemo<RefObject<HTMLElement | null>>(
-    () => ({
-      get current() {
-        return findingDestination.current?.() ?? placeHeading.current;
-      },
-    }),
-    [],
-  );
+  const mealAwaitingList = useRef<MealSlot | null>(null);
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
     () =>
-      findingDestination.current ? findingFocus.current : publishButton.current,
+      findingDestination.current ? arriveAtFinding() : publishButton.current,
   );
   const discardReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
@@ -530,11 +522,12 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     builder.openInStructure({ kind: "block", blockId });
   }
 
-  // The meal's panel leaves the focus to the closing list, unlike one she opens from the week.
+  // The meal's panel waits for the list to close and leaves the focus to it,
+  // unlike one she opens from the week.
   function showMealOf(slot: MealSlot) {
     builder.openInStructure(MEAL_PLAN);
     closePanelsBesideTheWeek();
-    builder.openMealPanel({ kind: "meal", slot });
+    mealAwaitingList.current = slot;
   }
 
   function arriveAt(shown: Arrival) {
@@ -544,6 +537,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
 
   function openFinding(target: FindingTarget) {
     findingDestination.current = () => placeHeading.current;
+    mealAwaitingList.current = null;
     setArrival(null);
     switch (target.kind) {
       case "block":
@@ -566,6 +560,17 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
       case "client-allergens":
         break;
     }
+  }
+
+  // Runs once the list has closed. A panel that opened sooner would sit on top
+  // of a list still leaving, and the page under a closing dialog is hidden from
+  // assistive technology until then.
+  function arriveAtFinding(): HTMLElement | null {
+    const slot = mealAwaitingList.current;
+    mealAwaitingList.current = null;
+    if (slot) flushSync(() => builder.openMealPanel({ kind: "meal", slot }));
+
+    return findingDestination.current?.() ?? placeHeading.current;
   }
 
   function startAddingBlock() {
@@ -625,7 +630,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
               ...findings,
               blocks,
               onOpenFinding: openFinding,
-              findingFocus,
+              arriveAtFinding,
               onRestore: builder.restoreStartedBlocks,
             }}
             railToggle={

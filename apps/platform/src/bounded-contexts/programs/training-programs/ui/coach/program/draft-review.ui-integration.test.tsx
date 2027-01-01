@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -12,7 +13,6 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createRef } from "react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import {
   afterAll,
@@ -53,6 +53,7 @@ import ProgramBuilderRoute from "~/surfaces/coach-portal/pages/client-program-bu
 import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 
 import { DraftReview } from "./draft-review";
+import { dayHeaderOf } from "./meal-week";
 
 type User = ReturnType<typeof userEvent.setup>;
 type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
@@ -831,7 +832,7 @@ describe("nutrition in the Review the draft list", () => {
           blocks={content.plan.blocks}
           client={client}
           coachingEnded={false}
-          findingFocus={createRef()}
+          arriveAtFinding={() => null}
           onOpenFinding={() => {}}
           onRestore={() => {}}
           refusals={[]}
@@ -934,6 +935,41 @@ describe("nutrition in the Review the draft list", () => {
 
   function tuesdayHeader(): HTMLElement {
     return screen.getByRole("rowheader", { name: "Tuesday" });
+  }
+
+  function openDrawer(name: string): HTMLElement | null {
+    return screen.queryByRole("dialog", { name, hidden: true });
+  }
+
+  const LEAVING = "list-out";
+
+  /** jsdom runs no CSS animation, so a closed list leaves at once there. This keeps it leaving, as a browser does, until `finishLeaving`. */
+  function keepClosedListsLeaving() {
+    const computedStyleOf = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation(
+      (element, pseudoElement) => {
+        const style = computedStyleOf(element, pseudoElement);
+        if (element.getAttribute("role") !== "dialog") return style;
+
+        return new Proxy(style, {
+          get(real, property) {
+            if (property === "animationName") {
+              return element.getAttribute("data-state") === "closed"
+                ? LEAVING
+                : "list-in";
+            }
+            const value: unknown = Reflect.get(real, property);
+
+            return typeof value === "function" ? value.bind(real) : value;
+          },
+        });
+      },
+    );
+  }
+
+  function finishLeaving(list: HTMLElement) {
+    const ended = new Event("animationend", { bubbles: true });
+    fireEvent(list, Object.assign(ended, { animationName: LEAVING }));
   }
 
   describe.each([
@@ -1185,6 +1221,29 @@ describe("nutrition in the Review the draft list", () => {
         // assert
         await waitFor(() => expect(tuesdayHeader()).toHaveFocus());
       });
+
+      it("opens the meal's drawer with the focus on the item", async () => {
+        // arrange
+        const user = await renderBuilder(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+
+        // act
+        await choose(user, TAHINI_ALONE);
+
+        // assert
+        await waitFor(() =>
+          expect(openDrawer("Tuesday · Lunch")).toBeInTheDocument(),
+        );
+        await waitFor(() =>
+          expect(
+            within(openDrawer("Tuesday · Lunch")!).getByRole("heading", {
+              level: 3,
+              name: "Tahini",
+            }),
+          ).toHaveFocus(),
+        );
+      });
     });
 
     describe("on a screen narrower than 80em", () => {
@@ -1196,6 +1255,7 @@ describe("nutrition in the Review the draft list", () => {
 
       afterEach(() => {
         stubMatchMedia((query) => query.includes("min-width"));
+        vi.restoreAllMocks();
       });
 
       it("gives the focus to the item inside the meal's drawer, and to the meal's cell once the drawer closes", async () => {
@@ -1232,6 +1292,44 @@ describe("nutrition in the Review the draft list", () => {
           ).toHaveFocus(),
         );
       });
+
+      it.each([
+        {
+          warning: "6 meals are empty.",
+          drawer: "Monday · Lunch",
+          focus: /^Monday · Lunch$/,
+        },
+        { warning: TAHINI_ALONE, drawer: "Tuesday · Lunch", focus: /^Tahini$/ },
+      ])(
+        "opens the drawer of $drawer only once the list has left",
+        async ({ warning, drawer, focus }) => {
+          // arrange
+          keepClosedListsLeaving();
+          const user = await renderBuilder(
+            draftView(draftHolding(ONE_MEAL_HELD)),
+          );
+          await user.click(screen.getByRole("button", opener));
+          const listed = await screen.findByRole("dialog", { name: list });
+
+          // act
+          await user.click(
+            within(listed).getByRole("button", { name: warning }),
+          );
+
+          // assert
+          await waitFor(() => expect(dayHeaderOf("tue")).toBeInTheDocument());
+          expect(listed).toBeInTheDocument();
+          expect(openDrawer(drawer)).not.toBeInTheDocument();
+
+          // act
+          finishLeaving(listed);
+
+          // assert
+          await waitFor(() => expect(openDrawer(drawer)).toBeInTheDocument());
+          expect(listed).not.toBeInTheDocument();
+          await waitFor(() => expect(focused()).toHaveTextContent(focus));
+        },
+      );
     });
   });
 
