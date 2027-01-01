@@ -431,7 +431,7 @@ Every entity in this section is in the MVP.
 
 ### Data model
 
-The Tag, the Food, the Swap group, the Recipe the food in a program version's meals and the client's view of her meals are in the MVP (Business Rule 38).
+The Tag, the Food, the Swap group, the Recipe, the food in a program version's meals and the client's view of her meals are in the MVP (Business Rule 38).
 
 **Tag**: a fixed vocabulary shared by foods and recipes, in four families: Meal-time (Breakfast, Lunch, Dinner, Snack, Pre-workout, Post-workout), Cycle phase (Menstrual, Follicular, Ovulatory, Luteal), Nutrient / benefit (Iron-rich, Omega-3, Magnesium, Anti-inflammatory), and Dietary (Vegetarian, Lactose-free). The vocabulary is fixed for now: the coach chooses among its tags but does not add, rename or remove them.
 
