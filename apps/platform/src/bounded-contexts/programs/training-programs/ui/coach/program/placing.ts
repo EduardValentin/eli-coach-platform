@@ -47,6 +47,15 @@ export function placedRecipeFrom(
   };
 }
 
+export function recipeFactsOf(recipe: PlaceableRecipe) {
+  return {
+    name: recipe.name,
+    tagIds: recipe.tagIds,
+    macros: MealTotals.ofItem(placedRecipeFrom(recipe, recipe.recipeId)),
+    totalMinutes: recipe.prepMinutes + recipe.cookMinutes,
+  };
+}
+
 export function placedFoodFrom(
   food: PlaceableFood,
   { id, grams }: { id: string; grams: number },

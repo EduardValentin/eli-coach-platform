@@ -1,15 +1,7 @@
 import { ArrowLeft, Plus } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { StepPager } from "~/shared/design-system/filters";
-import { FIRST_PAGE, pageOf } from "~/shared/design-system/lib";
+import { FIRST_PAGE } from "~/shared/design-system/lib";
 import { EmptyState } from "~/shared/design-system/portal";
 import {
   Button,
@@ -48,6 +40,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { newBuilderId } from "./builder-editing";
+import { EmptyList, PagedList, PickerRow } from "./meal-picker-parts";
 import { MealTotals } from "./meal-totals";
 import { OptionSelect } from "./option-select";
 import {
@@ -55,107 +48,17 @@ import {
   mealTimeTagFor,
   placedFoodFrom,
   placedRecipeFrom,
+  recipeFactsOf,
   remainingShare,
 } from "./placing";
 import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
 import { formatCalories } from "./target-figures";
 
-const ITEMS_PER_PAGE = 10;
 const ALL_MEALS = { value: "all", label: "All meals" };
 
 type ListView = { query: string; page: number };
 
 const WHOLE_LIST: ListView = { query: "", page: FIRST_PAGE };
-
-type PickerRowProps = {
-  visual: ReactNode;
-  title: string;
-  facts: string;
-  action: ReactNode;
-};
-
-function PickerRow({ visual, title, facts, action }: PickerRowProps) {
-  return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_2rem] items-center gap-3">
-      <div aria-hidden="true">{visual}</div>
-      <div>
-        <h3 className="text-sm font-semibold wrap-anywhere text-text-primary">
-          {title}
-        </h3>
-        <p className="text-sm text-text-secondary tabular-nums">{facts}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-type PagedListProps<Item> = {
-  label: string;
-  className?: string;
-  items: readonly Item[];
-  page: number;
-  onPage: (page: number) => void;
-  rowOf: (item: Item) => ReactNode;
-};
-
-function PagedList<Item>({
-  label,
-  className,
-  items,
-  page,
-  onPage,
-  rowOf,
-}: PagedListProps<Item>) {
-  const list = useRef<HTMLUListElement>(null);
-  const shown = pageOf(items, { page, perPage: ITEMS_PER_PAGE });
-
-  function turnTo(next: number) {
-    list.current?.firstElementChild?.scrollIntoView({ block: "nearest" });
-    onPage(next);
-  }
-
-  return (
-    <div className="mt-4">
-      <ul aria-label={label} className={className} ref={list}>
-        {shown.items.map(rowOf)}
-      </ul>
-      <StepPager onPage={turnTo} page={shown} />
-    </div>
-  );
-}
-
-type EmptyListProps = {
-  title: string;
-  description: string;
-  action: string;
-  onAction: () => void;
-};
-
-function EmptyList({ title, description, action, onAction }: EmptyListProps) {
-  return (
-    <div className="mt-4">
-      <EmptyState
-        action={
-          <Button onClick={onAction} size="xs" variant="outline">
-            {action}
-          </Button>
-        }
-        density="compact"
-        description={description}
-        title={title}
-      />
-    </div>
-  );
-}
-
-function recipeFactsOf(recipe: PlaceableRecipe) {
-  return {
-    name: recipe.name,
-    tagIds: recipe.tagIds,
-    macros: MealTotals.ofItem(placedRecipeFrom(recipe, recipe.recipeId)),
-    totalMinutes: recipe.prepMinutes + recipe.cookMinutes,
-  };
-}
 
 type RecipeCardProps = { recipe: PlaceableRecipe; onAdd: () => void };
 
@@ -270,7 +173,8 @@ function RecipePicker({
       </div>
       {matching.length > 0 && (
         <PagedList
-          className="grid gap-2"
+          className="mt-4"
+          listClassName="grid gap-2"
           items={matching}
           label="Recipes"
           onPage={(page) => onView({ ...view, page })}
@@ -454,6 +358,7 @@ function FoodPicker({ foods, view, onView, onPlace }: FoodPickerProps) {
       />
       {matching.length > 0 ? (
         <PagedList
+          className="mt-4"
           items={matching}
           label="Foods"
           onPage={(page) => changeView({ ...view, page })}
