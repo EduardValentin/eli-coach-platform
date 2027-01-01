@@ -11,6 +11,7 @@ import {
   ListPublishedProgramsUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
+  ReportProgramPublicationUseCase,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
@@ -276,6 +277,8 @@ export function composeTrainingProgramsFeature(
         paidCoachingPort,
         zonedDaysPort,
         clockPort: handles.clockPort,
+      }),
+      reportProgramPublicationUseCase: new ReportProgramPublicationUseCase({
         ...allergenReads,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         programIncidentsPort,

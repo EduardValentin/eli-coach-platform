@@ -290,6 +290,7 @@ export {
   type ProgramPublishRefusal,
   type PublishProgramResult,
 } from "./publish-program-use-case";
+export { ReportProgramPublicationUseCase } from "./report-program-publication-use-case";
 export {
   blockTexts,
   GUIDE_TEXT_KEYS,

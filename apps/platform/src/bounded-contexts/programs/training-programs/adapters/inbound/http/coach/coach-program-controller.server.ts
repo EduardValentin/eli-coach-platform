@@ -9,6 +9,7 @@ import type {
   ProgramPublishRefusal,
   PublishProgramResult,
   PublishProgramUseCase,
+  ReportProgramPublicationUseCase,
   ReadProgramCardUseCase,
   ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
@@ -101,6 +102,7 @@ type CoachProgramControllerOptions = {
   readProgramDraftUseCase: ReadProgramDraftUseCase;
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
   publishProgramUseCase: PublishProgramUseCase;
+  reportProgramPublicationUseCase: ReportProgramPublicationUseCase;
   announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
   startNextVersionUseCase: StartNextVersionUseCase;
@@ -470,6 +472,15 @@ export class CoachProgramController {
         timeZone: request.data.timeZone,
       }),
     );
+
+    if (result.status === "published") {
+      await this.options.reportProgramPublicationUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+        versionNumber: result.publication.versionNumber,
+        ...result.draft,
+      });
+    }
 
     if (this.publishedVersionOne(result)) {
       await this.options.settlePaidCoachingUseCase.execute(target);
