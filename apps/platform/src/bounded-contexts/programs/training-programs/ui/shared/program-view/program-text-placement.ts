@@ -22,7 +22,7 @@ export type PlacedTexts = {
   lifestyle: TextPart[];
 };
 
-function part(text: string, fallbackHeading: string | null): TextPart[] {
+export function part(text: string, fallbackHeading: string | null): TextPart[] {
   if (!isWritten(text)) return [];
   const { title, paragraphs } = parseTemplate(text);
   const opensWithLead = paragraphs[0]?.lead !== undefined;

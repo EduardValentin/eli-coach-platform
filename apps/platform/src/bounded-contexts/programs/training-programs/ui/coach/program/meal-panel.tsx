@@ -45,6 +45,7 @@ import {
   SidePanelTitle,
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { newBuilderId } from "./builder-editing";
 import { capitalised } from "./capitalised";
@@ -67,7 +68,6 @@ import {
   parseServings,
   SERVINGS_PROBLEM,
 } from "./row-fields";
-import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
 type MealPanelProps = {

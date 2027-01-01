@@ -22,12 +22,15 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { ArchivedMarkContext, type ArchivedMark } from "./archived-mark";
+import { CoachNotesCard } from "./coach-notes-card";
+import { DayNutritionCard } from "./day-nutrition-card";
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { LifestyleTexts } from "./lifestyle-texts";
 import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
 import {
   hasNutrition,
+  nutritionOn,
   planStatusText,
   type ProgramReading,
 } from "./program-reading";
@@ -42,7 +45,7 @@ import {
   currentWeekOfPlan,
   openingWeekday,
   weekViewAt,
-  type WeekDay,
+  type DatedWeekDay,
   type WeekView,
 } from "./week-view";
 import { blockName, planWeekText, weekOfBlockText } from "./week-wording";
@@ -71,7 +74,7 @@ const WEEK_HEADING_ID = "program-week";
 const COLUMNS_CLASS =
   "grid grid-cols-1 gap-4 @program-columns:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @program-columns:items-start @program-columns:gap-6";
 
-function shownDayOf(week: WeekView, requested: ChosenDay): WeekDay {
+function shownDayOf(week: WeekView, requested: ChosenDay): DatedWeekDay {
   const shown = requested ?? openingWeekday(week);
 
   return week.days.find((day) => day.weekday === shown) ?? week.days[0];
@@ -117,6 +120,11 @@ export function ProgramViewer({
   const currentWeek = currentWeekOfPlan(reading);
   const offersNutrition = hasNutrition(reading);
   const shownView = offersNutrition ? selection.view : "training";
+  const dayNutrition = nutritionOn(reading, shownDay.date);
+  const notes =
+    shownView === "nutrition" && week.isWritten && dayNutrition?.notes ? (
+      <CoachNotesCard notes={dayNutrition.notes} />
+    ) : null;
 
   function changeWeek(weekOfPlan: number) {
     const next = weekViewAt(reading, weekOfPlan);
@@ -145,7 +153,7 @@ export function ProgramViewer({
   return (
     <ArchivedMarkContext.Provider value={archivedMark}>
       <ExerciseDetailProvider footer={exerciseDetailFooter}>
-        <div className="@container grid grid-cols-1 gap-6">
+        <div className="@container/program grid grid-cols-1 gap-6">
           <Tabs
             className={COLUMNS_CLASS}
             onValueChange={(day) => selection.choose({ day: day as Weekday })}
@@ -189,29 +197,42 @@ export function ProgramViewer({
                   {announcement}
                 </p>
               </section>
+              {notes && (
+                <div className="hidden @program-columns/program:block">
+                  {notes}
+                </div>
+              )}
             </div>
             <div className="@container">
-              <div id={dayId}>
-                {week.isWritten ? (
-                  <TabsContent value={shownDay.weekday}>
-                    {shownView === "nutrition" ? (
-                      <section aria-label="Nutrition" />
-                    ) : (
-                      <DayPanel
-                        context={{ reading, week, texts }}
-                        day={shownDay}
-                        key={`${week.weekOfPlan}-${shownDay.weekday}`}
-                      />
-                    )}
-                  </TabsContent>
-                ) : (
-                  <UnwrittenBlockPanel
-                    action={unwrittenAction}
-                    description={unwrittenDescription({
-                      name: blockName(week.block),
-                      start: week.blockStart,
-                    })}
-                  />
+              <div className="grid grid-cols-1 gap-4">
+                <div className="has-[>:empty]:hidden" id={dayId}>
+                  {week.isWritten ? (
+                    <TabsContent value={shownDay.weekday}>
+                      {shownView === "nutrition" ? (
+                        <DayNutritionCard
+                          day={shownDay}
+                          nutrition={dayNutrition}
+                        />
+                      ) : (
+                        <DayPanel
+                          context={{ reading, week, texts }}
+                          day={shownDay}
+                          key={`${week.weekOfPlan}-${shownDay.weekday}`}
+                        />
+                      )}
+                    </TabsContent>
+                  ) : (
+                    <UnwrittenBlockPanel
+                      action={unwrittenAction}
+                      description={unwrittenDescription({
+                        name: blockName(week.block),
+                        start: week.blockStart,
+                      })}
+                    />
+                  )}
+                </div>
+                {notes && (
+                  <div className="@program-columns/program:hidden">{notes}</div>
                 )}
               </div>
               <LifestyleTexts parts={texts.lifestyle} />

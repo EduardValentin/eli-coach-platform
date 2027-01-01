@@ -429,7 +429,8 @@ describe("the switch between Training and Nutrition", () => {
     // assert
     expect(inTraining).toBeInTheDocument();
     expect(screen.getByText("This block isn't written yet")).toBeVisible();
-    expect(screen.queryByRole("region", { name: "Nutrition" })).toBeNull();
+    expect(screen.queryByText("Coach's notes")).toBeNull();
+    expect(screen.queryByText("Eat well.")).toBeNull();
   });
 
   it("keeps Lifestyle under the day in Nutrition", async () => {
