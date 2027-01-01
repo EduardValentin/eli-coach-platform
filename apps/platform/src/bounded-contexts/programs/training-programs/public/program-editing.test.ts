@@ -12,6 +12,7 @@ import {
   CycleEstimate,
   CyclePhaseTargeting,
   DailyTargetsCalculation,
+  DayNutritionReading,
   FORMULA_VERSIONS,
   LONGEST_MEAL_NAME,
   MACROS,
@@ -30,6 +31,8 @@ import {
   PublishWarnings,
   SessionTiming,
   TargetWarnings,
+  VersionNutritionReading,
+  VersionOnDay,
   type ActivityLevel,
   type BlockSetup,
   type ClientCycle,
@@ -42,6 +45,8 @@ import {
   type CyclePhaseTargets,
   type DailyTargets,
   type DayChoice,
+  type DayNutrition,
+  type DayTargets,
   type FormulaVersion,
   type HealthFlags,
   type LossChange,
@@ -53,14 +58,19 @@ import {
   type MealHabits,
   type MealPlan,
   type MissingFact,
+  type NutritionItem,
+  type NutritionMeal,
   type OwnFormulaCopy,
   type PhaseCalorieChanges,
+  type ProgramContent,
   type ProposedBlock,
   type PublishedCycle,
   type PublishWarning,
   type SequenceProblem,
   type TargetFacts,
   type TargetWarning,
+  type VersionNutrition,
+  type VersionPublishDay,
 } from "./program-editing";
 
 const SETUP: BlockSetup = {
@@ -398,5 +408,119 @@ describe("the meals of the day, as the browser reaches them", () => {
       "Dinner 19:00",
     ]);
     expect(MealPlanEditing.isWellFormed(without)).toBe(true);
+  });
+});
+
+describe("a day's nutrition, as the browser reaches it", () => {
+  it("finds the version in force on a day, then reads that day's targets in her cycle phase and its meals", () => {
+    // arrange
+    const calculation = new DailyTargetsCalculation({
+      weightKg: 70.6,
+      heightCm: 168,
+      ageYears: 34,
+      gender: "female",
+      activityLevel: "Active",
+    });
+    const content: ProgramContent = {
+      header: { title: "", focus: "", personalNote: "" },
+      plan: { blocks: [] },
+      nutritionNotes: "Drink water with every meal.",
+      lifestyleNotes: "",
+      nutrition: {
+        dailyTargets: calculation.withDailyCalories(
+          calculation.shown(undefined),
+          2140,
+        ),
+        cyclePhases: {
+          calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 200 },
+          publishedCycle: {
+            cycleMode: "adapted",
+            lastPeriodStart: "2027-02-20",
+            cycleLengthDays: 28,
+          },
+        },
+        mealPlan: {
+          meals: [{ id: "snack", name: "Snack", time: "16:00" }],
+          filledMeals: [
+            {
+              day: "thu",
+              mealId: "snack",
+              items: [
+                {
+                  id: "item-apple",
+                  kind: "food",
+                  foodId: "apple",
+                  name: "Apple",
+                  icon: "fruit",
+                  grams: 92,
+                  per100g: { kcal: 52, protein: 0.3, carb: 14, fat: 0.2 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const publishDays: VersionPublishDay[] = [
+      { number: 1, publishDay: CalendarDay.of(2027, 3, 1) },
+      { number: 2, publishDay: CalendarDay.of(2027, 3, 10) },
+    ];
+    const lutealThursday = CalendarDay.of(2027, 3, 11);
+    const follicularThursday = CalendarDay.of(2027, 3, 25);
+    const estimate: CyclePhasePort = new CycleEstimate();
+    const apple: NutritionItem = {
+      kind: "food",
+      name: "Apple",
+      icon: "fruit",
+      grams: 92,
+      calories: 48,
+    };
+    const snack: NutritionMeal = {
+      id: "snack",
+      name: "Snack",
+      time: "16:00",
+      calories: 48,
+      items: [apple],
+    };
+    const raised: DayTargets = {
+      calories: 2340,
+      protein: 176,
+      carbs: 234,
+      fat: 78,
+    };
+
+    // act
+    const versionsInForce = [
+      VersionOnDay.of(publishDays, CalendarDay.of(2027, 3, 9)),
+      VersionOnDay.of(publishDays, CalendarDay.of(2027, 3, 10)),
+      VersionOnDay.of(publishDays, lutealThursday),
+    ];
+    const nutrition: VersionNutrition | null =
+      VersionNutritionReading.of(content);
+    if (!nutrition) throw new Error("expected the version to have nutrition");
+    const inLuteal: DayNutrition = DayNutritionReading.on(
+      nutrition,
+      lutealThursday,
+      estimate,
+    );
+    const inFollicular: DayNutrition = DayNutritionReading.on(
+      nutrition,
+      follicularThursday,
+      estimate,
+    );
+
+    // assert
+    expect(versionsInForce).toEqual([1, 2, 2]);
+    expect(nutrition.notes).toBe("Drink water with every meal.");
+    expect(inLuteal).toEqual({
+      targets: raised,
+      phase: "luteal",
+      meals: [snack],
+    });
+    expect(inFollicular).toEqual({
+      targets: { calories: 2140, protein: 161, carbs: 214, fat: 71 },
+      phase: "follicular",
+      meals: [snack],
+    });
   });
 });

@@ -22,6 +22,10 @@ import {
   type ProgramVersionSnapshot,
 } from "./program-version";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+import {
+  VersionNutritionReading,
+  type VersionNutrition,
+} from "./version-nutrition";
 import type {
   BlockType,
   ClientLevel,
@@ -327,6 +331,22 @@ export class Program {
         return { number, status, publishedAt, changeNote };
       })
       .sort((first, second) => first.number - second.number);
+  }
+
+  /** The nutrition of each published or superseded version that has any, by ascending number. Never a draft's. */
+  nutritionByVersion(): {
+    versionNumber: number;
+    nutrition: VersionNutrition;
+  }[] {
+    return this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status !== "draft")
+      .sort((first, second) => first.number - second.number)
+      .flatMap(({ number, content }) => {
+        const nutrition = VersionNutritionReading.of(content);
+
+        return nutrition ? [{ versionNumber: number, nutrition }] : [];
+      });
   }
 
   private readingOf(

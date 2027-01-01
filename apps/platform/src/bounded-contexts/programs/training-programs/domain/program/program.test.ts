@@ -1838,6 +1838,111 @@ describe("Program versionListing", () => {
   });
 });
 
+describe("Program nutritionByVersion", () => {
+  const FIRST_PUBLISHED = new Date("2026-12-04T12:00:00.000Z");
+  const publishedAt = { publishedAt: FIRST_PUBLISHED };
+
+  it("reads the nutrition of the superseded and the published versions that have any, in ascending order", () => {
+    // arrange
+    const program = programWith(
+      [
+        {
+          ...version(3, "published"),
+          ...publishedAt,
+          content: withFilledLunch(EMPTY_CONTENT),
+        },
+        {
+          ...version(1, "superseded"),
+          ...publishedAt,
+          content: { ...EMPTY_CONTENT, nutritionNotes: "Eat slowly." },
+        },
+        { ...version(2, "superseded"), ...publishedAt },
+      ],
+      FIRST_PUBLISHED,
+    );
+
+    // act
+    const readings = program.nutritionByVersion();
+
+    // assert
+    expect(readings.map((reading) => reading.versionNumber)).toEqual([1, 3]);
+    expect(readings[0].nutrition.notes).toBe("Eat slowly.");
+    expect(readings[1].nutrition.mealWeek.mon).toEqual([
+      {
+        id: "lunch",
+        name: "Lunch",
+        time: "12:30",
+        calories: 160,
+        items: [
+          {
+            kind: "food",
+            name: "Banana",
+            icon: "fruit",
+            grams: 120,
+            calories: 120,
+          },
+          {
+            kind: "recipe",
+            name: "Porridge",
+            icon: "pot",
+            minutes: 15,
+            calories: 40,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("never reads a draft's nutrition", () => {
+    // arrange
+    const program = programWith(
+      [
+        {
+          ...version(1, "published"),
+          ...publishedAt,
+          content: { ...EMPTY_CONTENT, nutritionNotes: "Eat slowly." },
+        },
+        {
+          ...version(2, "draft"),
+          content: {
+            ...withFilledLunch(EMPTY_CONTENT),
+            nutritionNotes: "Not yet hers to read.",
+          },
+        },
+      ],
+      FIRST_PUBLISHED,
+    );
+
+    // act
+    const readings = program.nutritionByVersion();
+
+    // assert
+    expect(readings.map((reading) => reading.versionNumber)).toEqual([1]);
+    expect(JSON.stringify(readings)).not.toContain("Not yet hers to read.");
+    expect(JSON.stringify(readings)).not.toContain("Banana");
+  });
+
+  it("reads nothing for a program that only has a draft, or whose versions have no nutrition", () => {
+    // arrange
+    const onlyDraft = programWith([
+      { ...version(1, "draft"), content: withFilledLunch(EMPTY_CONTENT) },
+    ]);
+    const withoutNutrition = programWith(
+      [{ ...version(1, "published"), ...publishedAt }],
+      FIRST_PUBLISHED,
+    );
+
+    // act
+    const readings = [
+      onlyDraft.nutritionByVersion(),
+      withoutNutrition.nutritionByVersion(),
+    ];
+
+    // assert
+    expect(readings).toEqual([[], []]);
+  });
+});
+
 describe("Program versionReading", () => {
   const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
   const VERSION_TWO_PUBLISHED_AT = new Date("2026-12-16T12:00:00.000Z");
