@@ -60,6 +60,7 @@ import {
   useEditorAnnouncer,
   type Announce,
 } from "./editor-announcer";
+import { ingredientLabel } from "./ingredient-label";
 import { MealPicker } from "./meal-picker";
 import {
   GRAMS_PROBLEM,
@@ -220,16 +221,6 @@ function IngredientLock({ name, locked, onToggle }: IngredientLockProps) {
       <TooltipContent>{locked ? "Unlock" : "Lock"}</TooltipContent>
     </Tooltip>
   );
-}
-
-function ingredientLabel(
-  { name, method }: PlacedIngredient,
-  recipe: PlacedRecipe,
-): string {
-  const usedTwice =
-    recipe.ingredients.filter((other) => other.name === name).length > 1;
-
-  return `${usedTwice ? `${name} (${method})` : name} in ${recipe.name}`;
 }
 
 type IngredientRowProps = {
@@ -402,7 +393,13 @@ function RecipeInMeal({
             <IngredientRow
               ingredient={ingredient}
               key={position}
-              label={ingredientLabel(ingredient, recipe)}
+              label={ingredientLabel(
+                {
+                  name: ingredient.name,
+                  method: MealFilling.methodTellingApart(ingredient, recipe),
+                },
+                recipe.name,
+              )}
               onGrams={(grams) =>
                 onChange((current) =>
                   MealFilling.withIngredientGrams(

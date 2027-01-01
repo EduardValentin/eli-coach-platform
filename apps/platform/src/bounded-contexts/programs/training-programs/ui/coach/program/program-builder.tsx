@@ -30,6 +30,7 @@ import {
   blockTexts,
   isCardioTarget,
   LibraryPicks,
+  NutritionWarnings,
   PublishRefusals,
   PublishWarnings,
   programWideTexts,
@@ -182,12 +183,28 @@ function useDraftFindings({
   standings,
   datedPlan,
   now,
+  mealPlan,
+  clientAllergens,
+  foodAllergens,
 }: BuilderState) {
   const { blocks } = draft.content.plan;
+  const dailyCalories =
+    draft.content.nutrition?.dailyTargets?.dailyCalories ?? null;
   const timeZone = useCalendarDayTimeZone();
   const exercisesById = useMemo(
     () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
     [libraryExercises],
+  );
+
+  const nutritionWarnings = useMemo(
+    () =>
+      NutritionWarnings.of({
+        mealPlan,
+        dailyCalories,
+        clientAllergens,
+        foodAllergens,
+      }),
+    [mealPlan, dailyCalories, clientAllergens, foodAllergens],
   );
 
   return useMemo(() => {
@@ -198,12 +215,21 @@ function useDraftFindings({
         ...(standings?.placeRefusals ?? []),
         ...PublishRefusals.contentOf(blocks, schedule),
       ],
-      warnings: PublishWarnings.of(blocks, {
-        level: draft.level,
-        exercisesById,
-      }),
+      warnings: [
+        ...PublishWarnings.of(blocks, { level: draft.level, exercisesById }),
+        ...nutritionWarnings,
+      ],
     };
-  }, [blocks, draft.level, exercisesById, standings, datedPlan, now, timeZone]);
+  }, [
+    blocks,
+    draft.level,
+    exercisesById,
+    standings,
+    datedPlan,
+    now,
+    timeZone,
+    nutritionWarnings,
+  ]);
 }
 
 function railViewOf(
@@ -440,8 +466,16 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     setPublishing(true);
   }
 
-  function openFinding({ blockId, sessionId }: FindingTarget) {
+  function openFinding(target: FindingTarget) {
     placeOpenedFromFinding.current = true;
+    if (target.kind === "meal") {
+      builder.openInStructure(MEAL_PLAN);
+      openMealAt(target.slot);
+
+      return;
+    }
+    if (target.kind !== "block") return;
+    const { blockId, sessionId } = target;
     if (sessionId !== undefined) {
       setOpenSessions((current) => ({ ...current, [blockId]: sessionId }));
     }

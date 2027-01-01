@@ -252,8 +252,31 @@ describe("NutritionWarnings", () => {
         ingredientPosition: 1,
         foodName: "Butter",
         recipeName: "Chicken pilaf",
-        method: "pan-fried",
+        method: null,
       },
+    ]);
+  });
+
+  it("tells a food its recipe lists twice apart by its method", () => {
+    const warnings = warningsOf({
+      mealPlan: planWith(
+        lunch(
+          "mon",
+          recipe("pilaf-1", [
+            ingredient("rice", "Rice", "boiled"),
+            ingredient("butter", "Butter", "raw"),
+            ingredient("rice", "Rice", "pan-fried"),
+          ]),
+        ),
+      ),
+      clientAllergens: SESAME_AND_MILK,
+      foodAllergens: { rice: null, butter: null },
+    });
+
+    expect(withoutEmptyMeals(warnings)).toMatchObject([
+      { ingredientPosition: 0, foodName: "Rice", method: "boiled" },
+      { ingredientPosition: 1, foodName: "Butter", method: null },
+      { ingredientPosition: 2, foodName: "Rice", method: "pan-fried" },
     ]);
   });
 

@@ -12,7 +12,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import {
   afterAll,
   afterEach,
@@ -31,17 +31,25 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  DailyTargetsCalculation,
+  MealFilling,
+  NutritionWarnings,
   ProgramSuggestions,
+  PublishWarnings,
   type Block,
   type BlockSetup,
   type ExerciseRow,
   type LibraryExercise,
+  type MealPlan,
+  type PlacedFood,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { Toaster } from "~/shared/design-system/toast";
 
 import ProgramBuilderRoute from "~/surfaces/coach-portal/pages/client-program-builder/client-program-builder";
 import { stubMatchMedia } from "~test-support/viewport";
+
+import { DraftReview } from "./draft-review";
 
 type User = ReturnType<typeof userEvent.setup>;
 type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
@@ -52,10 +60,10 @@ const SAVED_AT = "2026-11-23T09:01:00.000Z";
 const TODAY = "2026-12-04T12:00:00.000Z";
 const HER_START = "2026-12-13T08:00:00.000Z";
 const HARD_DAYS =
-  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
-const BEGINNER_STRENGTH = "Strength for a client whose level is beginner";
+  "Two hard days in a row without rest or easy cardio (Fri and Sat).";
+const BEGINNER_STRENGTH = "Strength for a client whose level is beginner.";
 const FULL_BODY_B_SUPERSET =
-  "Full Body B supersets two exercises on the same muscle";
+  "Full Body B supersets two exercises on the same muscle.";
 
 const BLOCK_SETUP: BlockSetup = {
   splitShape: "full-body",
@@ -329,7 +337,9 @@ function entriesUnder(part: HTMLElement): string[] {
 }
 
 function worthALook(): HTMLElement {
-  return within(review()).getByRole("region", { name: "Worth a look" });
+  return within(review()).getByRole("region", {
+    name: /worth a look$/,
+  });
 }
 
 function entryHolding(element: HTMLElement): HTMLElement {
@@ -428,7 +438,7 @@ describe("the draft review count in the top bar", () => {
     ).toEqual(["The plan cannot start with a Deload"]);
     expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
     expect(
-      within(review()).getByRole("list", { name: "Worth a look" }),
+      within(review()).getByRole("list", { name: "1 thing worth a look" }),
     ).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
@@ -463,7 +473,7 @@ describe("the draft review count in the top bar", () => {
     expect(countNames()).toEqual(["2 things worth a look"]);
     await openReview(user, "2 things worth a look");
     expect(entriesUnder(worthALook())).toEqual([
-      "More than 5 loading weeks without a Deload",
+      "More than 5 loading weeks without a Deload.",
       HARD_DAYS,
     ]);
   });
@@ -542,7 +552,7 @@ describe("the Review the draft list", () => {
     expect(headings).toEqual([
       "Review the draft",
       "Before you can publish",
-      "Worth a look",
+      "1 thing worth a look",
     ]);
   });
 
@@ -707,6 +717,155 @@ describe("the Review the draft list", () => {
       ).not.toBeInTheDocument(),
     );
     expect(theCount).toHaveFocus();
+  });
+});
+
+describe("nutrition in the Review the draft list", () => {
+  const TAHINI: PlacedFood = {
+    id: "item-tahini",
+    kind: "food",
+    foodId: "tahini",
+    name: "Tahini",
+    icon: "apple",
+    grams: 100,
+    per100g: { kcal: 595, protein: 17, carb: 21, fat: 54 },
+  };
+  const CALCULATION = new DailyTargetsCalculation({
+    ...draftView().nutritionFacts,
+    gender: "female",
+  });
+  const ONE_MEAL_HELD: MealPlan = {
+    meals: [{ id: "lunch", name: "Lunch", time: "13:00" }],
+    filledMeals: [{ day: "tue", mealId: "lunch", items: [TAHINI] }],
+  };
+
+  function draftHolding(mealPlan: MealPlan): Partial<DraftView> {
+    return {
+      content: {
+        ...withBlock(filledPlan(), 1, supersetInFullBodyB),
+        nutrition: {
+          mealPlan,
+          dailyTargets: CALCULATION.withDailyCalories(
+            CALCULATION.shown(undefined),
+            451,
+          ),
+        },
+      },
+      libraryExercises: [BARBELL_SQUAT],
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: [],
+      },
+      foodAllergens: { tahini: ["sesame"] },
+    };
+  }
+
+  it("lists training and nutrition warnings together, as many as the count says", async () => {
+    // arrange
+    const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+
+    // act
+    await openReview(user, "5 things worth a look");
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "5 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+      "6 meals are empty.",
+      "Tuesday is 144 kcal over.",
+      "Tuesday lunch contains sesame (Tahini).",
+    ]);
+  });
+
+  it("counts and lists the training warnings alone once the last placed item is removed", async () => {
+    // arrange
+    const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Program sections" }),
+      ).getByRole("button", { name: "Meal plan" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+    );
+    expect(countNames()).toEqual(["5 things worth a look"]);
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Remove Tahini" }),
+    );
+    await openReview(user, "2 things worth a look");
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+    ]);
+  });
+
+  it("recounts in place when the last placed item goes while the list is open", async () => {
+    // arrange
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { client, content } = draftView();
+    const reviewOf = (mealPlan: MealPlan) => (
+      <MemoryRouter>
+        <DraftReview
+          blocks={content.plan.blocks}
+          client={client}
+          coachingEnded={false}
+          onOpenFinding={() => {}}
+          onRestore={() => {}}
+          refusals={[]}
+          warnings={[
+            ...PublishWarnings.of(
+              withBlock(content, 1, supersetInFullBodyB).plan.blocks,
+              {
+                level: "beginner",
+                exercisesById: new Map([[BARBELL_SQUAT.id, BARBELL_SQUAT]]),
+              },
+            ),
+            ...NutritionWarnings.of({
+              mealPlan,
+              dailyCalories: 451,
+              clientAllergens: {
+                status: "recorded",
+                known: ["sesame"],
+                inOwnWords: [],
+              },
+              foodAllergens: { tahini: ["sesame"] },
+            }),
+          ]}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(reviewOf(ONE_MEAL_HELD));
+    await openReview(user, "5 things worth a look");
+
+    // act
+    rerender(reviewOf(MealFilling.withoutItem(ONE_MEAL_HELD, TAHINI.id)));
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+    ]);
+    expect(countNames()).toEqual(["2 things worth a look"]);
   });
 });
 

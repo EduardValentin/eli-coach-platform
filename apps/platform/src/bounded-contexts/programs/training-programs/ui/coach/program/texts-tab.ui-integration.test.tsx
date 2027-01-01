@@ -91,7 +91,7 @@ const HYPERTROPHY_TITLE = parseTemplate(
   templateText("block.hypertrophy", "en"),
 ).title;
 const FULL_BODY_B_SUPERSET =
-  "Full Body B supersets two exercises on the same muscle";
+  "Full Body B supersets two exercises on the same muscle.";
 
 const CLIENT = {
   clientId: CLIENT_ID,

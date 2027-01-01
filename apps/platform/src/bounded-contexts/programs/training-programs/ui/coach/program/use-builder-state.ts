@@ -396,6 +396,8 @@ export function useBuilderState(view: DraftView) {
     mealPlan,
     updateMealPlan,
     nutritionLibrary: view.nutritionLibrary,
+    clientAllergens: view.clientAllergens,
+    foodAllergens: view.foodAllergens,
     mealPanel,
     openMealPanel: (panel: OpenMealPanel) => setMealPanel(panel),
     closeMealPanel: () => setMealPanel(null),

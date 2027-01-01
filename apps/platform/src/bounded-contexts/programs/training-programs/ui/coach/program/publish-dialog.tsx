@@ -33,17 +33,15 @@ import {
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import {
   DraftFindings,
+  type FindingsClient,
   type FindingTarget,
   type ListedFindings,
 } from "./draft-findings";
 import { AnnouncementRegion, useAnnouncement } from "./editor-announcer";
-import type { ClientGender, ListedRefusal } from "./publish-refusal-list";
+import type { ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 
-type DraftToPublish = {
-  clientId: string;
-  firstName: string;
-  gender: ClientGender;
+type DraftToPublish = FindingsClient & {
   versionNumber: number;
   blocks: readonly Block[];
 };
@@ -194,9 +192,9 @@ function PublishForm({
             {listing && (
               <DraftFindings
                 blocks={draft.blocks}
-                gender={draft.gender}
+                client={draft}
                 onOpen={openFinding}
-                placeRepair={{ firstName: draft.firstName, onRestore }}
+                onRestore={onRestore}
                 refusals={refusals}
                 restoreLayout="content-from-sm"
                 warnings={warnings}

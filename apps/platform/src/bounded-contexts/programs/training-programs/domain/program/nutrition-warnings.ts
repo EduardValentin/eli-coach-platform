@@ -31,6 +31,7 @@ export type PlacedFoodPlace = {
   ingredientPosition: number | null;
   foodName: string;
   recipeName: string | null;
+  /** Only for an ingredient its recipe lists more than once, to tell one from the other. */
   method: string | null;
 };
 
@@ -193,15 +194,15 @@ export class NutritionWarnings {
       ];
     }
 
-    return item.ingredients.map(({ foodId, name, method }, position) => ({
-      foodId,
+    return item.ingredients.map((ingredient, position) => ({
+      foodId: ingredient.foodId,
       place: {
         ...mealPlace,
         itemId: item.id,
         ingredientPosition: position,
-        foodName: name,
+        foodName: ingredient.name,
         recipeName: item.name,
-        method,
+        method: MealFilling.methodTellingApart(ingredient, item),
       },
     }));
   }

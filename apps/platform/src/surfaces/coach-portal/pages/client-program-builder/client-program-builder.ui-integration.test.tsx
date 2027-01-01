@@ -320,6 +320,19 @@ function filledPlan() {
   };
 }
 
+function withEasyCardio(block: Block): Block {
+  return {
+    ...block,
+    cardioSessions: block.cardioSessions.map((cardio) => ({
+      ...cardio,
+      segments: cardio.segments.map((segment) => ({
+        ...segment,
+        intensity: "easy" as const,
+      })),
+    })),
+  };
+}
+
 const server = setupServer();
 let router: ReturnType<typeof createMemoryRouter>;
 const saveRequests: SaveRequestBody[] = [];
@@ -1114,6 +1127,38 @@ describe("the Meal plan in the program builder", () => {
 
     // assert
     expect(mealHeaders()).toEqual(["Brunch 10:15", "Supper 18:45"]);
+  });
+
+  it("counts nothing worth a look with targets and suggested meals but nothing placed", async () => {
+    // arrange
+    const calculation = new DailyTargetsCalculation({
+      ...nutritionFacts({}),
+      gender: "female",
+    });
+    storedView = draftView({
+      content: {
+        ...filledPlan(),
+        plan: { blocks: filledPlan().plan.blocks.map(withEasyCardio) },
+        nutrition: {
+          dailyTargets: calculation.withDailyCalories(
+            calculation.shown(undefined),
+            1850,
+          ),
+        },
+      },
+      nutritionFacts: nutritionFacts({ mealHabits: HER_HABITS }),
+    });
+
+    // act
+    await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // assert
+    expect(mealHeaders()).toHaveLength(4);
+    expect(
+      screen.queryByRole("button", {
+        name: / (to fix before publishing|worth a look)$/,
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("saves nothing when the Meal plan is only opened", async () => {

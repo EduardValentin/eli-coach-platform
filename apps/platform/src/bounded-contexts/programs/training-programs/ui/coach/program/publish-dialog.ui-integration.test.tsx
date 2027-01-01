@@ -26,6 +26,7 @@ import {
   type Mock,
 } from "vitest";
 
+import { coachClientProfilePath } from "~/bounded-contexts/clients/public/paths";
 import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
 import {
   programPagePath,
@@ -35,13 +36,14 @@ import {
 import {
   ProgramSuggestions,
   type Block,
+  type PlacedFoodPlace,
   type PublishRefusal,
   type PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 
-import type { FindingTarget } from "./draft-findings";
+import type { DraftWarning, FindingTarget } from "./draft-findings";
 import { PublishDialog } from "./publish-dialog";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
 
@@ -87,7 +89,7 @@ const HARD_DAYS: PublishWarning = {
   days: ["fri", "sat"],
 };
 const HARD_DAYS_TEXT =
-  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
+  "Two hard days in a row without rest or easy cardio (Fri and Sat).";
 const SAME_MUSCLE_SUPERSET: PublishWarning = {
   code: "superset-same-muscle",
   blockId: HYPERTROPHY.id,
@@ -95,9 +97,31 @@ const SAME_MUSCLE_SUPERSET: PublishWarning = {
   sessionName: "Full Body B",
 };
 const SAME_MUSCLE_SUPERSET_TEXT =
-  "Full Body B supersets two exercises on the same muscle";
+  "Full Body B supersets two exercises on the same muscle.";
 const BEGINNER_STRENGTH: PublishWarning = { code: "strength-for-beginner" };
-const BEGINNER_STRENGTH_TEXT = "Strength for a client whose level is beginner";
+const BEGINNER_STRENGTH_TEXT = "Strength for a client whose level is beginner.";
+
+const EMPTY_MEALS: DraftWarning = {
+  code: "empty-meals",
+  count: 11,
+  first: { day: "mon", mealId: "lunch" },
+};
+const NOT_ASKED: DraftWarning = { code: "allergens-not-asked" };
+const TAHINI_IN_BOWL: PlacedFoodPlace = {
+  slot: { day: "mon", mealId: "lunch" },
+  mealName: "Lunch",
+  itemId: "bowl-1",
+  ingredientPosition: 2,
+  foodName: "Tahini",
+  recipeName: "Sesame bowl",
+  method: null,
+};
+const TAHINI_TARGET: FindingTarget = {
+  kind: "meal-item",
+  slot: { day: "mon", mealId: "lunch" },
+  itemId: "bowl-1",
+  ingredientPosition: 2,
+};
 
 function savingIn(
   state: SaveState,
@@ -141,7 +165,7 @@ function answerPublish(answer: () => Response) {
 
 type DialogSetup = {
   refusals?: readonly PublishRefusal[];
-  warnings?: readonly PublishWarning[];
+  warnings?: readonly DraftWarning[];
   saving: DraftSaving;
 };
 
@@ -212,7 +236,7 @@ function footer(): HTMLElement | null {
 }
 
 function worthALook(): HTMLElement {
-  return within(dialog()).getByRole("region", { name: "Worth a look" });
+  return within(dialog()).getByRole("region", { name: /worth a look$/ });
 }
 
 function entryHolding(element: HTMLElement): HTMLElement {
@@ -256,7 +280,7 @@ describe("the publish dialog", () => {
     expect(footer()).not.toHaveClass("border-t");
     expect(publishButton("Publish")).toBeEnabled();
     expect(
-      within(dialog()).queryByRole("region", { name: "Worth a look" }),
+      within(dialog()).queryByRole("region", { name: /worth a look$/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -325,7 +349,7 @@ describe("the publish dialog with things worth a look", () => {
         blockId: HYPERTROPHY.id,
         limit: 6,
       },
-      "More than 6 loading weeks without a Deload",
+      "More than 6 loading weeks without a Deload.",
     ],
     [BEGINNER_STRENGTH, BEGINNER_STRENGTH_TEXT],
     [
@@ -334,7 +358,7 @@ describe("the publish dialog with things worth a look", () => {
         blockId: HYPERTROPHY.id,
         muscleGroup: "Chest",
       },
-      "Chest is trained on fewer than 2 days",
+      "Chest is trained on fewer than 2 days.",
     ],
     [HARD_DAYS, HARD_DAYS_TEXT],
     [
@@ -343,11 +367,11 @@ describe("the publish dialog with things worth a look", () => {
         blockId: HYPERTROPHY.id,
         sessionName: "Lower A",
       },
-      "HIIT the day before Lower A",
+      "HIIT the day before Lower A.",
     ],
     [
       { code: "too-many-hard-rounds", blockId: HYPERTROPHY.id, limit: 2 },
-      "More than 2 HIIT sessions a week",
+      "More than 2 HIIT sessions a week.",
     ],
     [SAME_MUSCLE_SUPERSET, SAME_MUSCLE_SUPERSET_TEXT],
     [
@@ -358,7 +382,7 @@ describe("the publish dialog with things worth a look", () => {
         sessionName: "Full Body B",
         minutes: 72,
       },
-      "Full Body B, 72 min runs over the target",
+      "Full Body B, 72 min runs over the target.",
     ],
   ])("words the %o warning", (warning, sentence) => {
     // arrange, act
@@ -372,7 +396,7 @@ describe("the publish dialog with things worth a look", () => {
     ).toEqual([sentence]);
   });
 
-  it("keeps the sentence about the client, lists them under Worth a look and offers Publish anyway", () => {
+  it("keeps the sentence about the client, lists them under their count and offers Publish anyway", () => {
     // arrange, act
     renderDialog({
       warnings: [HARD_DAYS, BEGINNER_STRENGTH],
@@ -382,7 +406,9 @@ describe("the publish dialog with things worth a look", () => {
     // assert
     expect(dialog()).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
     expect(
-      within(worthALook()).getByRole("heading", { name: "Worth a look" }),
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
     ).toBeInTheDocument();
     expect(
       within(worthALook())
@@ -393,6 +419,87 @@ describe("the publish dialog with things worth a look", () => {
     expect(
       within(dialog()).queryByRole("button", { name: "Publish" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("offers Publish anyway with nutrition warnings alone", () => {
+    // arrange, act
+    renderDialog({
+      warnings: [EMPTY_MEALS, NOT_ASKED],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(worthALook())
+        .getAllByRole("listitem")
+        .map((entry) => entry.textContent),
+    ).toEqual([
+      "11 meals are empty.",
+      "Jane has not been asked about allergies.",
+    ]);
+    expect(publishButton("Publish anyway")).toBeEnabled();
+  });
+
+  it.each<[string, DraftWarning, FindingTarget]>([
+    [
+      "11 meals are empty.",
+      EMPTY_MEALS,
+      { kind: "meal", slot: { day: "mon", mealId: "lunch" } },
+    ],
+    [
+      "Tuesday is 144 kcal over.",
+      { code: "day-off-target", day: "tue", difference: 144 },
+      { kind: "day", day: "tue" },
+    ],
+    [
+      "Monday lunch contains sesame (Tahini in Sesame bowl).",
+      { code: "allergen-in-food", allergens: ["sesame"], ...TAHINI_IN_BOWL },
+      TAHINI_TARGET,
+    ],
+    [
+      "Tahini in Monday’s lunch (Sesame bowl) is not checked.",
+      { code: "unchecked-food", ...TAHINI_IN_BOWL },
+      TAHINI_TARGET,
+    ],
+  ])("closes on choosing %s and reports its place", async (...row) => {
+    // arrange
+    const [sentence, warning, target] = row;
+    const { user, onOpenFinding } = renderDialog({
+      warnings: [warning],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", { name: sentence }),
+    );
+
+    // assert
+    expect(onOpenFinding).toHaveBeenCalledExactlyOnceWith(target);
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each<[string, DraftWarning]>([
+    ["Jane has not been asked about allergies.", NOT_ASKED],
+    [
+      "Jane’s own words need a check by hand: kiwi, mango.",
+      { code: "own-word-allergens", entries: ["kiwi", "mango"] },
+    ],
+  ])("links %s to her profile", (sentence, warning) => {
+    // arrange, act
+    renderDialog({ warnings: [warning], saving: savingIn("saved") });
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("link", { name: sentence }),
+    ).toHaveAttribute("href", coachClientProfilePath(CLIENT_ID));
   });
 
   it("publishes on Publish anyway, says so and opens the program page", async () => {
@@ -454,6 +561,7 @@ describe("the publish dialog with things worth a look", () => {
 
     // assert
     expect(onOpenFinding).toHaveBeenCalledExactlyOnceWith({
+      kind: "block",
       blockId: HYPERTROPHY.id,
       sessionId: FULL_BODY_B.id,
     });

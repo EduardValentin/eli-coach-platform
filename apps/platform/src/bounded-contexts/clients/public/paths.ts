@@ -5,4 +5,5 @@ export {
   CLIENT_ONBOARDING_PATH,
   COACH_CLIENTS_ROUTE_SEGMENT,
   coachClientPath,
+  coachClientProfilePath,
 } from "../clients/public/paths";
