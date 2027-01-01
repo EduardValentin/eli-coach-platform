@@ -9,6 +9,10 @@ import type { ClientCycle } from "./cycle-phase-targets";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
 import type { VersionNutritionUsage } from "./nutrition-usage-port";
 import { PlacedNutritionIds } from "./placed-nutrition-ids";
+import {
+  PlacedRecipeReading,
+  type RecipeReading,
+} from "./placed-recipe-reading";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
@@ -98,6 +102,8 @@ export type VersionReading = {
   guideTexts: GuideTexts;
   changeNote: string;
 };
+
+type RecipeRequest = { placedRecipeId: string; versionNumber: number | null };
 
 export type WhatChanged = { versionNumber: number; changeNote: string };
 
@@ -299,6 +305,38 @@ export class Program {
       .map((version) => version.toSnapshot())
       .filter((version) => version.status !== "draft")
       .flatMap((version) => ProgramExerciseIds.usedBy(version.content));
+
+    return new Set(ids);
+  }
+
+  /** A recipe placed in a published or superseded version: the version asked for, or the newest that holds it when none is. Never a draft's. */
+  publishedRecipe({
+    placedRecipeId,
+    versionNumber,
+  }: RecipeRequest): RecipeReading | null {
+    const [newest] = this.versions
+      .map((version) => version.toSnapshot())
+      .filter(
+        ({ number, status }) =>
+          status !== "draft" &&
+          (versionNumber === null || number === versionNumber),
+      )
+      .sort((first, second) => second.number - first.number)
+      .flatMap(
+        ({ content }) => PlacedRecipeReading.of(content, placedRecipeId) ?? [],
+      );
+
+    return newest ?? null;
+  }
+
+  /** The library recipes placed in published and superseded versions, without alternatives. */
+  publishedRecipeIds(): ReadonlySet<string> {
+    const ids = this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status !== "draft")
+      .flatMap((version) =>
+        PlacedRecipeReading.libraryRecipeIdsIn(version.content),
+      );
 
     return new Set(ids);
   }

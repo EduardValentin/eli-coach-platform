@@ -29,6 +29,7 @@ const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const NOTES = "Eat slowly.";
 
 const WRAP: NutritionItem = {
+  id: "item-wrap",
   kind: "recipe",
   name: "Chicken wrap",
   icon: "sandwich",

@@ -199,6 +199,7 @@ describe("VersionNutritionReading meal week", () => {
           calories: 403,
           items: [
             {
+              id: "item-oats",
               kind: "recipe",
               name: "Overnight oats",
               icon: "bowl",
@@ -287,6 +288,7 @@ describe("VersionNutritionReading meal week", () => {
     // assert
     expect(reading?.mealWeek.fri[0].items).toEqual([
       {
+        id: "item-oats",
         kind: "recipe",
         name: "Overnight oats",
         icon: null,

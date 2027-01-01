@@ -23,6 +23,7 @@ import {
   type DailyTargets,
   type OwnFormulaCopy,
 } from "./daily-targets";
+import type { PlacedAlternative, PlacedRecipe } from "./meal-filling";
 import type { MealPlan } from "./meal-plan";
 import {
   planPublishedAt,
@@ -1307,6 +1308,119 @@ describe("Program publishedExerciseIds", () => {
   });
 });
 
+describe("Program published recipes", () => {
+  function porridgeOf(
+    grams: number,
+    alternatives: PlacedAlternative[] = [],
+  ): PlacedRecipe {
+    return {
+      id: "item-porridge",
+      kind: "recipe",
+      recipeId: "porridge",
+      name: "Porridge",
+      icon: "pot",
+      prepMinutes: 5,
+      cookMinutes: 10,
+      instructions: "",
+      ingredients: [
+        {
+          foodId: "oats",
+          name: "Oats",
+          grams,
+          method: "boiled",
+          per100g: { kcal: 380, protein: 13, carb: 68, fat: 7 },
+        },
+      ],
+      ...(alternatives.length > 0 && { alternatives }),
+    };
+  }
+
+  function contentPlacing(...items: PlacedRecipe[]): ProgramContent {
+    return {
+      ...EMPTY_CONTENT,
+      nutrition: {
+        mealPlan: {
+          meals: [{ id: "breakfast", name: "Breakfast", time: "08:00" }],
+          filledMeals: [{ day: "mon", mealId: "breakfast", items }],
+        },
+      },
+    };
+  }
+
+  const OLD_SOUP: PlacedRecipe = {
+    ...porridgeOf(50),
+    id: "item-soup",
+    recipeId: "soup",
+  };
+  const DRAFTED_SALAD: PlacedRecipe = {
+    ...porridgeOf(50),
+    id: "item-salad",
+    recipeId: "salad",
+  };
+  const CURRY_ALTERNATIVE: PlacedAlternative = {
+    ...porridgeOf(50),
+    id: "alternative-curry",
+    recipeId: "curry",
+  };
+
+  const PROGRAM = programWith(
+    [
+      {
+        ...version(1, "superseded"),
+        publishedAt: NOW,
+        content: contentPlacing(porridgeOf(40), OLD_SOUP),
+      },
+      {
+        ...version(2, "published"),
+        publishedAt: LATER,
+        content: contentPlacing(porridgeOf(60, [CURRY_ALTERNATIVE])),
+      },
+      {
+        ...version(3, "draft"),
+        content: contentPlacing(porridgeOf(80), DRAFTED_SALAD),
+      },
+    ],
+    NOW,
+  );
+
+  it.each([
+    ["the version asked for", "item-porridge", 1, 40],
+    ["the newest published version", "item-porridge", null, 60],
+    ["the newest version that holds it", "item-soup", null, 50],
+  ])(
+    "reads a placed recipe with the grams of %s",
+    (_case, placedRecipeId, versionNumber, grams) => {
+      // act
+      const recipe = PROGRAM.publishedRecipe({ placedRecipeId, versionNumber });
+
+      // assert
+      expect(recipe?.ingredients.map((each) => each.grams)).toEqual([grams]);
+    },
+  );
+
+  it.each([
+    ["the draft's number", "item-porridge", 3],
+    ["a number the program does not have", "item-porridge", 9],
+    ["a version that does not hold it", "item-soup", 2],
+    ["a recipe only the draft places", "item-salad", null],
+    ["an alternative", "alternative-curry", null],
+  ])("reads no recipe for %s", (_case, placedRecipeId, versionNumber) => {
+    // act
+    const recipe = PROGRAM.publishedRecipe({ placedRecipeId, versionNumber });
+
+    // assert
+    expect(recipe).toBeNull();
+  });
+
+  it("holds the library recipes its superseded and published versions place, not the draft's or an alternative's", () => {
+    // act
+    const ids = PROGRAM.publishedRecipeIds();
+
+    // assert
+    expect([...ids].sort()).toEqual(["porridge", "soup"]);
+  });
+});
+
 const V1_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
 
@@ -1882,6 +1996,7 @@ describe("Program nutritionByVersion", () => {
             calories: 120,
           },
           {
+            id: "item-porridge",
             kind: "recipe",
             name: "Porridge",
             icon: "pot",
