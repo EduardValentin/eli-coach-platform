@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { UNSAFE_decodeViaTurboStream as decodeLoaderData } from "react-router";
 import { z } from "zod";
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
@@ -249,6 +251,17 @@ export function mealPlanFilledWith(items: readonly unknown[]) {
   return {
     ...MEAL_PLAN,
     filledMeals: [{ day: "mon", mealId: "meal-breakfast", items }],
+  };
+}
+
+/** A luteal extra at 21:00 under an id of its own, holding the items. */
+export function lutealExtraOf(items: readonly unknown[]) {
+  return {
+    id: randomUUID(),
+    phase: "luteal",
+    name: "Extra snack",
+    time: "21:00",
+    items,
   };
 }
 

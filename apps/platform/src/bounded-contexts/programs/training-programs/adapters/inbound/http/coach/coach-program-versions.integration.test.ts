@@ -50,9 +50,11 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
   ownFormulaTargets,
+  placedFoodOf,
   placedRecipeOf,
   porridgeOf,
   PREFILLED_BEGINNER_SETUP,
@@ -590,6 +592,26 @@ describe("starting a new version of a client's published program", () => {
         { mealPlan },
         { mealPlan },
       ]);
+    });
+
+    it("carries a phase extra into the next draft", async () => {
+      // arrange
+      const filled = await programs.mealPlanFilledFromLibrary();
+      const mealPlan = {
+        ...filled.mealPlan,
+        phaseExtras: [lutealExtraOf([placedFoodOf(filled.oats)])],
+      };
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await openedNutritionOf(clientId)).toEqual({
+        published: { mealPlan },
+        draft: { mealPlan },
+      });
     });
 
     it("keeps the placed recipes and foods out of the client's program page and document", async () => {

@@ -368,6 +368,7 @@ const NUTRITION_BY_VERSION: VersionNutritionView[] = [
         sat: [],
         sun: [],
       },
+      phaseExtras: { menstrual: [], follicular: [], ovulatory: [], luteal: [] },
       notes: "Eat protein.",
     },
   },

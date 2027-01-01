@@ -1,4 +1,8 @@
-import { type CycleDetails } from "./cycle-phase-port";
+import {
+  CYCLE_PHASES,
+  type CycleDetails,
+  type CyclePhase,
+} from "./cycle-phase-port";
 import {
   CyclePhaseTargeting,
   NO_CALORIE_CHANGES,
@@ -9,6 +13,7 @@ import { type DailyTargets, type MacroShares } from "./daily-targets";
 import { MealFilling, type PlacedItem } from "./meal-filling";
 import { type Meal, type MealPlan } from "./meal-plan";
 import { MealTotals } from "./meal-totals";
+import { PhaseExtras } from "./phase-extras";
 import { type ProgramContent } from "./program-content";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
 
@@ -41,6 +46,7 @@ export type VersionNutrition = {
   phaseCalorieChanges: PhaseCalorieChanges;
   cycle: CycleDetails | null;
   mealWeek: Record<Weekday, NutritionMeal[]>;
+  phaseExtras: Record<CyclePhase, NutritionMeal[]>;
   notes: string;
 };
 
@@ -54,6 +60,7 @@ export class VersionNutritionReading {
       phaseCalorieChanges: cyclePhases?.calorieChanges ?? NO_CALORIE_CHANGES,
       cycle: VersionNutritionReading.cycleOf(cyclePhases),
       mealWeek: VersionNutritionReading.mealWeekOf(mealPlan),
+      phaseExtras: VersionNutritionReading.phaseExtrasOf(mealPlan),
       notes: content.nutritionNotes.trim(),
     };
 
@@ -115,6 +122,21 @@ export class VersionNutritionReading {
         ),
       )
       .filter((meal) => meal.items.length > 0);
+  }
+
+  private static phaseExtrasOf(
+    plan: MealPlan | undefined,
+  ): Record<CyclePhase, NutritionMeal[]> {
+    return Object.fromEntries(
+      CYCLE_PHASES.map((phase) => [
+        phase,
+        plan
+          ? PhaseExtras.filledOf(plan, phase).map((extra) =>
+              VersionNutritionReading.mealOf(extra, extra.items),
+            )
+          : [],
+      ]),
+    ) as Record<CyclePhase, NutritionMeal[]>;
   }
 
   private static mealOf(

@@ -4,6 +4,7 @@ import { NO_CALORIE_CHANGES } from "./cycle-phase-targets";
 import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import {
   type FilledMeal,
+  type PhaseExtra,
   type PlacedFood,
   type PlacedRecipe,
 } from "./meal-filling";
@@ -21,6 +22,8 @@ const NO_MEALS = {
   sat: [],
   sun: [],
 };
+
+const NO_EXTRAS = { menstrual: [], follicular: [], ovulatory: [], luteal: [] };
 
 const OATS: PlacedRecipe = {
   id: "item-oats",
@@ -140,6 +143,7 @@ describe("VersionNutritionReading targets", () => {
       phaseCalorieChanges: NO_CALORIE_CHANGES,
       cycle: null,
       mealWeek: NO_MEALS,
+      phaseExtras: NO_EXTRAS,
       notes: "",
     });
   });
@@ -311,6 +315,80 @@ describe("VersionNutritionReading meal week", () => {
   });
 });
 
+describe("VersionNutritionReading phase extras", () => {
+  const SNACK: PhaseExtra = {
+    id: "extra-snack",
+    phase: "luteal",
+    name: "Extra snack",
+    time: "21:00",
+    items: [APPLE],
+  };
+
+  function extrasRead(phaseExtras: PhaseExtra[]) {
+    const mealPlan = {
+      ...threeMealsHolding([{ day: "mon", mealId: "lunch", items: [APPLE] }]),
+      phaseExtras,
+    };
+
+    return VersionNutritionReading.of(contentWith({ mealPlan }))?.phaseExtras;
+  }
+
+  it("reads an extra like a meal, under its phase", () => {
+    // act
+    const extras = extrasRead([SNACK]);
+
+    // assert
+    expect(extras).toEqual({
+      ...NO_EXTRAS,
+      luteal: [
+        {
+          id: "extra-snack",
+          name: "Extra snack",
+          time: "21:00",
+          calories: 48,
+          items: [
+            {
+              kind: "food",
+              name: "Apple",
+              icon: "fruit",
+              grams: 92,
+              calories: 48,
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("lists a phase's extras in time order and leaves out one without items", () => {
+    // act
+    const extras = extrasRead([
+      SNACK,
+      { ...SNACK, id: "extra-empty", time: "16:00", items: [] },
+      { ...SNACK, id: "extra-early", time: "07:00" },
+    ]);
+
+    // assert
+    expect(extras?.luteal.map(({ id }) => id)).toEqual([
+      "extra-early",
+      "extra-snack",
+    ]);
+  });
+
+  it("reads four empty lists for a version without extras", () => {
+    // arrange
+    const mealPlan = threeMealsHolding([
+      { day: "mon", mealId: "lunch", items: [APPLE] },
+    ]);
+
+    // act
+    const reading = VersionNutritionReading.of(contentWith({ mealPlan }));
+
+    // assert
+    expect(reading?.phaseExtras).toEqual(NO_EXTRAS);
+  });
+});
+
 describe("VersionNutritionReading cycle and phase calorie changes", () => {
   const calorieChanges = {
     menstrual: -100,
@@ -422,6 +500,7 @@ describe("VersionNutritionReading of a version with one part only", () => {
       phaseCalorieChanges: NO_CALORIE_CHANGES,
       cycle: null,
       mealWeek: NO_MEALS,
+      phaseExtras: NO_EXTRAS,
       notes: "",
     });
   });
@@ -439,6 +518,7 @@ describe("VersionNutritionReading of a version with one part only", () => {
       phaseCalorieChanges: NO_CALORIE_CHANGES,
       cycle: null,
       mealWeek: NO_MEALS,
+      phaseExtras: NO_EXTRAS,
       notes: "Drink water with every meal.",
     });
   });

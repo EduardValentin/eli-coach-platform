@@ -25,6 +25,7 @@ import {
   type PlayableExercise,
 } from "~integration-test-config/exercise-library-journey";
 import { NotificationsJourney } from "~integration-test-config/notifications-journey";
+import { pageDataIn } from "~integration-test-config/page-data";
 import {
   CLIENT_SESSION,
   COACH_SESSION,
@@ -53,10 +54,13 @@ import {
   exerciseRow,
   filledPlan,
   intervalsSegment,
+  lutealExtraOf,
   NO_TEXTS,
+  placedFoodOf,
   planBlock,
   PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
+  programPage,
   programPlan,
   sessionOnTuesday,
   SIGNED_OUT,
@@ -131,6 +135,8 @@ const LONDON = "Europe/London";
 const READY_SUBJECT = "Your program is ready";
 
 const PROGRAM_PUBLISHED = "program.published";
+
+const PROGRAM_PAGE_ROUTE = "/pages/client-program/client-program";
 
 const PROGRAM_PAGE_URL = "https://localhost:3000/client/program";
 
@@ -642,6 +648,55 @@ describe("publishing a client's program, and discarding its draft", () => {
       expect(response.status).toBe(200);
       expect(await programs.publicationRowsOf(clientId)).toEqual([
         expect.objectContaining({ number: 1, status: "published" }),
+      ]);
+    });
+
+    it("publishes a luteal extra, which the coach's program page reads with the version's nutrition", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const { mealPlan, oats } = await programs.mealPlanFilledFromLibrary();
+      const extra = lutealExtraOf([placedFoodOf(oats)]);
+      const clientId = await clientWithDraft({
+        ...filledPlan(squat.id),
+        nutrition: { mealPlan: { ...mealPlan, phaseExtras: [extra] } },
+      });
+
+      // act
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
+
+      // assert
+      const { nutrition } = await pageDataIn<{ nutrition?: unknown }>(
+        await rig.requestAs(COACH_SESSION, `${programPage(clientId)}.data`),
+        PROGRAM_PAGE_ROUTE,
+      );
+      expect(nutrition).toMatchObject([
+        {
+          versionNumber: 1,
+          nutrition: {
+            phaseExtras: {
+              menstrual: [],
+              follicular: [],
+              ovulatory: [],
+              luteal: [
+                {
+                  id: extra.id,
+                  name: "Extra snack",
+                  time: "21:00",
+                  calories: 156,
+                  items: [
+                    {
+                      kind: "food",
+                      name: "Oats",
+                      icon: "grain",
+                      grams: 40,
+                      calories: 156,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
       ]);
     });
 

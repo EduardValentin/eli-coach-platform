@@ -56,6 +56,7 @@ import {
   beginnerPlanWith,
   clientSessionOf,
   exerciseRow,
+  lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
   ownFormulaTargets,
@@ -510,9 +511,9 @@ describe("her Program page", () => {
   });
 
   describe("the nutrition of her versions", () => {
-    it("serves her targets, her filled meals with their calories and her notes", async () => {
+    it("serves her targets, her filled meals and phase extras with their calories, and her notes", async () => {
       // arrange
-      await publishedClientWithNutrition();
+      const { extra } = await publishedClientWithNutrition();
 
       // act
       const { nutrition } = await ownProgramOf(ANA_CLIENT);
@@ -564,6 +565,28 @@ describe("her Program page", () => {
               fri: [],
               sat: [],
               sun: [],
+            },
+            phaseExtras: {
+              menstrual: [],
+              follicular: [],
+              ovulatory: [],
+              luteal: [
+                {
+                  id: extra.id,
+                  name: "Extra snack",
+                  time: "21:00",
+                  calories: 156,
+                  items: [
+                    {
+                      kind: "food",
+                      name: "Oats",
+                      icon: "grain",
+                      grams: 40,
+                      calories: 156,
+                    },
+                  ],
+                },
+              ],
             },
             notes: "Eat protein at every meal.",
           },
@@ -1179,10 +1202,11 @@ async function publishedClient(
   return clientId;
 }
 
-/** Ana's version 1 published with targets worked out by an own formula, a filled Monday breakfast and nutrition notes. */
+/** Ana's version 1 published with targets worked out by an own formula, a filled Monday breakfast, a luteal extra and nutrition notes. */
 async function publishedClientWithNutrition() {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
-  const { banana, mealPlan } = await programs.mealPlanFilledFromLibrary();
+  const { banana, oats, mealPlan } = await programs.mealPlanFilledFromLibrary();
+  const extra = lutealExtraOf([placedFoodOf(oats)]);
   const formula = await programs.createdOwnFormula(
     COACH_SESSION,
     STRENGTH_CLIENTS_FORMULA,
@@ -1190,11 +1214,14 @@ async function publishedClientWithNutrition() {
   const content = {
     ...planWith("block", squat.id),
     nutritionNotes: "Eat protein at every meal.",
-    nutrition: { dailyTargets: ownFormulaTargets(formula.id), mealPlan },
+    nutrition: {
+      dailyTargets: ownFormulaTargets(formula.id),
+      mealPlan: { ...mealPlan, phaseExtras: [extra] },
+    },
   };
   const clientId = await publishedClient(ANA_CLIENT, content);
 
-  return { clientId, content, banana };
+  return { clientId, content, banana, extra };
 }
 
 function openOwnProgramData(session: AccountSession): Promise<Response> {

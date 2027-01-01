@@ -50,6 +50,7 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
   NO_TEXTS,
@@ -2434,16 +2435,6 @@ async function saveNutrition(
     language: "en",
     updatedAt: updatedAt.toISOString(),
   });
-}
-
-function lutealExtraOf(items: ReturnType<typeof placedFoodOf>[]) {
-  return {
-    id: randomUUID(),
-    phase: "luteal",
-    name: "Extra snack",
-    time: "21:00",
-    items,
-  };
 }
 
 type StoredPorridge = Awaited<ReturnType<typeof porridgeStoredBy>>;
