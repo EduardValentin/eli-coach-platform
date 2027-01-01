@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { RecipeMacros } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
-import {
-  DailyTargetsCalculation,
-  type DailyTargets,
-  type FilledMeal,
-  type FoodValuesPer100g,
-  type MealPlan,
-  type PlacedFood,
-  type PlacedRecipe,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
+import type {
+  FilledMeal,
+  FoodValuesPer100g,
+  MealPlan,
+  PlacedFood,
+  PlacedRecipe,
+} from "./meal-filling";
 import { MealTotals, readDay } from "./meal-totals";
 
 const CHICKEN = { kcal: 120, protein: 22.5, carb: 0, fat: 2.6 };

@@ -17,10 +17,13 @@ import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/p
 import {
   DailyTargetsCalculation,
   MealFilling,
+  MealTotals,
+  readDay,
   WEEKDAY_LABELS,
   WEEKDAYS,
   weekdayAbbreviation,
   type DailyTargets,
+  type DayReading,
   type Macro,
   type Meal,
   type MealPlan,
@@ -29,7 +32,6 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CopyWording } from "./copy-wording";
-import { MealTotals, readDay, type DayReading } from "./meal-totals";
 import { formatCalories } from "./target-figures";
 
 const WEEK_MIN_WIDTH_CLASS =

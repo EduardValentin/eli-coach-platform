@@ -1,13 +1,10 @@
-import { RecipeMacros } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import {
   DailyTargetsCalculation,
-  MealFilling,
   type DailyTargets,
   type Macro,
-  type MealPlan,
-  type PlacedItem,
-  type Weekday,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+} from "./daily-targets";
+import { MealFilling, type MealPlan, type PlacedItem } from "./meal-filling";
+import type { Weekday } from "./vocabulary";
 
 export type Macros = {
   kcal: number;
@@ -34,10 +31,20 @@ export class MealTotals {
   static ofItem(item: PlacedItem): Macros {
     const ingredients = item.kind === "food" ? [item] : item.ingredients;
 
-    return RecipeMacros.of(
-      ingredients,
-      ingredients.map(({ foodId, per100g }) => ({ id: foodId, ...per100g })),
-    ).toSnapshot();
+    return MealTotals.rounded(
+      MealTotals.sumOf(
+        ingredients.map(({ grams, per100g }) => {
+          const factor = grams / 100;
+
+          return {
+            kcal: per100g.kcal * factor,
+            protein: per100g.protein * factor,
+            carb: per100g.carb * factor,
+            fat: per100g.fat * factor,
+          };
+        }),
+      ),
+    );
   }
 
   static ofMeal(items: readonly PlacedItem[]): Macros {
@@ -62,6 +69,15 @@ export class MealTotals {
       }),
       NOTHING,
     );
+  }
+
+  private static rounded({ kcal, protein, carb, fat }: Macros): Macros {
+    return {
+      kcal: Math.round(kcal),
+      protein: Math.round(protein),
+      carb: Math.round(carb),
+      fat: Math.round(fat),
+    };
   }
 }
 

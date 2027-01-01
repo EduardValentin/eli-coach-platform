@@ -25,9 +25,11 @@ import {
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import {
   MealFilling,
+  MealTotals,
   MOST_ITEMS_IN_A_MEAL,
   WEEKDAY_LABELS,
   type DailyTargets,
+  type Macros,
   type Meal,
   type MealPlan,
   type MealSlot,
@@ -59,7 +61,6 @@ import {
   type Announce,
 } from "./editor-announcer";
 import { MealPicker } from "./meal-picker";
-import { MealTotals, type Macros } from "./meal-totals";
 import {
   GRAMS_PROBLEM,
   parseGrams,
