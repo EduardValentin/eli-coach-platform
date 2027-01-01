@@ -2,11 +2,16 @@ import { Tabs, TabsList, TabsTrigger } from "~/shared/design-system/tabs";
 
 import type { ProgramView } from "./week-selection";
 
+export const VIEW_LABELS: Record<ProgramView, string> = {
+  training: "Training",
+  nutrition: "Nutrition",
+};
+
 type ViewSwitchProps = {
   view: ProgramView;
   onChoose: (view: ProgramView) => void;
-  /** The element that shows the chosen view, which sits outside the switch. */
-  controls: string;
+  /** The element that shows the chosen view, outside the switch; undefined while that element is empty. */
+  controls: string | undefined;
 };
 
 export function ViewSwitch({ view, onChoose, controls }: ViewSwitchProps) {
@@ -18,10 +23,10 @@ export function ViewSwitch({ view, onChoose, controls }: ViewSwitchProps) {
     >
       <TabsList aria-label="View">
         <TabsTrigger aria-controls={controls} value="training">
-          Training
+          {VIEW_LABELS.training}
         </TabsTrigger>
         <TabsTrigger aria-controls={controls} value="nutrition">
-          Nutrition
+          {VIEW_LABELS.nutrition}
         </TabsTrigger>
       </TabsList>
     </Tabs>

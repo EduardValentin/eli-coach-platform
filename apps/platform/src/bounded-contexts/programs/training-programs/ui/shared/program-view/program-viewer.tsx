@@ -30,12 +30,13 @@ import { LifestyleTexts } from "./lifestyle-texts";
 import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
 import {
   hasNutrition,
+  isNotesOnly,
   nutritionOn,
   planStatusText,
   type ProgramReading,
 } from "./program-reading";
 import { programTextPlacement } from "./program-text-placement";
-import { ViewSwitch } from "./view-switch";
+import { VIEW_LABELS, ViewSwitch } from "./view-switch";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
@@ -121,6 +122,15 @@ export function ProgramViewer({
   const offersNutrition = hasNutrition(reading);
   const shownView = offersNutrition ? selection.view : "training";
   const dayNutrition = nutritionOn(reading, shownDay.date);
+  const isDayEmpty =
+    shownView === "nutrition" &&
+    week.isWritten &&
+    dayNutrition !== null &&
+    isNotesOnly(dayNutrition);
+  const unwrittenViewPanel =
+    offersNutrition && !week.isWritten
+      ? { role: "tabpanel", "aria-label": VIEW_LABELS[shownView] }
+      : {};
   const notes =
     shownView === "nutrition" && week.isWritten && dayNutrition?.notes ? (
       <CoachNotesCard notes={dayNutrition.notes} />
@@ -163,7 +173,7 @@ export function ProgramViewer({
             <div className="@container grid grid-cols-1 gap-4">
               {offersNutrition && (
                 <ViewSwitch
-                  controls={dayId}
+                  controls={isDayEmpty ? undefined : dayId}
                   onChoose={(view) => selection.choose({ view })}
                   view={shownView}
                 />
@@ -205,7 +215,11 @@ export function ProgramViewer({
             </div>
             <div className="@container">
               <div className="grid grid-cols-1 gap-4">
-                <div className="has-[>:empty]:hidden" id={dayId}>
+                <div
+                  className="has-[>:empty]:hidden"
+                  id={dayId}
+                  {...unwrittenViewPanel}
+                >
                   {week.isWritten ? (
                     <TabsContent value={shownDay.weekday}>
                       {shownView === "nutrition" ? (

@@ -13,7 +13,6 @@ import {
 import {
   CycleEstimate,
   DayNutritionReading,
-  WEEKDAYS,
   type CyclePhase,
   type DayTargets,
   type NutritionItem,
@@ -31,6 +30,7 @@ import {
   mealsHeading,
   targetsHeading,
 } from "./nutrition-wording";
+import { isNotesOnly } from "./program-reading";
 import type { DatedWeekDay } from "./week-view";
 
 const ICON_TINT_CLASS: Record<ReturnType<typeof foodTintOf>, string> = {
@@ -39,13 +39,6 @@ const ICON_TINT_CLASS: Record<ReturnType<typeof foodTintOf>, string> = {
 };
 
 const CYCLE_ESTIMATE = new CycleEstimate();
-
-function isNotesOnly({ targets, mealWeek }: VersionNutrition): boolean {
-  return (
-    targets === null &&
-    WEEKDAYS.every((weekday) => mealWeek[weekday].length === 0)
-  );
-}
 
 function PhaseName({ phase }: { phase: CyclePhase }) {
   return (

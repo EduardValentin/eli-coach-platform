@@ -1,6 +1,7 @@
 import {
   PlanCalendar,
   VersionOnDay,
+  WEEKDAYS,
   type CalendarDay,
   type ClientLevel,
   type GuideTexts,
@@ -117,6 +118,13 @@ export function hasNutrition({
   nutritionByVersion,
 }: ProgramReading): boolean {
   return nutritionByVersion.has(plan.versionNumber);
+}
+
+export function isNotesOnly({ targets, mealWeek }: VersionNutrition): boolean {
+  return (
+    targets === null &&
+    WEEKDAYS.every((weekday) => mealWeek[weekday].length === 0)
+  );
 }
 
 /** "Ended 18 February" after the plan, "Starts 4 December" before it, nothing while she is in it. */

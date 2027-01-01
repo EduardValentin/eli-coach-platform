@@ -181,6 +181,12 @@ function comesBefore(first: Element, second: Element): boolean {
   );
 }
 
+function viewTabs(): HTMLElement[] {
+  return within(screen.getByRole("tablist", { name: "View" })).getAllByRole(
+    "tab",
+  );
+}
+
 beforeEach(() => {
   document.head.append(ONE_COLUMN);
   Element.prototype.scrollIntoView = () => {};
@@ -353,6 +359,41 @@ describe("the version a day is read from", () => {
     );
     expect(within(dayPanel()).queryByRole("heading")).toBeNull();
     expect(screen.queryByText("Coach's notes")).toBeNull();
+  });
+});
+
+describe("the view tabs", () => {
+  it("control a panel named after the chosen view in a week that is not written yet", async () => {
+    const user = userEvent.setup();
+    renderNutrition(TARGETS, { week: 11 });
+
+    const panel = screen.getByRole("tabpanel", { name: "Nutrition" });
+    expect(panel).toHaveTextContent("This block isn't written yet");
+    for (const tab of viewTabs()) {
+      expect(tab).toHaveAttribute("aria-controls", panel.id);
+    }
+
+    await user.click(screen.getByRole("tab", { name: "Training" }));
+
+    expect(screen.getByRole("tabpanel", { name: "Training" })).toBe(panel);
+  });
+
+  it("point at no panel while the day has only the coach's notes", async () => {
+    const user = userEvent.setup();
+    renderNutrition(notesOnlyNutrition(NOTES));
+
+    for (const tab of viewTabs()) {
+      expect(tab).not.toHaveAttribute("aria-controls");
+    }
+
+    await user.click(screen.getByRole("tab", { name: "Training" }));
+
+    for (const tab of viewTabs()) {
+      const controlled = document.getElementById(
+        tab.getAttribute("aria-controls") ?? "",
+      );
+      expect(controlled).toContainElement(dayPanel());
+    }
   });
 });
 

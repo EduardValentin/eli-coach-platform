@@ -35,7 +35,13 @@ type PublishedOwnProgram = Extract<OwnProgramView, { state: "published" }>;
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const NUTRITION_OF_VERSION_ONE = {
   versionNumber: 1,
-  nutrition: notesOnlyNutrition("Eat well."),
+  nutrition: {
+    ...notesOnlyNutrition("Eat well."),
+    targets: {
+      dailyCalories: 2140,
+      macroShares: { protein: 30, carbs: 40, fat: 30 },
+    },
+  },
 };
 const SQUAT_VIDEO = ownExerciseVideoPath("squat", "video-1");
 
@@ -407,13 +413,9 @@ describe("the switch between Training and Nutrition", () => {
         .map((tab) =>
           document.getElementById(tab.getAttribute("aria-controls") ?? ""),
         );
-      const shown =
-        screen.queryByRole("tabpanel") ??
-        screen.getByText("This block isn't written yet");
       expect(new Set(ids).size).toBe(ids.length);
-      expect(controlled[0]).toContainElement(shown);
+      expect(controlled[0]).toContainElement(screen.getByRole("tabpanel"));
       expect(controlled[1]).toBe(controlled[0]);
-      expect(screen.queryAllByRole("tabpanel").length).toBeLessThanOrEqual(1);
     },
   );
 
