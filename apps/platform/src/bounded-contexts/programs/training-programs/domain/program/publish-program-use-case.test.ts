@@ -320,6 +320,7 @@ function publish({
   const writes: DraftWrite[] = [];
   const paidPeriodsStarted: PaidPeriodStart[] = [];
   const publicationsReported: PublishedWithWarnings[] = [];
+  const uncountedWarnings: unknown[] = [];
   const clientsAskedAbout: string[] = [];
   const foodsAskedAbout: FoodAllergensQuestion[] = [];
   const zonedDaysAdapter = new FixedOffsetZonedDaysAdapter();
@@ -386,6 +387,9 @@ function publish({
       programPublished: (publication) => {
         publicationsReported.push(publication);
       },
+      publicationWarningsNotCounted: (incident) => {
+        uncountedWarnings.push(incident);
+      },
     },
   });
 
@@ -395,6 +399,7 @@ function publish({
     zonedDaysAdapter,
     paidPeriodsStarted,
     publicationsReported,
+    uncountedWarnings,
     clientsAskedAbout,
     foodsAskedAbout,
   };
@@ -957,12 +962,13 @@ describe("PublishProgramUseCase", () => {
     },
   );
 
-  it("stays published and reports nothing when the allergens cannot be read", async () => {
+  it("stays published and reports only that its warnings were not counted when the allergens cannot be read", async () => {
     // arrange
     const failure = new Error("library down");
-    const { publishProgramUseCase, publicationsReported } = publish({
-      foodAllergens: () => Promise.reject(failure),
-    });
+    const { publishProgramUseCase, publicationsReported, uncountedWarnings } =
+      publish({
+        foodAllergens: () => Promise.reject(failure),
+      });
 
     // act
     const result = await publishProgramUseCase.execute(COMMAND);
@@ -970,5 +976,8 @@ describe("PublishProgramUseCase", () => {
     // assert
     expect(result).toMatchObject({ status: "published" });
     expect(publicationsReported).toEqual([]);
+    expect(uncountedWarnings).toEqual([
+      { clientId: CLIENT_ID, versionNumber: 1, error: failure },
+    ]);
   });
 });

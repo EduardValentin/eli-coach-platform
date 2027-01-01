@@ -36,6 +36,9 @@ export interface ProgramIncidentsPort {
   programPublicationEmailFailed(incident: ProgramPublicationIncident): void;
   programPublicationBellFailed(incident: ProgramPublicationIncident): void;
   programPublished(publication: PublishedWithWarnings): void;
+  publicationWarningsNotCounted(
+    incident: ClientFailure & { versionNumber: number },
+  ): void;
   draftSaved(draft: SavedDraft): void;
   draftSaveRefused(refusal: DraftSaveRefusal): void;
   ownFormulaSaved(incident: { formulaId: string }): void;

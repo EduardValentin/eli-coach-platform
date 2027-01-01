@@ -61,7 +61,10 @@ type PublishProgramUseCaseOptions = {
   clientAllergensPort: ClientAllergensPort;
   foodAllergensPort: FoodAllergensPort;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listFor">;
-  programIncidentsPort: Pick<ProgramIncidentsPort, "programPublished">;
+  programIncidentsPort: Pick<
+    ProgramIncidentsPort,
+    "programPublished" | "publicationWarningsNotCounted"
+  >;
 };
 
 type PublishedContent = {
@@ -173,16 +176,23 @@ export class PublishProgramUseCase {
 
   /** The publication stands whether or not its warnings could be read. */
   private async reportPublication(published: PublishedContent): Promise<void> {
+    const { programIncidentsPort } = this.options;
+    const { clientId, versionNumber } = published;
+
     try {
       const warnings = await this.warningsOf(published);
 
-      this.options.programIncidentsPort.programPublished({
-        clientId: published.clientId,
-        versionNumber: published.versionNumber,
+      programIncidentsPort.programPublished({
+        clientId,
+        versionNumber,
         warningCounts: this.countsByCode(warnings),
       });
-    } catch {
-      return;
+    } catch (error) {
+      programIncidentsPort.publicationWarningsNotCounted({
+        clientId,
+        versionNumber,
+        error,
+      });
     }
   }
 

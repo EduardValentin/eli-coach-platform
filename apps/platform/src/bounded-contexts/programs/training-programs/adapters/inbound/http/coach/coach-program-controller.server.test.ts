@@ -2076,6 +2076,7 @@ function createController(
       programPublicationEmailFailed: vi.fn(),
       programPublicationBellFailed: vi.fn(),
       programPublished: vi.fn(),
+      publicationWarningsNotCounted: vi.fn(),
       draftSaved,
       draftSaveRefused,
       ownFormulaSaved: vi.fn(),
