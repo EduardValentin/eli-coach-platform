@@ -1,0 +1,78 @@
+import { type CalendarDay } from "./calendar-day";
+import {
+  CYCLE_PHASES,
+  type CyclePhase,
+  type CyclePhasePort,
+} from "./cycle-phase-port";
+import { CyclePhaseTargeting } from "./cycle-phase-targets";
+import { DailyTargetsCalculation } from "./daily-targets";
+import { type NutritionMeal, type VersionNutrition } from "./version-nutrition";
+
+export type DayTargets = {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+export type DayNutrition = {
+  targets: DayTargets | null;
+  phase: CyclePhase | null;
+  meals: NutritionMeal[];
+};
+
+/** The one place that works out a day of a version's nutrition, from the date and the cycle phase on it. */
+export class DayNutritionReading {
+  static on(
+    nutrition: VersionNutrition,
+    day: CalendarDay,
+    cyclePhasePort: CyclePhasePort,
+  ): DayNutrition {
+    const phase = DayNutritionReading.phaseOn(nutrition, day, cyclePhasePort);
+
+    return {
+      targets: DayNutritionReading.targetsIn(nutrition, phase),
+      phase,
+      meals: nutrition.mealWeek[day.weekday()],
+    };
+  }
+
+  /** Null unless the day's targets depend on the phase: a version with targets, a known cycle and some calorie change. */
+  private static phaseOn(
+    { targets, cycle, phaseCalorieChanges }: VersionNutrition,
+    day: CalendarDay,
+    cyclePhasePort: CyclePhasePort,
+  ): CyclePhase | null {
+    const targetsFollowPhase =
+      targets !== null &&
+      cycle !== null &&
+      CYCLE_PHASES.some((phase) => phaseCalorieChanges[phase] !== 0);
+
+    return targetsFollowPhase
+      ? (cyclePhasePort.cycleDayOn(cycle, day)?.phase ?? null)
+      : null;
+  }
+
+  private static targetsIn(
+    { targets, phaseCalorieChanges }: VersionNutrition,
+    phase: CyclePhase | null,
+  ): DayTargets | null {
+    if (targets === null) {
+      return null;
+    }
+    const { dailyCalories, macroShares } = targets;
+    const changed =
+      phase === null
+        ? null
+        : CyclePhaseTargeting.caloriesWith(
+            dailyCalories,
+            phaseCalorieChanges[phase],
+          );
+    const calories = changed ?? dailyCalories;
+
+    return {
+      calories,
+      ...DailyTargetsCalculation.gramsAt(calories, macroShares),
+    };
+  }
+}

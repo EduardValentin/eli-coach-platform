@@ -18,13 +18,13 @@ import {
   type FormulaVersion,
   type MissingFact,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { FormulaSelect } from "./formula-select";
 import { InfoNote } from "./info-note";
 import { OptionSelect } from "./option-select";
 import { useRowTextField } from "./row-text-field";
 import {
-  formatCalories,
   formatPercent,
   parseAdjustment,
   parseCalories,

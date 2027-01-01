@@ -16,15 +16,15 @@ import {
   calendarDayOf,
   dayMonthText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { CyclePhaseDot } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/cycle-phase-dot";
+import {
+  CYCLE_PHASE_LABELS,
+  formatCalories,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { CycleDetailsDialog } from "./cycle-details-dialog";
-import { CYCLE_PHASE_LABELS } from "./cycle-phase-labels";
 import { useRowTextField } from "./row-text-field";
-import {
-  formatCalorieChange,
-  formatCalories,
-  parseCalorieChange,
-} from "./target-figures";
+import { formatCalorieChange, parseCalorieChange } from "./target-figures";
 import { UnknownFigure } from "./unknown-figure";
 
 type CyclePhasesCardProps = {
@@ -38,13 +38,6 @@ type CyclePhasesCardProps = {
 const WHOLE_PROBLEM =
   "Enter whole calories to add or remove, such as 150 or -150.";
 const RANGE_PROBLEM = "Enter a number that gives this phase 1 to 9,999 kcal.";
-
-const PHASE_FILL_CLASS: Record<CyclePhase, string> = {
-  menstrual: "bg-cycle-menstrual",
-  follicular: "bg-cycle-follicular",
-  ovulatory: "bg-cycle-ovulatory",
-  luteal: "bg-cycle-luteal",
-};
 
 function lastPeriodText(lastPeriodStart: string): string {
   const day = calendarDayOf(lastPeriodStart, "UTC");
@@ -126,13 +119,7 @@ function PhaseTarget({
         className="absolute inset-y-0 -left-6 hidden border-l border-border-default @min-[36rem]:group-even/phase:block @min-[60rem]:group-not-first/phase:block"
       />
       <p className="flex items-center gap-2 text-base font-semibold text-text-primary">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "size-2.5 shrink-0 rounded-full",
-            PHASE_FILL_CLASS[phase],
-          )}
-        />
+        <CyclePhaseDot phase={phase} />
         {label}
       </p>
       <div className="mt-4 flex items-center justify-between gap-2">

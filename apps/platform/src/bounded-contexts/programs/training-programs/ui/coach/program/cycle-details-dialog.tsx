@@ -19,8 +19,8 @@ import {
   calendarDayOf,
   longDayMonthText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { CYCLE_PHASE_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
-import { CYCLE_PHASE_LABELS } from "./cycle-phase-labels";
 import { UnknownFigure } from "./unknown-figure";
 
 type CycleDetailsDialogProps = {

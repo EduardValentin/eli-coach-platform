@@ -1,6 +1,5 @@
 import type { OwnFormulaNumbers } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-
-import { formatCalories } from "./target-figures";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 /** A comma before exactly three digits could part thousands, so it is not read as a decimal mark. */
 const NUMBER_PATTERN = /^[-−]?\d+(?:\.\d+|,(?!\d{3}$)\d+)?$/;

@@ -28,6 +28,11 @@ export {
   type PublishedCycle,
 } from "./cycle-phase-targets";
 export {
+  DayNutritionReading,
+  type DayNutrition,
+  type DayTargets,
+} from "./day-nutrition";
+export {
   ACTIVITY_FACTORS,
   ACTIVITY_LEVELS,
   DailyTargetsCalculation,
@@ -154,6 +159,7 @@ export {
   type MealPlan,
 } from "./meal-plan";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
+export { MealTotals, type Macros } from "./meal-totals";
 export {
   type NutritionUsagePort,
   type VersionNutritionUsage,
@@ -390,6 +396,13 @@ export {
   type VersionStatus,
   type Weekday,
 } from "./vocabulary";
+export {
+  VersionNutritionReading,
+  type NutritionItem,
+  type NutritionMeal,
+  type VersionNutrition,
+} from "./version-nutrition";
+export { VersionOnDay, type VersionPublishDay } from "./version-on-day";
 export { WeekEditing } from "./week-editing";
 export { WeightSteps } from "./weight-steps";
 export {

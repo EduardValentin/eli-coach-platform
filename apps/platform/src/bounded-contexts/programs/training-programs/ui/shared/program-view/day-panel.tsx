@@ -10,7 +10,7 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { DAY_GUTTER_CLASS } from "./day-layout";
+import { DAY_GUTTER_CLASS, DAY_TITLE_CLASS } from "./day-layout";
 import { EffortKey } from "./effort-key";
 import type { PlacedTexts } from "./program-text-placement";
 import { SegmentBlock, SegmentList } from "./segment-block";
@@ -169,7 +169,10 @@ function DayHeader({ day, aids }: DayHeaderProps) {
       </p>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3
-          className="min-w-0 font-heading text-[1.375rem]/7 tracking-tight wrap-anywhere text-text-primary @md:text-[1.75rem]/9"
+          className={cn(
+            DAY_TITLE_CLASS,
+            "min-w-0 wrap-anywhere @md:text-[1.75rem]/9",
+          )}
           id={dayHeadingId(day.weekday)}
         >
           {dayPlanName(day.plan)}

@@ -174,6 +174,19 @@ export class DailyTargetsCalculation {
     };
   }
 
+  static gramsAt(calories: number, shares: MacroShares): Record<Macro, number> {
+    const gramsOf = (macro: Macro) =>
+      DailyTargetsCalculation.rounded(
+        (calories * shares[macro]) / 100 / KCAL_PER_GRAM[macro],
+      );
+
+    return {
+      protein: gramsOf("protein"),
+      carbs: gramsOf("carbs"),
+      fat: gramsOf("fat"),
+    };
+  }
+
   static missingFactsOf(facts: TargetFacts): MissingFact[] {
     const missing: MissingFact[] = [];
 
@@ -395,9 +408,9 @@ export class DailyTargetsCalculation {
       return { grams: null, gramsPerKg: null };
     }
 
-    const grams = DailyTargetsCalculation.rounded(
-      (dailyCalories * macroShares[macro]) / 100 / KCAL_PER_GRAM[macro],
-    );
+    const grams = DailyTargetsCalculation.gramsAt(dailyCalories, macroShares)[
+      macro
+    ];
 
     return {
       grams,
