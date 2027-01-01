@@ -295,4 +295,34 @@ describe("ProgramIncidentsAdapter", () => {
       ]);
     },
   );
+
+  it("logs a publication by client and version with its warning counts only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    programIncidentsAdapter.programPublished({
+      clientId: "client-1",
+      versionNumber: 2,
+      warningCounts: { "empty-meals": 1, "allergen-in-food": 2 },
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toEqual([
+      [
+        "Program published.",
+        {
+          clientId: "client-1",
+          versionNumber: 2,
+          eventCategory: "program_published",
+          warningCounts: { "empty-meals": 1, "allergen-in-food": 2 },
+        },
+      ],
+    ]);
+  });
 });

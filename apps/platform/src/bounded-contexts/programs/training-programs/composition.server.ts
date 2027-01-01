@@ -142,6 +142,14 @@ export function composeTrainingProgramsFeature(
   const placeableNutritionPort = new NutritionLibraryPlaceableNutritionAdapter(
     handles.placeableNutritionFacade,
   );
+  const allergenReads = {
+    clientAllergensPort: new ClientsClientAllergensAdapter(
+      handles.clientCoachingFacade,
+    ),
+    foodAllergensPort: new NutritionLibraryFoodAllergensAdapter(
+      handles.placeableNutritionFacade,
+    ),
+  };
   const nutritionUsagePort = new NutritionLibraryNutritionUsageAdapter(
     handles.nutritionUsageFacade,
   );
@@ -243,12 +251,7 @@ export function composeTrainingProgramsFeature(
           clientLookupFacade: handles.clientLookupFacade,
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
-        clientAllergensPort: new ClientsClientAllergensAdapter(
-          handles.clientCoachingFacade,
-        ),
-        foodAllergensPort: new NutritionLibraryFoodAllergensAdapter(
-          handles.placeableNutritionFacade,
-        ),
+        ...allergenReads,
         clientCyclePort,
         clientTimeZonePort: new ClientsClientTimeZoneAdapter(
           handles.clientLookupFacade,
@@ -273,6 +276,9 @@ export function composeTrainingProgramsFeature(
         paidCoachingPort,
         zonedDaysPort,
         clockPort: handles.clockPort,
+        ...allergenReads,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        programIncidentsPort,
       }),
       discardProgramDraftUseCase: new DiscardProgramDraftUseCase({
         ...programReads,

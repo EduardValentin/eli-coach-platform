@@ -57,6 +57,19 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
     );
   }
 
+  programPublished({
+    clientId,
+    versionNumber,
+    warningCounts,
+  }: Parameters<ProgramIncidentsPort["programPublished"]>[0]) {
+    this.loggerPort.info("Program published.", {
+      clientId,
+      versionNumber,
+      eventCategory: "program_published",
+      warningCounts,
+    });
+  }
+
   draftSaved({
     clientId,
     versionNumber,

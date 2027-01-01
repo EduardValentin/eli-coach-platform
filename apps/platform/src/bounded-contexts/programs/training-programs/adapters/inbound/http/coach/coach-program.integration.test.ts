@@ -18,6 +18,7 @@ import {
   ClientOnboardingJourney,
   REGULAR_LAST_PERIOD_START,
   regularSubmission,
+  submissionReportingAllergies,
   type OnboardingSubmission,
 } from "~integration-test-config/client-onboarding-journey";
 import {
@@ -2429,18 +2430,10 @@ function fullWeekOf({ oats, porridge }: StoredPorridge) {
 }
 
 async function clientAllergicToSesameAndKiwi(): Promise<string> {
-  const submission = regularSubmission();
-  const clientId = await programs.approvedClient(ANA_CLIENT, {
-    ...submission,
-    answers: {
-      ...submission.answers,
-      "nutrition-lifestyle": {
-        ...submission.answers["nutrition-lifestyle"],
-        allergiesOrIntolerances: "Yes",
-        allergiesOrIntolerancesList: ["Sesame", "kiwi"],
-      },
-    },
-  });
+  const clientId = await programs.approvedClient(
+    ANA_CLIENT,
+    submissionReportingAllergies(["Sesame", "kiwi"]),
+  );
   await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
 
   return clientId;

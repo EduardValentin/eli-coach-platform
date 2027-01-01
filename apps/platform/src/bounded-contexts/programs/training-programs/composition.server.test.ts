@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SessionAccount } from "~/bounded-contexts/access/public/session";
 import type { ClientCoachingDto } from "~/bounded-contexts/clients/public/client-coaching-facade";
 
+import { mapCalendar } from "~/bounded-contexts/programs/training-programs/domain/program/program-content";
 import { programsTable } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
@@ -223,6 +224,51 @@ describe("composeTrainingProgramsFeature", () => {
     expect(handles.clientCoachingFacade.saveEquipment).not.toHaveBeenCalled();
   });
 
+  it("logs a publication's warning counts from her allergens, the coach's foods and her exercises", async () => {
+    // arrange
+    const handles = {
+      ...createHandles(),
+      database: databaseHoldingPublishableDraft(),
+    };
+    const feature = composeTrainingProgramsFeature(handles);
+
+    // act
+    const response = await feature.coachProgramController.publish(
+      coachArgs(
+        new Request(
+          `https://evoa.fit/api/coach/clients/${CLIENT_ID}/program/publication`,
+          {
+            body: JSON.stringify({
+              updatedAt: CREATED_AT.toISOString(),
+              timeZone: "Europe/London",
+            }),
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          },
+        ),
+      ),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(handles.clientCoachingFacade.allergensOf).toHaveBeenCalledWith(
+      CLIENT_ID,
+    );
+    expect(
+      handles.placeableNutritionFacade.allergensOfFoods,
+    ).toHaveBeenCalledWith({ coachAccountId: COACH.id, foodIds: [] });
+    expect(
+      handles.libraryExercisesFacade.listLibraryExercises,
+    ).toHaveBeenCalledWith(COACH.id);
+    expect(handles.loggerPort.info).toHaveBeenCalledWith("Program published.", {
+      clientId: CLIENT_ID,
+      versionNumber: 1,
+      eventCategory: "program_published",
+      warningCounts: { "strength-for-beginner": 1 },
+    });
+  });
+
   it("reports an own formula that could not reach the own formulas table to the logger it is handed", async () => {
     // arrange
     const handles = createHandles();
@@ -395,6 +441,69 @@ function databaseHoldingPublishedProgram(): DatabaseClient {
     transaction: (work: (transaction: unknown) => Promise<unknown>) =>
       work(executor),
   } as unknown as DatabaseClient;
+}
+
+/** Version 1 in draft: one Strength block of rest days, for a beginner. */
+function databaseHoldingPublishableDraft(): DatabaseClient {
+  const version = {
+    programId: PROGRAM_ID,
+    ...snapshotOf(1, "draft", {
+      header: { title: "Plan", focus: "", personalNote: "" },
+      plan: {
+        blocks: [
+          {
+            id: "block-1",
+            originId: "block-1",
+            type: "strength",
+            weeks: 4,
+            trainingDays: 3,
+            calibrationWeek: false,
+            introText: "",
+            clientNote: "",
+            split: { shape: "full-body", name: "", text: "" },
+            targetMinutes: 60,
+            calendar: mapCalendar(() => ({ kind: "rest" })),
+            sessions: [],
+            cardioSessions: [],
+            dailySteps: 6000,
+            missedDayNote: "",
+          },
+        ],
+      },
+      nutritionNotes: "",
+      lifestyleNotes: "",
+    }),
+    updatedAt: CREATED_AT,
+  };
+  const programRow = {
+    id: PROGRAM_ID,
+    clientId: CLIENT_ID,
+    goal: "Build muscle",
+    level: "beginner",
+    language: "en",
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    dayOne: null,
+  };
+  const executor = {
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () =>
+          table === programsTable
+            ? { limit: async () => [programRow] }
+            : { orderBy: async () => [version] },
+      }),
+    }),
+    update: () => ({
+      set: () => ({
+        where: () => ({ returning: async () => [{ number: 1 }] }),
+      }),
+    }),
+    transaction: (work: (transaction: unknown) => Promise<unknown>) =>
+      work(executor),
+  };
+
+  return executor as unknown as DatabaseClient;
 }
 
 function createDatabaseWithoutProgramsThatRefusesWrites(): DatabaseClient {

@@ -2075,6 +2075,7 @@ function createController(
       paidCoachingNotSettled: vi.fn(),
       programPublicationEmailFailed: vi.fn(),
       programPublicationBellFailed: vi.fn(),
+      programPublished: vi.fn(),
       draftSaved,
       draftSaveRefused,
       ownFormulaSaved: vi.fn(),

@@ -1,13 +1,22 @@
 import type { ClockPort } from "../clock-port";
 import type { CalendarDay } from "./calendar-day";
+import type { ClientAllergensPort } from "./client-allergens-port";
 import type { ClientCyclePort } from "./client-cycle-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import type { FoodAllergensPort } from "./food-allergens-port";
+import type { LibraryExercisesPort } from "./library-exercises-port";
+import { NutritionWarnings, type NutritionWarning } from "./nutrition-warnings";
 import type { PaidCoachingPort } from "./paid-coaching-port";
+import { PlacedNutritionIds } from "./placed-nutrition-ids";
 import type { Program, PublishedPlan } from "./program";
+import type { ProgramContent } from "./program-content";
+import type { ProgramIncidentsPort } from "./program-incidents-port";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+import { PublishWarnings, type PublishWarning } from "./publish-warnings";
+import type { ClientLevel } from "./vocabulary";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
 type PublishProgramCommand = {
@@ -49,6 +58,18 @@ type PublishProgramUseCaseOptions = {
   paidCoachingPort: Pick<PaidCoachingPort, "startPaidPeriod">;
   zonedDaysPort: ZonedDaysPort;
   clockPort: ClockPort;
+  clientAllergensPort: ClientAllergensPort;
+  foodAllergensPort: FoodAllergensPort;
+  libraryExercisesPort: Pick<LibraryExercisesPort, "listFor">;
+  programIncidentsPort: Pick<ProgramIncidentsPort, "programPublished">;
+};
+
+type PublishedContent = {
+  clientId: string;
+  coachAccountId: string;
+  level: ClientLevel;
+  versionNumber: number;
+  content: ProgramContent;
 };
 
 type ClientDay = { clientId: string; today: CalendarDay; timeZone: string };
@@ -58,6 +79,7 @@ export class PublishProgramUseCase {
 
   async execute({
     clientId,
+    coachAccountId,
     expectedUpdatedAt,
     timeZone,
   }: PublishProgramCommand): Promise<PublishProgramResult> {
@@ -131,6 +153,13 @@ export class PublishProgramUseCase {
 
     const { dayOne } = this.publishedPlanOf(publishing.program);
     await this.options.paidCoachingPort.startPaidPeriod({ clientId, dayOne });
+    await this.reportPublication({
+      clientId,
+      coachAccountId,
+      level: program.level,
+      versionNumber: draft.versionNumber,
+      content: draft.content,
+    });
 
     return {
       status: "published",
@@ -140,6 +169,63 @@ export class PublishProgramUseCase {
         publishedAt: now,
       },
     };
+  }
+
+  /** The publication stands whether or not its warnings could be read. */
+  private async reportPublication(published: PublishedContent): Promise<void> {
+    try {
+      const warnings = await this.warningsOf(published);
+
+      this.options.programIncidentsPort.programPublished({
+        clientId: published.clientId,
+        versionNumber: published.versionNumber,
+        warningCounts: this.countsByCode(warnings),
+      });
+    } catch {
+      return;
+    }
+  }
+
+  private async warningsOf({
+    clientId,
+    coachAccountId,
+    level,
+    content,
+  }: PublishedContent): Promise<(PublishWarning | NutritionWarning)[]> {
+    const { clientAllergensPort, foodAllergensPort, libraryExercisesPort } =
+      this.options;
+    const clientAllergens = await clientAllergensPort.allergensOf(clientId);
+    const foodAllergens = await foodAllergensPort.allergensOf({
+      coachAccountId,
+      foodIds: PlacedNutritionIds.usedBy(content).foodIds,
+    });
+    const libraryExercises = await libraryExercisesPort.listFor(coachAccountId);
+
+    return [
+      ...PublishWarnings.of(content.plan.blocks, {
+        level,
+        exercisesById: new Map(
+          libraryExercises.map((exercise) => [exercise.id, exercise]),
+        ),
+      }),
+      ...NutritionWarnings.of({
+        mealPlan: content.nutrition?.mealPlan,
+        dailyCalories: content.nutrition?.dailyTargets?.dailyCalories ?? null,
+        clientAllergens,
+        foodAllergens,
+      }),
+    ];
+  }
+
+  private countsByCode(
+    warnings: readonly (PublishWarning | NutritionWarning)[],
+  ): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const { code } of warnings) {
+      counts[code] = (counts[code] ?? 0) + 1;
+    }
+
+    return counts;
   }
 
   private publishedPlanOf(program: Program): PublishedPlan {
