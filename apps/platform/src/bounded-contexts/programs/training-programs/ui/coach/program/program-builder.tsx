@@ -9,6 +9,7 @@ import { PortalBackLink } from "~/shared/design-system/portal";
 import { buttonVariants, SkipLink } from "~/shared/design-system/primitives";
 import { ArrowRight, ListTree, Pencil } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -298,6 +299,40 @@ function bringIntoView(arrival: Arrival, target: HTMLElement) {
   target.scrollIntoView({ behavior: "instant", block: "center" });
 }
 
+type LateFocusOptions = {
+  /** Holds the focus while the awaited place has yet to show. */
+  placeHeading: RefObject<HTMLElement | null>;
+  onMovedOn: () => void;
+};
+
+/** Gives the awaited place the focus once it shows, unless the coach moves the focus elsewhere first. */
+function useLateFocus({
+  placeHeading,
+  onMovedOn,
+}: LateFocusOptions): RefObject<FocusTarget | null> {
+  const awaited = useRef<FocusTarget | null>(null);
+
+  useEffect(() => {
+    const target = awaited.current?.();
+    if (!target) return;
+    awaited.current = null;
+    target.focus();
+  });
+
+  useEffect(() => {
+    const moveOn = ({ target }: FocusEvent) => {
+      if (!awaited.current || target === placeHeading.current) return;
+      awaited.current = null;
+      onMovedOn();
+    };
+    document.addEventListener("focusin", moveOn);
+
+    return () => document.removeEventListener("focusin", moveOn);
+  }, [placeHeading, onMovedOn]);
+
+  return awaited;
+}
+
 /** A panel another part of the app puts beside the draft, in the library's place while it is open. */
 type DraftSidePanel = TopBarSidePanel & {
   onClose: () => void;
@@ -348,6 +383,11 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const publishButton = useRef<HTMLButtonElement>(null);
   const draftActionsButton = useRef<HTMLButtonElement>(null);
   const findingDestination = useRef<FocusTarget | null>(null);
+  const forgetArrival = useCallback(() => setArrival(null), []);
+  const lateDestination = useLateFocus({
+    placeHeading,
+    onMovedOn: forgetArrival,
+  });
   const mealAwaitingList = useRef<MealSlot | null>(null);
   const foodAllergensAwaitList = useRef(false);
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
@@ -545,6 +585,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
 
   function openFinding(target: FindingTarget) {
     findingDestination.current = () => placeHeading.current;
+    lateDestination.current = null;
     mealAwaitingList.current = null;
     foodAllergensAwaitList.current = false;
     setArrival(null);
@@ -588,7 +629,11 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
       });
     }
 
-    return findingDestination.current?.() ?? placeHeading.current;
+    const destination = findingDestination.current?.();
+    if (destination) return destination;
+    lateDestination.current = findingDestination.current;
+
+    return placeHeading.current;
   }
 
   function startAddingBlock() {

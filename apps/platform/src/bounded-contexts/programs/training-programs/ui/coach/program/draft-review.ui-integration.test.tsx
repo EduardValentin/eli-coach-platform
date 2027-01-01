@@ -13,7 +13,12 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterProvider,
+  type LoaderFunction,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -29,6 +34,7 @@ import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   programBuilderPath,
   programDraftSavePath,
+  programTextsPath,
   programPublicationPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
@@ -297,16 +303,41 @@ afterAll(() => {
 });
 
 async function renderBuilder(view: DraftView): Promise<User> {
+  return renderBuilderAt(programBuilderPath(CLIENT_ID), () => view);
+}
+
+/** Opens the builder on its Texts, where leaving them loads the draft again: the section a warning opens shows only once `finishLoading` is called. */
+async function renderTextsLeavingSlowly(view: DraftView) {
+  let finishLoading = () => {};
+  const loaded = new Promise<void>((resolve) => {
+    finishLoading = resolve;
+  });
+  const user = await renderBuilderAt(
+    programTextsPath(CLIENT_ID),
+    async ({ request }) => {
+      if (!request.url.endsWith(programTextsPath(CLIENT_ID))) await loaded;
+
+      return view;
+    },
+  );
+
+  return { user, finishLoading };
+}
+
+async function renderBuilderAt(
+  path: string,
+  loader: LoaderFunction,
+): Promise<User> {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const router = createMemoryRouter(
     [
       {
         Component: ProgramBuilderRoute,
-        loader: () => view,
+        loader,
         path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
       },
     ],
-    { initialEntries: [programBuilderPath(CLIENT_ID)] },
+    { initialEntries: [path] },
   );
   render(
     <>
@@ -1199,6 +1230,95 @@ describe("nutrition in the Review the draft list", () => {
         ).toHaveFocus(),
       );
       expect(railEntry("Meal plan")).toHaveAttribute("aria-current", "true");
+    });
+
+    describe("when the list has closed before the Meal plan shows", () => {
+      it.each([
+        {
+          sentence: TUESDAY_OVER,
+          place: "the day's row header",
+          destination: () => tuesdayHeader(),
+        },
+        {
+          sentence: TAHINI_ALONE,
+          place: "the placed food's name",
+          destination: () =>
+            within(mealPane("Tuesday · Lunch")!).getByRole("heading", {
+              level: 3,
+              name: "Tahini",
+            }),
+        },
+      ])(
+        "gives the focus to $place once it shows, and never scrolls to it again",
+        async ({ sentence, destination }) => {
+          // arrange
+          const { user, finishLoading } = await renderTextsLeavingSlowly(
+            draftView(draftHolding(ONE_MEAL_HELD)),
+          );
+          await choose(user, sentence);
+          await waitFor(() => expect(focused().tagName).toBe("H1"));
+          const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+          // act
+          finishLoading();
+
+          // assert
+          await waitFor(() => expect(destination()).toHaveFocus());
+          expect(scrollIntoView).toHaveBeenLastCalledWith(
+            expect.objectContaining({ behavior: "instant", block: "center" }),
+          );
+
+          // act
+          scrollIntoView.mockClear();
+          await user.tab();
+          destination().focus();
+
+          // assert
+          expect(scrollIntoView).not.toHaveBeenCalled();
+        },
+      );
+
+      it("gives the focus to the empty meal's title once its panel shows", async () => {
+        // arrange
+        const { user, finishLoading } = await renderTextsLeavingSlowly(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+        await choose(user, "6 meals are empty.");
+        await waitFor(() => expect(focused().tagName).toBe("H1"));
+
+        // act
+        finishLoading();
+
+        // assert
+        await waitFor(() =>
+          expect(focused()).toHaveTextContent(/^Monday · Lunch$/),
+        );
+      });
+
+      it("leaves the focus where she moved it meanwhile", async () => {
+        // arrange
+        const { user, finishLoading } = await renderTextsLeavingSlowly(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+        await choose(user, TUESDAY_OVER);
+        await waitFor(() => expect(focused().tagName).toBe("H1"));
+        const publish = screen.getByRole("button", { name: "Publish" });
+        publish.focus();
+        const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+        // act
+        finishLoading();
+        await waitFor(() => expect(tuesdayHeader()).toBeInTheDocument());
+
+        // assert
+        expect(publish).toHaveFocus();
+
+        // act
+        tuesdayHeader().focus();
+
+        // assert
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
     });
 
     describe("on a phone", () => {
