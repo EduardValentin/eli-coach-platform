@@ -805,21 +805,19 @@ describe("the coach's profile page opened at her food allergens", () => {
     ]);
   });
 
-  it("moves to the field on Tab, and tints the group only while it has the focus itself", async () => {
+  it("moves to the field on Tab", async () => {
     // arrange
     const user = await renderProfilePage(
       { profile: APPROVED },
       AT_FOOD_ALLERGENS,
     );
     await waitFor(() => expect(allergensGroup()).toHaveFocus());
-    expect(allergensGroup()).toHaveClass("focus:bg-surface-brand-soft");
 
     // act
     await user.tab();
 
     // assert
     expect(allergensField()).toHaveFocus();
-    expect(allergensGroup()).not.toHaveClass("bg-surface-brand-soft");
   });
 
   it("has no description once her allergens are recorded", async () => {

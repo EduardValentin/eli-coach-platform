@@ -431,4 +431,40 @@ describe("NutritionWarnings", () => {
     expect(new Set(identities()).size).toBe(5);
     expect(identities()).toEqual(identities());
   });
+
+  it("stays the same warning while its count of empty meals changes", () => {
+    const withOneMeal = warningsOf({
+      mealPlan: planWith(breakfast("mon", food("yogurt-1"))),
+    });
+    const withTwoMeals = warningsOf({
+      mealPlan: planWith(
+        breakfast("mon", food("yogurt-1")),
+        lunch("mon", food("yogurt-2")),
+      ),
+    });
+
+    expect(withOneMeal).toMatchObject([{ code: "empty-meals", count: 13 }]);
+    expect(withTwoMeals).toMatchObject([{ code: "empty-meals", count: 12 }]);
+    expect(withTwoMeals.map(NutritionWarnings.identityOf)).toEqual(
+      withOneMeal.map(NutritionWarnings.identityOf),
+    );
+  });
+
+  it("stays the same warning while a day's difference changes, and differs from another day's", () => {
+    const identitiesAt = (dailyCalories: number) =>
+      warningsOf({
+        mealPlan: planWith(
+          breakfast("mon", food("yogurt-1")),
+          lunch("mon", food("yogurt-2")),
+          breakfast("tue", food("yogurt-3")),
+          lunch("tue", food("yogurt-4")),
+        ),
+        dailyCalories,
+      })
+        .filter(({ code }) => code === "day-off-target")
+        .map(NutritionWarnings.identityOf);
+
+    expect(new Set(identitiesAt(150)).size).toBe(2);
+    expect(identitiesAt(150)).toEqual(identitiesAt(300));
+  });
 });
