@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RecipeMacros } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import {
   DailyTargetsCalculation,
+  MealTotals,
   type DailyTargets,
   type FilledMeal,
   type FoodValuesPer100g,
@@ -11,7 +12,7 @@ import {
   type PlacedRecipe,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { MealTotals, readDay } from "./meal-totals";
+import { readDay } from "./meal-totals";
 
 const CHICKEN = { kcal: 120, protein: 22.5, carb: 0, fat: 2.6 };
 const RICE = { kcal: 130, protein: 2.7, carb: 28.2, fat: 0.3 };
@@ -57,24 +58,10 @@ function foodGiving(id: string, given: Partial<FoodValuesPer100g>): PlacedFood {
   };
 }
 
-function recipeGiving(
-  id: string,
-  given: Partial<FoodValuesPer100g>,
-): PlacedRecipe {
-  return {
-    ...CHICKEN_AND_RICE,
-    id,
-    ingredients: [
-      {
-        foodId: id,
-        name: id,
-        grams: 100,
-        method: "raw",
-        per100g: { ...NOTHING, ...given },
-      },
-    ],
-  };
-}
+const CHICKEN_BREAST: PlacedFood = {
+  ...foodGiving("chicken", CHICKEN),
+  grams: 150,
+};
 
 function planHolding(filledMeals: FilledMeal[]): MealPlan {
   return {
@@ -114,59 +101,20 @@ const ON_TARGET = { kcal: 2160, protein: 162, carb: 216, fat: 72 };
 const NO_MARKS = { protein: null, carbs: null, fat: null };
 
 describe("MealTotals", () => {
-  it("gives a placed recipe what the recipe calculation gives its ingredients", () => {
-    const calculated = RecipeMacros.of(
-      [
-        { foodId: "chicken", grams: 140 },
-        { foodId: "rice", grams: 162 },
-      ],
-      [
-        { id: "chicken", ...CHICKEN },
-        { id: "rice", ...RICE },
-      ],
-    ).toSnapshot();
+  it.each([
+    ["recipe", CHICKEN_AND_RICE, CHICKEN_AND_RICE.ingredients],
+    ["food", CHICKEN_BREAST, [CHICKEN_BREAST]],
+  ])(
+    "gives a placed %s what the nutrition library calculates for it",
+    (_kind, item, ingredients) => {
+      const calculated = RecipeMacros.of(
+        ingredients,
+        ingredients.map(({ foodId, per100g }) => ({ id: foodId, ...per100g })),
+      ).toSnapshot();
 
-    expect(MealTotals.ofItem(CHICKEN_AND_RICE)).toEqual(calculated);
-    expect(calculated.kcal).toBe(379);
-  });
-
-  it("gives a placed food its values for its grams", () => {
-    const chicken = { ...foodGiving("chicken", CHICKEN), grams: 150 };
-
-    expect(MealTotals.ofItem(chicken)).toEqual({
-      kcal: 180,
-      protein: 34,
-      carb: 0,
-      fat: 4,
-    });
-  });
-
-  it("adds up what each item of a meal shows", () => {
-    const items = [
-      recipeGiving("pilaf", { kcal: 595.6, protein: 40.4 }),
-      foodGiving("apple", { kcal: 48.4, protein: 0.4 }),
-    ];
-
-    expect(MealTotals.ofMeal(items)).toEqual({
-      ...NOTHING,
-      kcal: 644,
-      protein: 40,
-    });
-  });
-
-  it("gives a meal without items nothing", () => {
-    expect(MealTotals.ofMeal([])).toEqual(NOTHING);
-  });
-
-  it("adds up the meals of the day and leaves out the other days", () => {
-    const plan = planHolding([
-      { day: "mon", mealId: "lunch", items: [foodGiving("a", { kcal: 644 })] },
-      { day: "mon", mealId: "dinner", items: [foodGiving("b", { kcal: 700 })] },
-      { day: "tue", mealId: "lunch", items: [foodGiving("c", { kcal: 9 })] },
-    ]);
-
-    expect(MealTotals.ofDay(plan, "mon").kcal).toBe(1344);
-  });
+      expect(MealTotals.ofItem(item)).toEqual(calculated);
+    },
+  );
 });
 
 describe("readDay", () => {

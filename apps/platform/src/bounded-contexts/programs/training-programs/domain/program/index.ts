@@ -154,6 +154,7 @@ export {
   type MealPlan,
 } from "./meal-plan";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
+export { MealTotals, type Macros } from "./meal-totals";
 export {
   type NutritionUsagePort,
   type VersionNutritionUsage,

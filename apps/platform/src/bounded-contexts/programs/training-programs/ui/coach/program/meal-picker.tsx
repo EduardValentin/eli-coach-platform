@@ -35,20 +35,20 @@ import {
   recipeGlyphOf,
 } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import { RecipeSelection } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
-import type {
-  DailyTargets,
-  Meal,
-  MealPlan,
-  MealSlot,
-  MealTimeTag,
-  PlaceableFood,
-  PlaceableNutrition,
-  PlaceableRecipe,
-  PlacedItem,
+import {
+  MealTotals,
+  type DailyTargets,
+  type Meal,
+  type MealPlan,
+  type MealSlot,
+  type MealTimeTag,
+  type PlaceableFood,
+  type PlaceableNutrition,
+  type PlaceableRecipe,
+  type PlacedItem,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { newBuilderId } from "./builder-editing";
-import { MealTotals } from "./meal-totals";
 import { OptionSelect } from "./option-select";
 import {
   closestFirst,

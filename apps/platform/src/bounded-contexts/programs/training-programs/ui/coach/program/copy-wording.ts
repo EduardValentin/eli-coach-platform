@@ -1,5 +1,6 @@
 import {
   MealFilling,
+  MealTotals,
   WEEKDAY_LABELS,
   WEEKDAYS,
   type MealPlan,
@@ -8,7 +9,6 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { countedInEnglish } from "~/bounded-contexts/programs/training-programs/public/document-wording-grammar";
 
-import { MealTotals } from "./meal-totals";
 import { formatCalories } from "./target-figures";
 
 export type CopySource =
