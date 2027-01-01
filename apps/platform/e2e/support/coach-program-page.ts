@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { clickUntil, escapedPattern, expandIfCollapsed } from "./locator-text";
+import { ProgramNutritionView } from "./program-nutrition-view";
 import { WEEKDAYS, type Weekday } from "./session-library";
 import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
@@ -21,7 +22,11 @@ export type ShownDay = {
 };
 
 export class CoachProgramPage {
-  constructor(private readonly page: Page) {}
+  readonly nutrition: ProgramNutritionView;
+
+  constructor(private readonly page: Page) {
+    this.nutrition = new ProgramNutritionView(page);
+  }
 
   private get plan(): Locator {
     return this.page.getByRole("region", { name: "Plan", exact: true });

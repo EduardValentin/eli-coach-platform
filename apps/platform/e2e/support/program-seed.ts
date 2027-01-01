@@ -3,18 +3,36 @@ import { randomUUID } from "node:crypto";
 import { LibraryEquipment } from "~/bounded-contexts/programs/training-programs/domain/program/library-equipment";
 import {
   BlockEditing,
+  MealFilling,
   SessionEditing,
+  WEEKDAYS,
   type Block,
+  type DailyTargets,
   type LibraryExercise,
+  type Meal,
+  type MealPlan,
+  type PlacedItem,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import type { ExerciseFields } from "./exercise-requests";
+import type { FoodFields, FoodRequests } from "./food-requests";
+import {
+  APPLE,
+  BANANA,
+  BOILED_EGGS,
+  FOOD_LIBRARY,
+  RECIPE_LIBRARY,
+  RICE_PILAF,
+  SKYR_BOWL,
+  type SampleRecipe,
+} from "./nutrition-library";
 import {
   PREFILLED_PROGRAM_SETUP,
   type ProgramRequests,
 } from "./program-requests";
-import type { ProgramRecords } from "./program-records";
+import type { ProgramRecords, StoredDraft } from "./program-records";
+import type { RecipeRequests } from "./recipe-requests";
 import {
   FIRST_BLOCK_SESSIONS,
   SESSION_LIBRARY,
@@ -28,6 +46,20 @@ const MAIN_LIFT_SLOT = "A";
 const HELD_RULE =
   "Same weight every week while you learn the lift; add 2.5 kg once all your sets move cleanly at the RIR shown.";
 const CARDIO_DAYS = ["tue", "thu"] as const;
+const NUTRITION_NOTES = "Have your skyr an hour before your session.";
+const BREAKFAST: Meal = { id: "breakfast", name: "Breakfast", time: "08:00" };
+const LUNCH: Meal = { id: "lunch", name: "Lunch", time: "12:30" };
+const DINNER: Meal = { id: "dinner", name: "Dinner", time: "19:30" };
+const TYPED_DAILY_TARGETS: DailyTargets = {
+  facts: { weightKg: null, heightCm: null, ageYears: 32 },
+  formulaVersion: null,
+  restingRateKcal: null,
+  activityLevel: null,
+  maintenanceKcal: null,
+  adjustmentPercent: null,
+  dailyCalories: 2140,
+  macroShares: { protein: 30, carbs: 40, fat: 30 },
+};
 
 function firstBlockOf(content: ProgramContent): Block {
   const [block] = content.plan.blocks;
@@ -202,6 +234,108 @@ export function withWarmUpOnEverySession(
   });
 }
 
+type SampleMeals = {
+  breakfast: readonly (SampleRecipe | FoodFields)[];
+  lunch: readonly (SampleRecipe | FoodFields)[];
+};
+
+/** The library ids of the sample foods and recipes, by their name. */
+type NutritionIds = {
+  foods: ReadonlyMap<string, string>;
+  recipes: ReadonlyMap<string, string>;
+};
+
+const FIRST_MEALS: SampleMeals = {
+  breakfast: [SKYR_BOWL, BANANA],
+  lunch: [RICE_PILAF, APPLE],
+};
+const OTHER_BREAKFAST_MEALS: SampleMeals = {
+  ...FIRST_MEALS,
+  breakfast: [BOILED_EGGS, BANANA],
+};
+
+function idNamed(name: string, ids: ReadonlyMap<string, string>): string {
+  const id = ids.get(name);
+
+  if (!id) {
+    throw new Error(`The library has no "${name}".`);
+  }
+
+  return id;
+}
+
+function valuesPer100gOf({ kcal, protein, carb, fat }: FoodFields) {
+  return { kcal, protein, carb, fat };
+}
+
+function placedItemOf(
+  sample: SampleRecipe | FoodFields,
+  ids: NutritionIds,
+): PlacedItem {
+  if (!("ingredients" in sample)) {
+    return {
+      id: randomUUID(),
+      kind: "food",
+      foodId: idNamed(sample.name, ids.foods),
+      name: sample.name,
+      icon: sample.icon,
+      grams: sample.defaultPortionGrams,
+      per100g: valuesPer100gOf(sample),
+    };
+  }
+
+  return {
+    id: randomUUID(),
+    kind: "recipe",
+    recipeId: idNamed(sample.name, ids.recipes),
+    name: sample.name,
+    icon: sample.icon,
+    prepMinutes: sample.prepMinutes,
+    cookMinutes: sample.cookMinutes,
+    instructions: sample.instructions,
+    ingredients: sample.ingredients.map(({ food, grams, method }) => ({
+      foodId: idNamed(food.name, ids.foods),
+      name: food.name,
+      grams,
+      method,
+      per100g: valuesPer100gOf(food),
+    })),
+  };
+}
+
+function mealPlanOf(
+  { breakfast, lunch }: SampleMeals,
+  ids: NutritionIds,
+): MealPlan {
+  const filled = WEEKDAYS.flatMap((day) => [
+    ...breakfast.map((sample) => ({ day, mealId: BREAKFAST.id, sample })),
+    ...lunch.map((sample) => ({ day, mealId: LUNCH.id, sample })),
+  ]);
+
+  return filled.reduce<MealPlan>(
+    (plan, { day, mealId, sample }) =>
+      MealFilling.withItem(plan, { day, mealId }, placedItemOf(sample, ids)),
+    { meals: [BREAKFAST, LUNCH, DINNER] },
+  );
+}
+
+/** Every weekday holds the same Breakfast and Lunch; Dinner stays empty. */
+export function withNutrition(
+  content: ProgramContent,
+  meals: SampleMeals,
+  ids: NutritionIds,
+): ProgramContent {
+  return {
+    ...content,
+    nutritionNotes: NUTRITION_NOTES,
+    nutrition: {
+      ...content.nutrition,
+      dailyTargets: TYPED_DAILY_TARGETS,
+      mealPlan: mealPlanOf(meals, ids),
+    },
+  };
+}
+
 function libraryExerciseOf(
   fields: ExerciseFields,
   id: string,
@@ -231,6 +365,8 @@ type DraftFill = (
 
 type SeedOptions = {
   requests: ProgramRequests;
+  foodRequests: FoodRequests;
+  recipeRequests: RecipeRequests;
   records: ProgramRecords;
   wallClock: WallClock;
 };
@@ -280,12 +416,50 @@ export class ProgramSeed {
     return this.publishedWith(clientId, withEveryBlockFilled);
   }
 
+  // As publishedFor, with daily targets, food in every day's Breakfast and
+  // Lunch, and nutrition notes. Adds the food to the coach's library.
+  async publishedWithNutritionFor(clientId: string): Promise<PublishedSeed> {
+    const ids = await this.nutritionIds();
+
+    return this.publishedWith(clientId, (content, library) =>
+      withNutrition(
+        withCardioDaysRested(withFirstBlockFilled(content, library)),
+        FIRST_MEALS,
+        ids,
+      ),
+    );
+  }
+
+  // The next version of a program published with nutrition, with another
+  // recipe in every Breakfast and the rest as it was.
+  async nextVersionPublishedWithOtherBreakfastFor(
+    clientId: string,
+  ): Promise<PublishedSeed> {
+    const { requests, records } = this.options;
+    const ids = await this.nutritionIds();
+
+    await requests.startVersionAccepted(clientId);
+    const draft = await records.draftOf(clientId);
+    const updatedAt = await this.savedDraft(clientId, {
+      ...draft,
+      content: withNutrition(draft.content, OTHER_BREAKFAST_MEALS, ids),
+    });
+
+    return this.published(clientId, updatedAt);
+  }
+
   private async publishedWith(
     clientId: string,
     fill: DraftFill,
   ): Promise<PublishedSeed> {
+    return this.published(clientId, await this.savedDraftFrom(clientId, fill));
+  }
+
+  private async published(
+    clientId: string,
+    updatedAt: string,
+  ): Promise<PublishedSeed> {
     const { requests, wallClock } = this.options;
-    const updatedAt = await this.savedDraftFrom(clientId, fill);
     const publishingFrom = wallClock.read().getTime();
 
     await requests.publishAccepted(clientId, {
@@ -318,13 +492,44 @@ export class ProgramSeed {
       return libraryExerciseOf(exercise, id);
     });
 
-    return requests.saveDraftAccepted(clientId, {
+    return this.savedDraft(clientId, {
+      ...draft,
       content: fill(draft.content, library),
-      guideTexts: draft.guideTexts,
-      changeNote: draft.changeNote,
+    });
+  }
+
+  private savedDraft(clientId: string, draft: StoredDraft): Promise<string> {
+    return this.options.requests.saveDraftAccepted(clientId, {
+      ...draft,
       level: PREFILLED_PROGRAM_SETUP.level,
       language: PREFILLED_PROGRAM_SETUP.language,
-      updatedAt: draft.updatedAt,
     });
+  }
+
+  private async nutritionIds(): Promise<NutritionIds> {
+    const { foodRequests, recipeRequests, records } = this.options;
+    const foodNames = FOOD_LIBRARY.map(({ name }) => name);
+    const recipeNames = RECIPE_LIBRARY.map(({ name }) => name);
+    const heldFoods = await records.foodIdsByName(foodNames);
+    const heldRecipes = await records.recipeIdsByName(recipeNames);
+
+    for (const food of FOOD_LIBRARY) {
+      if (!heldFoods.has(food.name)) await foodRequests.createAccepted(food);
+    }
+    const foods = await records.foodIdsByName(foodNames);
+
+    for (const recipe of RECIPE_LIBRARY) {
+      if (heldRecipes.has(recipe.name)) continue;
+      await recipeRequests.createAccepted({
+        ...recipe,
+        ingredients: recipe.ingredients.map(({ food, grams, method }) => ({
+          foodId: idNamed(food.name, foods),
+          grams,
+          method,
+        })),
+      });
+    }
+
+    return { foods, recipes: await records.recipeIdsByName(recipeNames) };
   }
 }

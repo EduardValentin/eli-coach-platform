@@ -23,12 +23,14 @@ import { deleteRecordedClerkUsers } from "../e2e/support/clerk-users";
 import { createE2eDatabasePool } from "../e2e/support/database";
 import { requireEnv } from "../e2e/support/env";
 import { ExerciseRequests } from "../e2e/support/exercise-requests";
+import { FoodRequests } from "../e2e/support/food-requests";
 import { ProgramRecords } from "../e2e/support/program-records";
 import {
   ProgramRequests,
   PREFILLED_PROGRAM_SETUP,
 } from "../e2e/support/program-requests";
 import { ProgramSeed } from "../e2e/support/program-seed";
+import { RecipeRequests } from "../e2e/support/recipe-requests";
 import {
   SESSION_LIBRARY,
   WARM_UP_LIBRARY,
@@ -139,8 +141,10 @@ async function addClient(
     await new ProgramSeed({
       records,
       requests,
+      foodRequests: new FoodRequests(page.request),
+      recipeRequests: new RecipeRequests(page.request),
       wallClock: new WallClock(),
-    }).publishedFor(clientId);
+    }).publishedWithNutritionFor(clientId);
     console.log(baseURL + programPagePath(clientId));
   }
   return { email: user.email, clientId };

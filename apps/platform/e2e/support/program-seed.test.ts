@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  Block,
-  LibraryExercise,
-  ProgramContent,
-  Session,
+import {
+  VersionNutritionReading,
+  WEEKDAYS,
+  type Block,
+  type LibraryExercise,
+  type ProgramContent,
+  type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { programContentSchema } from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
 
+import { APPLE, BANANA, RICE_PILAF, SKYR_BOWL } from "./nutrition-library";
 import {
   withCardioDaysRested,
   withEveryBlockFilled,
   withFirstBlockFilled,
+  withNutrition,
   withSessionHeld,
 } from "./program-seed";
 
@@ -199,5 +204,76 @@ describe("withEveryBlockFilled", () => {
         Object.values(block.calendar).filter(({ kind }) => kind === "cardio"),
       ).toEqual([]);
     }
+  });
+});
+
+describe("withNutrition", () => {
+  const meals = {
+    breakfast: [SKYR_BOWL, BANANA],
+    lunch: [RICE_PILAF, APPLE],
+  };
+  const ids = {
+    foods: new Map(
+      ["Skyr", "Oats", "Rice", "Banana", "Apple"].map((name) => [
+        name,
+        `id-${name}`,
+      ]),
+    ),
+    recipes: new Map(
+      ["Skyr bowl", "Rice pilaf"].map((name) => [name, `id-${name}`]),
+    ),
+  };
+
+  it("gives every weekday the same Breakfast and Lunch, leaves Dinner empty and keeps to the saved shape", () => {
+    // act
+    const filled = withNutrition(content, meals, ids);
+
+    // assert
+    expect(programContentSchema.safeParse(filled).success).toBe(true);
+    expect(
+      filled.nutrition?.mealPlan?.meals.map(({ time, name }) => [time, name]),
+    ).toEqual([
+      ["08:00", "Breakfast"],
+      ["12:30", "Lunch"],
+      ["19:30", "Dinner"],
+    ]);
+    const reading = VersionNutritionReading.of(filled);
+    for (const day of WEEKDAYS) {
+      expect(
+        reading?.mealWeek[day].map(({ name, items }) => [
+          name,
+          items.map((item) => [item.kind, item.name]),
+        ]),
+      ).toEqual([
+        [
+          "Breakfast",
+          [
+            ["recipe", "Skyr bowl"],
+            ["food", "Banana"],
+          ],
+        ],
+        [
+          "Lunch",
+          [
+            ["recipe", "Rice pilaf"],
+            ["food", "Apple"],
+          ],
+        ],
+      ]);
+    }
+  });
+
+  it("names the food the library does not hold", () => {
+    // arrange
+    const withoutRice = {
+      ...ids,
+      foods: new Map([...ids.foods].filter(([name]) => name !== "Rice")),
+    };
+
+    // act
+    const filling = () => withNutrition(content, meals, withoutRice);
+
+    // assert
+    expect(filling).toThrow('The library has no "Rice".');
   });
 });

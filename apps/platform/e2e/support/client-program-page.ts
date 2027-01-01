@@ -10,6 +10,7 @@ import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-progra
 import { DisabledAction } from "./disabled-action";
 import { tabTo } from "./keyboard";
 import { clickUntil, escapedPattern, expandIfCollapsed } from "./locator-text";
+import { ProgramNutritionView } from "./program-nutrition-view";
 import { WEEKDAYS, type Weekday } from "./session-library";
 import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
@@ -20,9 +21,13 @@ const CHECK_IN_FORM = "Check-in form";
 const SENT_FORMS = /^Your forms\s*: sent check-in forms$/;
 
 export class ClientProgramPage {
+  readonly nutrition: ProgramNutritionView;
+
   private videoAnswer: Promise<Response> | null = null;
 
-  constructor(private readonly page: Page) {}
+  constructor(private readonly page: Page) {
+    this.nutrition = new ProgramNutritionView(page);
+  }
 
   private get exerciseDetail(): Locator {
     return this.page.getByRole("dialog");
@@ -298,6 +303,23 @@ export class ClientProgramPage {
     await clickUntil(tab, (within) =>
       expect(tab).toHaveAttribute("aria-selected", "true", within),
     );
+  }
+
+  /** `date` as the tab names it, such as "Monday 21 December". */
+  async chooseDate(date: string): Promise<void> {
+    const tab = this.page.getByRole("tab", { name: new RegExp(`^${date}, `) });
+
+    await clickUntil(tab, (within) =>
+      expect(tab).toHaveAttribute("aria-selected", "true", within),
+    );
+  }
+
+  async expectDayChosen(weekday: Weekday): Promise<void> {
+    await expect(
+      this.page.getByRole("tab", {
+        name: new RegExp(`^${WEEKDAYS[weekday]} `),
+      }),
+    ).toHaveAttribute("aria-selected", "true");
   }
 
   async chooseRestDay(weekday: Weekday): Promise<void> {
