@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   MealFilling,
+  MOST_ALTERNATIVES,
   MOST_ITEMS_IN_A_MEAL,
   type FilledMeal,
   type MealSlot,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
   type PlacedItem,
@@ -57,6 +59,36 @@ function porridge(
     ingredients: [oats()],
     ...changes,
   };
+}
+
+function pudding(
+  id: string,
+  changes: Partial<PlacedAlternative> = {},
+): PlacedAlternative {
+  return {
+    id,
+    kind: "recipe",
+    recipeId: "recipe-pudding",
+    name: "Chia pudding",
+    icon: "bowl",
+    prepMinutes: 10,
+    cookMinutes: 0,
+    instructions: "Leave overnight.",
+    ingredients: [oats({ foodId: "food-chia", name: "Chia", method: "raw" })],
+    ...changes,
+  };
+}
+
+function puddings(count: number): PlacedAlternative[] {
+  return Array.from({ length: count }, (_, index) =>
+    pudding(`alternative-${index}`, { recipeId: `recipe-${index}` }),
+  );
+}
+
+function countingIds(): () => string {
+  let count = 0;
+
+  return () => `copy-${++count}`;
 }
 
 function bananas(count: number): PlacedFood[] {
@@ -670,12 +702,6 @@ describe("MealFilling.isWellFormed", () => {
 });
 
 describe("MealFilling copying to other days", () => {
-  function countingIds(): () => string {
-    let count = 0;
-
-    return () => `copy-${++count}`;
-  }
-
   const MONDAY_PORRIDGE_AND_BANANA = [
     porridge("a"),
     banana("b", { grams: 90 }),
@@ -886,5 +912,263 @@ describe("MealFilling copying to other days", () => {
     // assert
     expect(monday.map(({ id }) => id)).toEqual(["breakfast", "lunch"]);
     expect(tuesday).toEqual([]);
+  });
+});
+
+describe("alternatives", () => {
+  it("lists none for a recipe without alternatives", () => {
+    // act
+    const alternatives = MealFilling.alternativesOf(porridge("a"));
+
+    // assert
+    expect(alternatives).toEqual([]);
+  });
+
+  it("adds an alternative to the placed recipe", () => {
+    // arrange
+    const plan = mondayBreakfastOf(porridge("a"), porridge("b"), banana("c"));
+
+    // act
+    const changed = MealFilling.withAlternative(plan, "a", pudding("d"));
+
+    // assert
+    expect(changed).toEqual(
+      mondayBreakfastOf(
+        porridge("a", { alternatives: [pudding("d")] }),
+        porridge("b"),
+        banana("c"),
+      ),
+    );
+  });
+
+  it("adds an alternative after the ones already there", () => {
+    // arrange
+    const [first, second] = puddings(2);
+    const plan = mondayBreakfastOf(porridge("a", { alternatives: [first] }));
+
+    // act
+    const changed = MealFilling.withAlternative(plan, "a", second);
+
+    // assert
+    expect(changed).toEqual(
+      mondayBreakfastOf(porridge("a", { alternatives: [first, second] })),
+    );
+  });
+
+  it.each<[string, PlacedItem, string, PlacedAlternative]>([
+    [
+      "at five alternatives",
+      porridge("a", { alternatives: puddings(MOST_ALTERNATIVES) }),
+      "a",
+      pudding("b"),
+    ],
+    [
+      "for the original's own recipe",
+      porridge("a"),
+      "a",
+      pudding("b", { recipeId: "recipe-porridge" }),
+    ],
+    [
+      "for a recipe already among the alternatives",
+      porridge("a", { alternatives: [pudding("b")] }),
+      "a",
+      pudding("c"),
+    ],
+    ["for a food item", banana("a"), "a", pudding("b")],
+    ["for an unknown item id", porridge("a"), "unknown", pudding("b")],
+  ])("returns the plan unchanged %s", (_case, item, itemId, alternative) => {
+    // arrange
+    const plan = mondayBreakfastOf(item);
+
+    // act
+    const changed = MealFilling.withAlternative(plan, itemId, alternative);
+
+    // assert
+    expect(changed).toBe(plan);
+  });
+
+  it("removes an alternative and drops the key with the last one", () => {
+    // arrange
+    const [first, second] = puddings(2);
+    const plan = mondayBreakfastOf(
+      porridge("a", { alternatives: [first, second] }),
+      banana("b"),
+    );
+
+    // act
+    const withOne = MealFilling.withoutAlternative(plan, first.id);
+    const withNone = MealFilling.withoutAlternative(withOne, second.id);
+
+    // assert
+    expect(withOne).toEqual(
+      mondayBreakfastOf(porridge("a", { alternatives: [second] }), banana("b")),
+    );
+    expect(withNone).toStrictEqual(
+      mondayBreakfastOf(porridge("a"), banana("b")),
+    );
+    expect(
+      "alternatives" in MealFilling.itemsOf(withNone, MONDAY_BREAKFAST)[0],
+    ).toBe(false);
+  });
+
+  it("removing the original removes its alternatives", () => {
+    // arrange
+    const plan = mondayBreakfastOf(
+      porridge("a", { alternatives: puddings(2) }),
+      banana("b"),
+    );
+
+    // act
+    const changed = MealFilling.withoutItem(plan, "a");
+
+    // assert
+    expect(changed).toEqual(mondayBreakfastOf(banana("b")));
+  });
+
+  it.each([
+    [
+      "a meal",
+      (plan: MealPlan, newId: () => string) =>
+        MealFilling.withMealCopied(plan, MONDAY_BREAKFAST, {
+          days: ["tue", "wed"],
+          newId,
+        }),
+    ],
+    [
+      "a day",
+      (plan: MealPlan, newId: () => string) =>
+        MealFilling.withDayCopied(plan, "mon", {
+          days: ["tue", "wed"],
+          newId,
+        }),
+    ],
+  ])("copies alternatives with new ids along with %s", (_case, copy) => {
+    // arrange
+    const source = porridge("a", { alternatives: puddings(2) });
+
+    // act
+    const copied = copy(mondayBreakfastOf(source), countingIds());
+
+    // assert
+    const copies = (["tue", "wed"] as const)
+      .flatMap((day) =>
+        MealFilling.itemsOf(copied, { day, mealId: "breakfast" }),
+      )
+      .filter((item) => item.kind === "recipe");
+    const ids = [source, ...copies].flatMap((recipe) => [
+      recipe.id,
+      ...MealFilling.alternativesOf(recipe).map(({ id }) => id),
+    ]);
+    const content = puddings(2).map((alternative) => ({
+      ...alternative,
+      id: expect.any(String),
+    }));
+
+    expect(copies.map(MealFilling.alternativesOf)).toEqual([content, content]);
+    expect(new Set(ids).size).toBe(9);
+    expect(MealFilling.itemsOf(copied, MONDAY_BREAKFAST)).toEqual([source]);
+  });
+
+  it("adds no alternatives key to the copy of a recipe without them", () => {
+    // act
+    const copied = MealFilling.withMealCopied(
+      mondayBreakfastOf(porridge("a")),
+      MONDAY_BREAKFAST,
+      { days: ["tue"], newId: countingIds() },
+    );
+
+    // assert
+    expect(
+      MealFilling.itemsOf(copied, { day: "tue", mealId: "breakfast" }),
+    ).toStrictEqual([porridge("copy-1")]);
+  });
+
+  it.each<[string, MealPlan]>([
+    ["a recipe without alternatives", mondayBreakfastOf(porridge("a"))],
+    [
+      "a recipe with the most alternatives",
+      mondayBreakfastOf(
+        porridge("a", { alternatives: puddings(MOST_ALTERNATIVES) }),
+      ),
+    ],
+    [
+      "one library recipe as an alternative of two recipes",
+      mondayBreakfastOf(
+        porridge("a", { alternatives: [pudding("b")] }),
+        porridge("c", { alternatives: [pudding("d")] }),
+      ),
+    ],
+  ])("accepts %s as well formed", (_case, plan) => {
+    // act
+    const wellFormed = MealFilling.isWellFormed(plan);
+
+    // assert
+    expect(wellFormed).toBe(true);
+  });
+
+  it.each<[string, MealPlan]>([
+    [
+      "six alternatives",
+      mondayBreakfastOf(porridge("a", { alternatives: puddings(6) })),
+    ],
+    [
+      "an alternative of the original's own recipe",
+      mondayBreakfastOf(
+        porridge("a", {
+          alternatives: [pudding("b", { recipeId: "recipe-porridge" })],
+        }),
+      ),
+    ],
+    [
+      "two alternatives of one recipe",
+      mondayBreakfastOf(
+        porridge("a", { alternatives: [pudding("b"), pudding("c")] }),
+      ),
+    ],
+    [
+      "an alternative with its original's id",
+      mondayBreakfastOf(porridge("a", { alternatives: [pudding("a")] })),
+    ],
+    [
+      "an alternative with the id of an item in another meal",
+      planWith([
+        {
+          ...MONDAY_BREAKFAST,
+          items: [porridge("a", { alternatives: [pudding("b")] })],
+        },
+        { ...SUNDAY_LUNCH, items: [banana("b")] },
+      ]),
+    ],
+    [
+      "two recipes' alternatives with one id",
+      mondayBreakfastOf(
+        porridge("a", { alternatives: [pudding("b")] }),
+        porridge("c", { alternatives: [pudding("b")] }),
+      ),
+    ],
+    [
+      "an alternative with an empty id",
+      mondayBreakfastOf(porridge("a", { alternatives: [pudding("")] })),
+    ],
+    [
+      "an alternative with an empty name",
+      mondayBreakfastOf(
+        porridge("a", { alternatives: [pudding("b", { name: "" })] }),
+      ),
+    ],
+    [
+      "an alternative with zero grams of an ingredient",
+      mondayBreakfastOf(
+        porridge("a", {
+          alternatives: [pudding("b", { ingredients: [oats({ grams: 0 })] })],
+        }),
+      ),
+    ],
+  ])("rejects %s", (_case, plan) => {
+    // act
+    const wellFormed = MealFilling.isWellFormed(plan);
+
+    // assert
+    expect(wellFormed).toBe(false);
   });
 });

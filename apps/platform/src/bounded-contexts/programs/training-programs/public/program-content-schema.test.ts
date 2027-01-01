@@ -9,6 +9,7 @@ import {
   type DailyTargets,
   type MealPlan,
   type OwnFormulaCopy,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedRecipe,
   type ProgramContent,
@@ -89,6 +90,13 @@ const PORRIDGE: PlacedRecipe = {
       per100g: { kcal: 389, protein: 16.9, carb: 66.3, fat: 6.9 },
     },
   ],
+};
+
+const PUDDING: PlacedAlternative = {
+  ...PORRIDGE,
+  id: "alternative-1",
+  recipeId: "recipe-pudding",
+  name: "Chia pudding",
 };
 
 function mondayBreakfastOf(...items: unknown[]) {
@@ -191,6 +199,21 @@ describe("programContentSchema", () => {
                   })),
                 },
               ],
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "a recipe with an alternative",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          filledMeals: [
+            {
+              day: "mon",
+              mealId: "meal-1",
+              items: [{ ...PORRIDGE, alternatives: [PUDDING] }],
             },
           ],
         },
@@ -311,6 +334,23 @@ describe("programContentSchema", () => {
         ingredients: [{ ...PORRIDGE.ingredients[0], locked: "yes" }],
       }),
     ],
+    ...(
+      [
+        ["servings", { servings: 1 }],
+        ["alternatives of its own", { alternatives: [] }],
+        [
+          "a locked ingredient",
+          { ingredients: [{ ...PORRIDGE.ingredients[0], locked: true }] },
+        ],
+        ["an unknown key", { allergens: [] }],
+      ] as const
+    ).map(([problem, changes]): [string, Record<string, unknown>] => [
+      `an alternative with ${problem}`,
+      mondayBreakfastOf({
+        ...PORRIDGE,
+        alternatives: [{ ...PUDDING, ...changes }],
+      }),
+    ]),
     [
       "a value per 100 g missing",
       mondayBreakfastOf({
