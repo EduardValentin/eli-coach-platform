@@ -263,6 +263,21 @@ describe("withNutrition", () => {
     }
   });
 
+  it("raises the daily calories in the luteal phase only", () => {
+    // act
+    const reading = VersionNutritionReading.of(
+      withNutrition(content, meals, ids),
+    );
+
+    // assert
+    expect(reading?.phaseCalorieChanges).toEqual({
+      menstrual: 0,
+      follicular: 0,
+      ovulatory: 0,
+      luteal: 200,
+    });
+  });
+
   it("names the food the library does not hold", () => {
     // arrange
     const withoutRice = {

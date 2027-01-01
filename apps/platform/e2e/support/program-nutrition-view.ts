@@ -1,5 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import {
+  CYCLE_PHASES,
+  type CyclePhase,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
 import { isFocused, tabTo } from "./keyboard";
 import { actUntil, clickUntil } from "./locator-text";
 import { expectMacroTiles, type MacroValues } from "./macro-tiles";
@@ -80,6 +85,15 @@ export class ProgramNutritionView {
   async expectTargets(day: string, targets: MacroValues): Promise<void> {
     await expect(this.dayCard(day)).toHaveCount(1);
     await expectMacroTiles(this.dayCard(day), targets);
+  }
+
+  /** The day names this cycle phase beside its targets, and no other. */
+  async expectPhase(day: string, phase: CyclePhase): Promise<void> {
+    await expect(
+      this.dayCard(day).getByText(
+        new RegExp(`^(?:${CYCLE_PHASES.join("|")})$`, "i"),
+      ),
+    ).toHaveText([new RegExp(`^${phase}$`, "i")]);
   }
 
   /** Every meal the day shows, in its order, each as it reads from its time to its last item. */

@@ -4,6 +4,7 @@ import { LibraryEquipment } from "~/bounded-contexts/programs/training-programs/
 import {
   BlockEditing,
   MealFilling,
+  NO_CALORIE_CHANGES,
   SessionEditing,
   WEEKDAYS,
   type Block,
@@ -11,6 +12,7 @@ import {
   type LibraryExercise,
   type Meal,
   type MealPlan,
+  type PhaseCalorieChanges,
   type PlacedItem,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -59,6 +61,10 @@ const TYPED_DAILY_TARGETS: DailyTargets = {
   adjustmentPercent: null,
   dailyCalories: 2140,
   macroShares: { protein: 30, carbs: 40, fat: 30 },
+};
+const MORE_IN_LUTEAL: PhaseCalorieChanges = {
+  ...NO_CALORIE_CHANGES,
+  luteal: 200,
 };
 
 function firstBlockOf(content: ProgramContent): Block {
@@ -332,6 +338,7 @@ export function withNutrition(
       ...content.nutrition,
       dailyTargets: TYPED_DAILY_TARGETS,
       mealPlan: mealPlanOf(meals, ids),
+      cyclePhases: { calorieChanges: MORE_IN_LUTEAL },
     },
   };
 }
@@ -416,7 +423,7 @@ export class ProgramSeed {
     return this.publishedWith(clientId, withEveryBlockFilled);
   }
 
-  // As publishedFor, with daily targets, food in every day's Breakfast and
+  // As publishedFor, with daily targets that rise in the luteal phase, food in every day's Breakfast and
   // Lunch, and nutrition notes. Adds the food to the coach's library.
   async publishedWithNutritionFor(clientId: string): Promise<PublishedSeed> {
     const ids = await this.nutritionIds();

@@ -12,6 +12,15 @@ const JOURNEY_TIMEOUT_MS = 300_000;
 const WEEKS_IN_PLAN = 11;
 
 const TARGETS = { kcal: "2,140", protein: "161", carb: "214", fat: "71" };
+const LUTEAL_TARGETS = {
+  kcal: "2,340",
+  protein: "176",
+  carb: "234",
+  fat: "78",
+};
+// The seeded client is on day 11 or 12 of her 29-day cycle when the program is
+// published, so a week later she is past day 16, where the luteal phase starts.
+const DAYS_TO_LUTEAL = 7;
 const BREAKFAST = "08:00 Breakfast 389 kcal Skyr bowl 5 min Banana 120 g";
 const OTHER_BREAKFAST =
   "08:00 Breakfast 293 kcal Boiled eggs 10 min Banana 120 g";
@@ -184,6 +193,48 @@ test(
       BREAKFAST,
       LUNCH,
     ]);
+  },
+);
+
+test(
+  "the same page a week apart names her cycle phase on each date, with more calories in the luteal phase",
+  { tag: "@completeness" },
+  async ({
+    clientProgram,
+    page,
+    programSeed,
+    provisionSubmittedClient,
+    publicNav,
+    serverClock,
+    signIn,
+    wallClock,
+  }) => {
+    // arrange
+    const client = await provisionSubmittedClient("immediate", "approved");
+    const publishedAt = nextMiddayUtcFrom(wallClock.testStartedAt);
+    serverClock.moveTo(publishedAt);
+    await programSeed.publishedWithNutritionFor(client.clientId);
+    await page.goto("/");
+    await publicNav.signOut();
+    await page.goto("/store");
+    await signIn();
+    await clientProgram.open();
+
+    // act
+    await clientProgram.nutrition.choose("Nutrition");
+
+    // assert
+    await clientProgram.nutrition.expectPhase("Today", "follicular");
+    await clientProgram.nutrition.expectTargets("Today", TARGETS);
+
+    // act
+    serverClock.moveTo(daysAfter(publishedAt, DAYS_TO_LUTEAL));
+    await page.reload();
+
+    // assert
+    await clientProgram.expectWeekCard(2, WEEKS_IN_PLAN);
+    await clientProgram.nutrition.expectPhase("Today", "luteal");
+    await clientProgram.nutrition.expectTargets("Today", LUTEAL_TARGETS);
   },
 );
 
