@@ -67,6 +67,7 @@ function recipeOf({
         protein: 20,
         carb: 0,
         fat: 10,
+        allergens: [],
       },
     ],
   };

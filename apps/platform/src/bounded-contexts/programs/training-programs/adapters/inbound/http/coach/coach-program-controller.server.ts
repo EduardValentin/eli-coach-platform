@@ -399,6 +399,7 @@ export class CoachProgramController {
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),
           cycle: reading.cycle,
+          clientAllergens: reading.clientAllergens,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,

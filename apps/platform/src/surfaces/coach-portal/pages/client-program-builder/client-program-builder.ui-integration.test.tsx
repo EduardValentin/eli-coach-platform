@@ -181,6 +181,7 @@ function draftView(
       cycleLengthDays: null,
       today: "2026-11-22",
     },
+    clientAllergens: { status: "none" },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
@@ -1577,6 +1578,56 @@ describe("the Meal plan in the program builder", () => {
       expect(
         saveRequests[0].content.nutrition?.mealPlan?.filledMeals?.[0].items[0],
       ).toMatchObject({ foodId: "apple", grams: 150 });
+    });
+
+    it("says in a recipe's alternatives that the client was never asked about allergies", async () => {
+      // arrange
+      storedView = draftView({
+        clientAllergens: { status: "not-asked" },
+        content: {
+          ...beginnerPlan(),
+          nutrition: {
+            mealPlan: {
+              ...STORED_MEALS,
+              filledMeals: [
+                {
+                  day: "mon",
+                  mealId: "meal-1",
+                  items: [
+                    {
+                      id: "item-soup",
+                      kind: "recipe",
+                      recipeId: "soup",
+                      name: "Tomato soup",
+                      icon: null,
+                      prepMinutes: 5,
+                      cookMinutes: 20,
+                      instructions: "",
+                      ingredients: [],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      });
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(brunchCell());
+
+      // act
+      await user.click(
+        screen.getByRole("button", {
+          name: "Suggest alternatives to Tomato soup",
+        }),
+      );
+
+      // assert
+      expect(
+        screen.getByText(
+          `${CLIENT.firstName} hasn't been asked about allergies yet, so recipes aren't checked against them.`,
+        ),
+      ).toBeVisible();
     });
 
     it("moves the focus to the meal's title on every opening", async () => {

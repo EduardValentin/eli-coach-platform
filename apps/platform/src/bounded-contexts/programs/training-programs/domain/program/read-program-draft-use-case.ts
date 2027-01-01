@@ -1,6 +1,10 @@
 import type { ClockPort } from "../clock-port";
 import { CalendarDay } from "./calendar-day";
 import type {
+  ClientAllergens,
+  ClientAllergensPort,
+} from "./client-allergens-port";
+import type {
   ClientCoaching,
   ClientCoachingFacts,
   ClientCoachingPort,
@@ -65,6 +69,7 @@ export type ProgramDraftReading =
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormula[];
       cycle: DraftCycle;
+      clientAllergens: ClientAllergens;
       libraryEquipment: Equipment[];
       publishOpensAt: Date | null;
       now: Date;
@@ -78,6 +83,7 @@ type ReadProgramDraftUseCaseOptions = {
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   clientNutritionPort: ClientNutritionPort;
   clientCyclePort: ClientCyclePort;
+  clientAllergensPort: ClientAllergensPort;
   clientTimeZonePort: ClientTimeZonePort;
   zonedDaysPort: ZonedDaysPort;
   libraryExercisesPort: LibraryExercisesPort;
@@ -110,6 +116,7 @@ export class ReadProgramDraftUseCase {
       coachingEndedPort,
       clientCoachingPort,
       clientNutritionPort,
+      clientAllergensPort,
       libraryExercisesPort,
       placeableNutritionPort,
       ownFormulasPort,
@@ -157,6 +164,7 @@ export class ReadProgramDraftUseCase {
       ),
       ownFormulas: await ownFormulasPort.list(coachAccountId),
       cycle: await this.cycleAt(now, clientId),
+      clientAllergens: await clientAllergensPort.allergensOf(clientId),
       libraryEquipment: LibraryEquipment.coveredBy(
         coachingFacts?.equipment ?? [],
       ),

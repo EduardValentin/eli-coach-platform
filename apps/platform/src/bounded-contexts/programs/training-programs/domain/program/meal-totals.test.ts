@@ -114,4 +114,28 @@ describe("MealTotals", () => {
 
     expect(MealTotals.ofDay(plan, "mon").kcal).toBe(1344);
   });
+
+  it("counts an alternative on its own and never in its meal or day", () => {
+    const original = recipeOf("pilaf", [
+      ingredientGiving("rice", 100, { kcal: 600, protein: 40 }),
+    ]);
+    const alternative = recipeOf("risotto", [
+      ingredientGiving("arborio", 100, { kcal: 648, protein: 30 }),
+    ]);
+    const withAlternative = { ...original, alternatives: [alternative] };
+    const mondayLunchOf = (item: PlacedRecipe) =>
+      planHolding([{ day: "mon", mealId: "lunch", items: [item] }]);
+
+    expect(MealTotals.ofItem(alternative)).toEqual({
+      ...NOTHING,
+      kcal: 648,
+      protein: 30,
+    });
+    expect(MealTotals.ofMeal([withAlternative])).toEqual(
+      MealTotals.ofMeal([original]),
+    );
+    expect(MealTotals.ofDay(mondayLunchOf(withAlternative), "mon")).toEqual(
+      MealTotals.ofDay(mondayLunchOf(original), "mon"),
+    );
+  });
 });

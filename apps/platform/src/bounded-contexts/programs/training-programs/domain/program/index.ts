@@ -8,6 +8,10 @@ export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
+export {
+  type ClientAllergens,
+  type ClientAllergensPort,
+} from "./client-allergens-port";
 export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { CoolDownEditing } from "./cool-down-editing";
 export { CycleEstimate } from "./cycle-estimate";
@@ -139,12 +143,14 @@ export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
   LEAST_SERVINGS,
   MealFilling,
+  MOST_ALTERNATIVES,
   MOST_GRAMS,
   MOST_ITEMS_IN_A_MEAL,
   MOST_SERVINGS,
   type FilledMeal,
   type FoodValuesPer100g,
   type MealSlot,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
   type PlacedItem,
@@ -342,6 +348,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
+export { RecipeSafety, type RecipeSafetyFinding } from "./recipe-safety";
 export { RowWeeks } from "./row-weeks";
 export { SessionTiming } from "./session-timing";
 export {

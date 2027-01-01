@@ -205,28 +205,38 @@ const foodValuesPer100gSchema = z.strictObject({
   fat: z.number(),
 });
 
+const placedAlternativeSchema = z.strictObject({
+  id: z.string(),
+  kind: z.literal("recipe"),
+  recipeId: z.string(),
+  name: z.string(),
+  icon: z.string().nullable(),
+  prepMinutes: z.number(),
+  cookMinutes: z.number(),
+  instructions: z.string(),
+  ingredients: z.array(
+    z.strictObject({
+      foodId: z.string(),
+      name: z.string(),
+      grams: z.number(),
+      method: z.string(),
+      per100g: foodValuesPer100gSchema,
+    }),
+  ),
+});
+
+const placedRecipeSchema = placedAlternativeSchema.extend({
+  ingredients: z.array(
+    placedAlternativeSchema.shape.ingredients.element.extend({
+      locked: z.boolean().optional(),
+    }),
+  ),
+  servings: z.number().optional(),
+  alternatives: z.array(placedAlternativeSchema).optional(),
+});
+
 const placedItemSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    id: z.string(),
-    kind: z.literal("recipe"),
-    recipeId: z.string(),
-    name: z.string(),
-    icon: z.string().nullable(),
-    prepMinutes: z.number(),
-    cookMinutes: z.number(),
-    instructions: z.string(),
-    ingredients: z.array(
-      z.strictObject({
-        foodId: z.string(),
-        name: z.string(),
-        grams: z.number(),
-        method: z.string(),
-        per100g: foodValuesPer100gSchema,
-        locked: z.boolean().optional(),
-      }),
-    ),
-    servings: z.number().optional(),
-  }),
+  placedRecipeSchema,
   z.strictObject({
     id: z.string(),
     kind: z.literal("food"),

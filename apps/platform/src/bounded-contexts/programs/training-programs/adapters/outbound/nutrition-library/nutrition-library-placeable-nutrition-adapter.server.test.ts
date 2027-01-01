@@ -47,6 +47,7 @@ const HER_NUTRITION: PlaceableNutrition = {
           protein: 16.9,
           carb: 66.3,
           fat: 6.9,
+          allergens: [],
         },
       ],
     },

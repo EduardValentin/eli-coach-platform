@@ -48,6 +48,7 @@ import { PublishedProgramFacadeAdapter } from "~/bounded-contexts/programs/train
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
 import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
+import { ClientsClientAllergensAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-allergens-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
 import { ClientsClientCycleAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-cycle-adapter.server";
 import { ClientsClientNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-nutrition-adapter.server";
@@ -242,6 +243,9 @@ export function composeTrainingProgramsFeature(
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
         clientCyclePort,
+        clientAllergensPort: new ClientsClientAllergensAdapter(
+          handles.clientCoachingFacade,
+        ),
         clientTimeZonePort: new ClientsClientTimeZoneAdapter(
           handles.clientLookupFacade,
         ),

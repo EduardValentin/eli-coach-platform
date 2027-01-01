@@ -330,4 +330,73 @@ export class CoachMealPlanPage {
       this.page.getByRole("textbox", { name: `Grams of ${food}`, exact: true }),
     ).toHaveValue(String(grams));
   }
+
+  private get alternativesList(): Locator {
+    return this.page.getByRole("list", { name: /^Alternatives to / });
+  }
+
+  private addAlternativeButton(recipe: string): Locator {
+    return this.page.getByRole("button", {
+      name: `Add ${recipe} as an alternative`,
+      exact: true,
+    });
+  }
+
+  async suggestAlternatives(original: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `Suggest alternatives to ${original}` })
+      .click();
+  }
+
+  async browseAlternatives(original: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `Add an alternative to ${original}` })
+      .click();
+  }
+
+  async addAlternative(recipe: string): Promise<void> {
+    await this.addAlternativeButton(recipe).click();
+  }
+
+  async finishAlternatives(): Promise<void> {
+    await this.page.getByRole("button", { name: "Done", exact: true }).click();
+  }
+
+  async removeAlternative(recipe: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `Remove ${recipe} from alternatives` })
+      .click();
+  }
+
+  async expectBlockedAlternative(
+    recipe: string,
+    reason: string,
+  ): Promise<void> {
+    await expect(
+      this.page.getByRole("listitem").filter({ hasText: recipe }),
+    ).toContainText(reason);
+    await expect(this.addAlternativeButton(recipe)).toHaveCount(0);
+  }
+
+  async expectNoSuggestion(recipe: string): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", { name: "Suggested for lunch" }),
+    ).toBeVisible();
+    await expect(
+      this.page.getByRole("heading", { name: recipe, exact: true }),
+    ).toHaveCount(0);
+  }
+
+  async expectAlternatives(rows: readonly RegExp[]): Promise<void> {
+    await expect(this.alternativesList.getByRole("listitem")).toHaveText([
+      ...rows,
+    ]);
+  }
+
+  async expectNoAlternatives(): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", { name: "Alternatives", exact: true }),
+    ).toBeVisible();
+    await expect(this.alternativesList).toHaveCount(0);
+  }
 }

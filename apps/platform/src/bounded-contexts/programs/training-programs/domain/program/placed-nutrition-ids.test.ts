@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { FoodValuesPer100g, PlacedItem } from "./meal-filling";
+import type {
+  FoodValuesPer100g,
+  PlacedAlternative,
+  PlacedItem,
+} from "./meal-filling";
 import { PlacedNutritionIds } from "./placed-nutrition-ids";
 import type { Nutrition, ProgramContent } from "./program-content";
 
@@ -28,7 +32,11 @@ function food(id: string, foodId: string): PlacedItem {
   };
 }
 
-function recipe(id: string, recipeId: string, foodIds: string[]): PlacedItem {
+function recipe(
+  id: string,
+  recipeId: string,
+  foodIds: string[],
+): PlacedAlternative {
   return {
     id,
     kind: "recipe",
@@ -102,6 +110,40 @@ describe("PlacedNutritionIds usedBy", () => {
 
     // assert
     expect(used).toEqual({ foodIds: ["oats"], recipeIds: ["porridge"] });
+  });
+
+  it("lists the recipes of alternatives and their ingredients, each once", () => {
+    // arrange
+    const content = contentWith({
+      mealPlan: {
+        meals: [{ id: "lunch", name: "Lunch", time: "12:30" }],
+        filledMeals: [
+          {
+            day: "mon",
+            mealId: "lunch",
+            items: [
+              {
+                ...recipe("a", "porridge", ["oats", "milk"]),
+                alternatives: [
+                  recipe("b", "pudding", ["chia", "milk"]),
+                  recipe("c", "omelette", ["eggs"]),
+                ],
+              },
+              recipe("d", "pudding", ["chia", "milk"]),
+            ],
+          },
+        ],
+      },
+    });
+
+    // act
+    const used = PlacedNutritionIds.usedBy(content);
+
+    // assert
+    expect(used).toEqual({
+      foodIds: ["oats", "milk", "chia", "eggs"],
+      recipeIds: ["porridge", "pudding", "omelette"],
+    });
   });
 
   it.each<[string, Nutrition | undefined]>([

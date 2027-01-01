@@ -46,6 +46,7 @@ const PILAF: PlaceableRecipe = {
       protein: 22.5,
       carb: 0,
       fat: 2.6,
+      allergens: [],
     },
     {
       foodId: "rice",
@@ -56,6 +57,7 @@ const PILAF: PlaceableRecipe = {
       protein: 2.7,
       carb: 28.2,
       fat: 0.3,
+      allergens: [],
     },
   ],
 };
