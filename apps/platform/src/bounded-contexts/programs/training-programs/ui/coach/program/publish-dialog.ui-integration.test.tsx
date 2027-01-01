@@ -26,7 +26,7 @@ import {
   type Mock,
 } from "vitest";
 
-import { coachClientProfilePath } from "~/bounded-contexts/clients/public/paths";
+import { coachClientFoodAllergensPath } from "~/bounded-contexts/clients/public/paths";
 import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
 import {
   programPagePath,
@@ -522,7 +522,7 @@ describe("the publish dialog with things worth a look", () => {
     // assert
     expect(
       within(worthALook()).getByRole("link", { name: sentence }),
-    ).toHaveAttribute("href", coachClientProfilePath(CLIENT_ID));
+    ).toHaveAttribute("href", coachClientFoodAllergensPath(CLIENT_ID));
   });
 
   it("publishes on Publish anyway, says so and opens the program page", async () => {

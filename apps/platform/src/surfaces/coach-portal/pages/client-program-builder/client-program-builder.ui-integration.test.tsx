@@ -33,7 +33,10 @@ import {
   vi,
 } from "vitest";
 
-import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
+import {
+  coachClientFoodAllergensPath,
+  coachClientPath,
+} from "~/bounded-contexts/clients/public/paths";
 import { clientAction as recordOpening } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/coach/coach-check-in-form-opening";
 import {
   clientLoader as readLatestForm,
@@ -2420,6 +2423,163 @@ describe("leaving with unsaved changes", () => {
 
     // assert
     expect([untouched, whileSaving, onceSaved]).toEqual([false, true, false]);
+  });
+});
+
+describe.each([
+  { list: "Review the draft", opener: { name: /worth a look$/ } },
+  { list: "Publish version 1", opener: { name: "Publish" } },
+])("the allergies warning chosen under $list", ({ list, opener }) => {
+  const NOT_ASKED = "Jane has not been asked about allergies.";
+
+  beforeEach(() => {
+    storedView = draftView({
+      content: {
+        ...filledPlan(),
+        nutrition: {
+          mealPlan: {
+            meals: [{ id: "lunch", name: "Lunch", time: "13:00" }],
+            filledMeals: [
+              {
+                day: "tue",
+                mealId: "lunch",
+                items: [
+                  {
+                    id: "item-tahini",
+                    kind: "food",
+                    foodId: "tahini",
+                    name: "Tahini",
+                    icon: "apple",
+                    grams: 100,
+                    per100g: { kcal: 595, protein: 17, carb: 21, fat: 54 },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
+
+  async function openList(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", opener));
+
+    return screen.findByRole("dialog", { name: list });
+  }
+
+  async function findWarning(
+    user: ReturnType<typeof userEvent.setup>,
+  ): Promise<HTMLElement> {
+    return within(await openList(user)).getByRole("link", { name: NOT_ASKED });
+  }
+
+  function address(): string {
+    const { pathname, hash } = router.state.location;
+
+    return `${pathname}${hash}`;
+  }
+
+  it("is a link to her food allergens that closes the list and opens them", async () => {
+    // arrange
+    const user = await renderBuilder();
+    const warning = await findWarning(user);
+    expect(warning).toHaveAttribute(
+      "href",
+      coachClientFoodAllergensPath(CLIENT_ID),
+    );
+
+    // act
+    await user.click(warning);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Profile page" }),
+    ).toBeInTheDocument();
+    expect(address()).toBe(coachClientFoodAllergensPath(CLIENT_ID));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(saveRequests).toEqual([]);
+  });
+
+  it("closes the list, saves the draft and only then opens her food allergens", async () => {
+    // arrange
+    const save = heldUntil(savedAt(FIRST_SAVE_AT));
+    answerSaves(save.answer);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+
+    // act
+    await user.click(await findWarning(user));
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(address()).toBe(programBuilderPath(CLIENT_ID));
+
+    // act
+    save.release();
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Profile page" }),
+    ).toBeInTheDocument();
+    expect(address()).toBe(coachClientFoodAllergensPath(CLIENT_ID));
+    expect(saveRequests).toEqual([
+      expect.objectContaining({ level: "advanced" }),
+    ]);
+  });
+
+  it.each([
+    { when: "fails as she leaves", failedBefore: false },
+    { when: "had failed already", failedBefore: true },
+  ])(
+    "asks alone when the save $when, and Keep editing returns to the place heading",
+    async ({ failedBefore }) => {
+      // arrange
+      answerSaves(failing);
+      const user = await renderBuilder();
+      await chooseLevel(user, "Advanced");
+      if (failedBefore) {
+        await advance(SAVE_DELAY_MS);
+        await screen.findByRole("alert");
+      }
+
+      // act
+      await user.click(await findWarning(user));
+
+      // assert
+      const asking = await screen.findByRole("dialog", {
+        name: "Unsaved changes",
+      });
+      expect(screen.getAllByRole("dialog", { hidden: true })).toEqual([asking]);
+
+      // act
+      await user.click(
+        within(asking).getByRole("button", { name: "Keep editing" }),
+      );
+
+      // assert
+      await waitFor(() =>
+        expect(screen.getByRole("heading", { level: 1 })).toHaveFocus(),
+      );
+      expect(address()).toBe(programBuilderPath(CLIENT_ID));
+    },
+  );
+
+  it("stays in the builder with the list open when the link opens in a new tab", async () => {
+    // arrange
+    const user = await renderBuilder();
+    const warning = await findWarning(user);
+
+    // act
+    const opensHere = !fireEvent.click(warning, { metaKey: true });
+
+    // assert
+    expect(opensHere).toBe(false);
+    expect(screen.getByRole("dialog", { name: list })).toBeInTheDocument();
+    expect(address()).toBe(programBuilderPath(CLIENT_ID));
   });
 });
 
@@ -6085,6 +6245,10 @@ async function renderBuilder({
       {
         Component: () => <h1>Client page</h1>,
         path: "/coach/clients/:clientId",
+      },
+      {
+        Component: () => <h1>Profile page</h1>,
+        path: "/coach/clients/:clientId/profile",
       },
       {
         Component: () => <h1>Program page</h1>,

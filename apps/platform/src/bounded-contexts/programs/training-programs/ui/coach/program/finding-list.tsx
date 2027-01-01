@@ -1,7 +1,9 @@
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import { ArrowRight } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
+
+import { LEAVES_ONCE_CLOSED, opensElsewhere } from "./leave-warning";
 
 const FINDING_ROW_CLASS =
   "flex min-h-12 w-full items-center gap-3 py-3 text-left md:min-h-9 md:py-1.5";
@@ -41,10 +43,21 @@ type FindingLinkRowProps = {
   onOpen: () => void;
 };
 
-/** A finding whose place is another page. */
+/** A finding whose place is another page, which `onOpen` leaves for once the list has closed. */
 export function FindingLinkRow({ children, to, onOpen }: FindingLinkRowProps) {
+  function open(event: MouseEvent<HTMLAnchorElement>) {
+    if (opensElsewhere(event, event.currentTarget)) return;
+    event.preventDefault();
+    onOpen();
+  }
+
   return (
-    <Link className={OPENING_ROW_CLASS} onClick={onOpen} to={to}>
+    <Link
+      {...LEAVES_ONCE_CLOSED}
+      className={OPENING_ROW_CLASS}
+      onClick={open}
+      to={to}
+    >
       {children}
       <OpeningArrow />
     </Link>

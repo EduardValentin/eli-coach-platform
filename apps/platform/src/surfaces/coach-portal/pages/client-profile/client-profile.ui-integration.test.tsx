@@ -31,6 +31,7 @@ import type { ClientProfileView } from "~/bounded-contexts/clients/client-profil
 import { clientAction as saveIdentity } from "~/bounded-contexts/clients/clients/adapters/inbound/http/coach/coach-client-identity";
 import {
   COACH_CLIENT_PROFILE_ROUTE_SEGMENT,
+  coachClientFoodAllergensPath,
   coachClientPath,
   coachClientProfilePath,
 } from "~/bounded-contexts/clients/clients/public/paths";
@@ -766,6 +767,92 @@ describe("her food allergens on the coach's profile page", () => {
   });
 });
 
+describe("the coach's profile page opened at her food allergens", () => {
+  const AT_FOOD_ALLERGENS = {
+    address: coachClientFoodAllergensPath(CLIENT_ID),
+  };
+
+  function allergensGroup(): HTMLElement {
+    return within(coachingCard()).getByRole("group", {
+      name: "Food allergens",
+    });
+  }
+
+  it("puts the focus on the group, which says she was not asked yet, with the suggestions closed", async () => {
+    // arrange
+    const scrolledTo: { element: Element; how: unknown }[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+      how,
+    ) {
+      scrolledTo.push({ element: this, how });
+    });
+
+    // act
+    await renderProfilePage({ profile: APPROVED }, AT_FOOD_ALLERGENS);
+
+    // assert
+    await waitFor(() => expect(allergensGroup()).toHaveFocus());
+    expect(allergensGroup()).toHaveAccessibleDescription(NOT_ASKED);
+    expect(allergensGroup()).toHaveAttribute("id", "food-allergens");
+    expect(allergensField()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(scrolledTo).toEqual([
+      {
+        element: allergensGroup(),
+        how: { behavior: "instant", block: "center" },
+      },
+    ]);
+  });
+
+  it("moves to the field on Tab, and tints the group only while it has the focus itself", async () => {
+    // arrange
+    const user = await renderProfilePage(
+      { profile: APPROVED },
+      AT_FOOD_ALLERGENS,
+    );
+    await waitFor(() => expect(allergensGroup()).toHaveFocus());
+    expect(allergensGroup()).toHaveClass("focus:bg-surface-brand-soft");
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(allergensField()).toHaveFocus();
+    expect(allergensGroup()).not.toHaveClass("bg-surface-brand-soft");
+  });
+
+  it("has no description once her allergens are recorded", async () => {
+    // arrange, act
+    await renderProfilePage(
+      { profile: withAllergens({ known: [], inOwnWords: ["kiwi"] }) },
+      AT_FOOD_ALLERGENS,
+    );
+
+    // assert
+    await waitFor(() => expect(allergensGroup()).toHaveFocus());
+    expect(allergensGroup()).not.toHaveAccessibleDescription();
+  });
+
+  it("puts the focus on the Coaching heading while her answers are unavailable", async () => {
+    // arrange, act
+    await renderProfilePage({ profile: BEFORE_APPROVAL }, AT_FOOD_ALLERGENS);
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Coaching" })).toHaveFocus(),
+    );
+  });
+
+  it("leaves the focus alone when the address names no field", async () => {
+    // arrange, act
+    await renderProfilePage({ profile: APPROVED });
+
+    // assert
+    expect(allergensGroup()).not.toHaveFocus();
+  });
+});
+
 describe("her picture on the coach's profile page", () => {
   it("uploads a picture the coach chooses and confirms it", async () => {
     // arrange
@@ -961,7 +1048,10 @@ function recordUploads(method: "post" | "delete"): string[] {
 
 async function renderProfilePage(
   loaded: { profile: ClientProfileView },
-  options: Parameters<typeof userEvent.setup>[0] = {},
+  {
+    address = coachClientProfilePath(CLIENT_ID),
+    ...options
+  }: Parameters<typeof userEvent.setup>[0] & { address?: string } = {},
 ) {
   const user = userEvent.setup(options);
   const router = createMemoryRouter(
@@ -995,7 +1085,7 @@ async function renderProfilePage(
         ],
       },
     ],
-    { initialEntries: [coachClientProfilePath(CLIENT_ID)] },
+    { initialEntries: [address] },
   );
 
   render(<RouterProvider router={router} />);

@@ -287,6 +287,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -1255,7 +1256,6 @@ describe("nutrition in the Review the draft list", () => {
 
       afterEach(() => {
         stubMatchMedia((query) => query.includes("min-width"));
-        vi.restoreAllMocks();
       });
 
       it("gives the focus to the item inside the meal's drawer, and to the meal's cell once the drawer closes", async () => {
@@ -1330,6 +1330,50 @@ describe("nutrition in the Review the draft list", () => {
           await waitFor(() => expect(focused()).toHaveTextContent(focus));
         },
       );
+    });
+
+    it("asks about unsaved changes only once the list has left", async () => {
+      // arrange
+      keepClosedListsLeaving();
+      server.use(
+        http.put(
+          `*${programDraftSavePath(CLIENT_ID)}`,
+          () => new HttpResponse(null, { status: 500 }),
+        ),
+      );
+      const user = await renderBuilder(
+        draftView({
+          ...draftHolding(ONE_MEAL_HELD),
+          clientAllergens: { status: "not-asked" },
+        }),
+      );
+      await chooseOption(user, "Level", "Advanced");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await screen.findByRole("alert");
+      await user.click(screen.getByRole("button", opener));
+      const listed = await screen.findByRole("dialog", { name: list });
+
+      // act
+      await user.click(
+        within(listed).getByRole("link", {
+          name: "Jane has not been asked about allergies.",
+        }),
+      );
+
+      // assert
+      await waitFor(() =>
+        expect(listed).toHaveAttribute("data-state", "closed"),
+      );
+      expect(openDrawer("Unsaved changes")).not.toBeInTheDocument();
+
+      // act
+      finishLeaving(listed);
+
+      // assert
+      await waitFor(() =>
+        expect(openDrawer("Unsaved changes")).toBeInTheDocument(),
+      );
+      expect(listed).not.toBeInTheDocument();
     });
   });
 

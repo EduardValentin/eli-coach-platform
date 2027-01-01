@@ -2,7 +2,7 @@ import { cn } from "~/shared/design-system/lib";
 import { Button, InlineWarning } from "~/shared/design-system/primitives";
 import { RotateCcw } from "lucide-react";
 
-import { coachClientProfilePath } from "~/bounded-contexts/clients/public/paths";
+import { coachClientFoodAllergensPath } from "~/bounded-contexts/clients/public/paths";
 import {
   NutritionWarnings,
   PublishWarnings,
@@ -154,7 +154,7 @@ function WarningRow({ warning, client, onOpen }: WarningRowProps) {
     return (
       <FindingLinkRow
         onOpen={() => onOpen(target)}
-        to={coachClientProfilePath(client.clientId)}
+        to={coachClientFoodAllergensPath(client.clientId)}
       >
         {sentence}
       </FindingLinkRow>

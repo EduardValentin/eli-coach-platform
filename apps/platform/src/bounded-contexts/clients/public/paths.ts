@@ -4,6 +4,6 @@ export {
   CLIENT_ENDED_ROUTE_SEGMENT,
   CLIENT_ONBOARDING_PATH,
   COACH_CLIENTS_ROUTE_SEGMENT,
+  coachClientFoodAllergensPath,
   coachClientPath,
-  coachClientProfilePath,
 } from "../clients/public/paths";

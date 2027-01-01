@@ -22,7 +22,10 @@ import { DndProvider } from "react-dnd";
 import { TouchBackend } from "react-dnd-touch-backend";
 import { Link } from "react-router";
 
-import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
+import {
+  coachClientFoodAllergensPath,
+  coachClientPath,
+} from "~/bounded-contexts/clients/public/paths";
 import {
   programBuilderPath,
   programSetupPath,
@@ -86,7 +89,7 @@ import {
   type BuilderClient,
   type TopBarSidePanel,
 } from "./editor-top-bar";
-import { LeaveWarning } from "./leave-warning";
+import { LeaveWarning, useLeaveGuard } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
 import { MealPanel, placedNameOf } from "./meal-panel";
 import { dayHeaderOf } from "./meal-week";
@@ -307,6 +310,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
   const findings = useDraftFindings(builder);
+  const leaveGuard = useLeaveGuard({
+    builderPath: programBuilderPath(view.client.clientId),
+    saving,
+  });
   const libraryPicks = useMemo(
     () =>
       new LibraryPicks({
@@ -342,6 +349,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const draftActionsButton = useRef<HTMLButtonElement>(null);
   const findingDestination = useRef<FocusTarget | null>(null);
   const mealAwaitingList = useRef<MealSlot | null>(null);
+  const foodAllergensAwaitList = useRef(false);
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
     () =>
@@ -538,6 +546,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   function openFinding(target: FindingTarget) {
     findingDestination.current = () => placeHeading.current;
     mealAwaitingList.current = null;
+    foodAllergensAwaitList.current = false;
     setArrival(null);
     switch (target.kind) {
       case "block":
@@ -558,17 +567,26 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
         arriveAt(target);
         break;
       case "client-allergens":
+        foodAllergensAwaitList.current = true;
         break;
     }
   }
 
   // Runs once the list has closed. A panel that opened sooner would sit on top
-  // of a list still leaving, and the page under a closing dialog is hidden from
-  // assistive technology until then.
+  // of a list still leaving, as would the question about unsaved changes, and
+  // the page under a closing dialog is hidden from assistive technology until
+  // then.
   function arriveAtFinding(): HTMLElement | null {
     const slot = mealAwaitingList.current;
     mealAwaitingList.current = null;
     if (slot) flushSync(() => builder.openMealPanel({ kind: "meal", slot }));
+    if (foodAllergensAwaitList.current) {
+      foodAllergensAwaitList.current = false;
+      void leaveGuard.leaveFor({
+        to: coachClientFoodAllergensPath(view.client.clientId),
+        returnFocusTo: placeHeading,
+      });
+    }
 
     return findingDestination.current?.() ?? placeHeading.current;
   }
@@ -767,10 +785,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             open={saving.state === "changed-elsewhere"}
             returnFocusTo={placeHeading}
           />
-          <LeaveWarning
-            builderPath={programBuilderPath(view.client.clientId)}
-            saving={saving}
-          />
+          <LeaveWarning {...leaveGuard.warning} />
         </div>
       </PlaceHeadingContext.Provider>
     </Sheet>

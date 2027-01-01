@@ -1,16 +1,33 @@
 import { ConfirmDialog } from "~/shared/design-system/overlays";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useNavigate } from "react-router";
 
 import { hasUnsentChanges, type DraftSaving } from "./use-autosaved-draft";
 
-type LeavingLink = { element: HTMLAnchorElement; to: string };
+/** Marks a link in a list that closes first and then leaves through `leaveFor`, so the click reaches the list. */
+export const LEAVES_ONCE_CLOSED = { "data-leaves-once-closed": "" };
+
+type Leaving = { to: string; returnFocusTo: RefObject<HTMLElement | null> };
+
+type ClickKeys = Pick<
+  MouseEvent,
+  "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "button"
+>;
 
 function isOnBuilder(pathname: string, builderPath: string): boolean {
   return pathname === builderPath || pathname.startsWith(`${builderPath}/`);
 }
 
-function opensElsewhere(event: MouseEvent, link: HTMLAnchorElement): boolean {
+export function opensElsewhere(
+  event: ClickKeys,
+  link: HTMLAnchorElement,
+): boolean {
   const modified =
     event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
@@ -21,12 +38,11 @@ function opensElsewhere(event: MouseEvent, link: HTMLAnchorElement): boolean {
   );
 }
 
-function leavingLinkOf(
-  event: MouseEvent,
-  builderPath: string,
-): LeavingLink | null {
+function leavingLinkOf(event: MouseEvent, builderPath: string): Leaving | null {
   if (event.defaultPrevented || !(event.target instanceof Element)) return null;
-  const element = event.target.closest("a[href]:not([download])");
+  const element = event.target.closest(
+    "a[href]:not([download]):not([data-leaves-once-closed])",
+  );
   if (!(element instanceof HTMLAnchorElement) || opensElsewhere(event, element))
     return null;
   const url = new URL(element.href);
@@ -36,7 +52,10 @@ function leavingLinkOf(
   )
     return null;
 
-  return { element, to: `${url.pathname}${url.search}${url.hash}` };
+  return {
+    to: `${url.pathname}${url.search}${url.hash}`,
+    returnFocusTo: { current: element },
+  };
 }
 
 export function warnBeforeUnload(event: BeforeUnloadEvent) {
@@ -44,12 +63,13 @@ export function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = "";
 }
 
-type LeaveWarningProps = { builderPath: string; saving: DraftSaving };
+type LeaveGuardOptions = { builderPath: string; saving: DraftSaving };
 
-export function LeaveWarning({ builderPath, saving }: LeaveWarningProps) {
+/** Saves the draft before the coach leaves the builder, and asks first when it cannot be saved. */
+export function useLeaveGuard({ builderPath, saving }: LeaveGuardOptions) {
   const navigate = useNavigate();
-  const [leavingTo, setLeavingTo] = useState<string | null>(null);
-  const usedLink = useRef<HTMLElement | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [asking, setAsking] = useState(false);
   const latestSaving = useRef(saving);
   latestSaving.current = saving;
   const unsent = hasUnsentChanges(saving.state);
@@ -61,6 +81,21 @@ export function LeaveWarning({ builderPath, saving }: LeaveWarningProps) {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [unsent]);
 
+  const leaveFor = useCallback(
+    async (destination: Leaving) => {
+      setLeaving(destination);
+      const { state, failing, saveNow } = latestSaving.current;
+      if (!hasUnsentChanges(state)) {
+        navigate(destination.to);
+        return;
+      }
+      const result = failing ? "not-saved" : await saveNow();
+      if (result === "saved") navigate(destination.to);
+      if (result === "not-saved") setAsking(true);
+    },
+    [navigate],
+  );
+
   useEffect(() => {
     if (!unsent) return;
     const holdLeaving = (event: MouseEvent) => {
@@ -68,39 +103,40 @@ export function LeaveWarning({ builderPath, saving }: LeaveWarningProps) {
       if (!link) return;
       event.preventDefault();
       event.stopPropagation();
-      usedLink.current = link.element;
-      if (latestSaving.current.failing) {
-        setLeavingTo(link.to);
-        return;
-      }
-      void latestSaving.current.saveNow().then((result) => {
-        if (result === "saved") navigate(link.to);
-        if (result === "not-saved") setLeavingTo(link.to);
-      });
+      void leaveFor(link);
     };
     document.addEventListener("click", holdLeaving, true);
 
     return () => document.removeEventListener("click", holdLeaving, true);
-  }, [unsent, builderPath, navigate]);
+  }, [unsent, builderPath, leaveFor]);
 
   function leaveWithoutSaving() {
-    setLeavingTo(null);
-    if (leavingTo) navigate(leavingTo);
+    setAsking(false);
+    if (leaving) navigate(leaving.to);
   }
 
+  return {
+    leaveFor,
+    warning: {
+      open: asking,
+      onOpenChange: setAsking,
+      onConfirm: leaveWithoutSaving,
+      returnFocusTo: leaving?.returnFocusTo,
+    },
+  };
+}
+
+type LeaveWarningProps = ReturnType<typeof useLeaveGuard>["warning"];
+
+export function LeaveWarning(props: LeaveWarningProps) {
   return (
     <ConfirmDialog
       cancelLabel="Keep editing"
       confirmLabel="Leave without saving"
       description="Your latest changes aren’t saved yet. If you leave now, they’re lost."
-      onConfirm={leaveWithoutSaving}
-      onOpenChange={(open) => {
-        if (!open) setLeavingTo(null);
-      }}
-      open={leavingTo !== null}
-      returnFocusTo={usedLink}
       title="Unsaved changes"
       tone="destructive"
+      {...props}
     />
   );
 }
