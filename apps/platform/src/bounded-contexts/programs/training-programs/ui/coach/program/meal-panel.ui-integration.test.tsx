@@ -125,6 +125,7 @@ const LIBRARY: PlaceableNutrition = {
           protein: 1,
           carb: 4,
           fat: 0,
+          allergens: [],
         },
       ],
     },

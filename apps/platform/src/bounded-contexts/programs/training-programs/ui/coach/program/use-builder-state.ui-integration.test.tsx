@@ -115,6 +115,7 @@ function draftView(mealPlan?: MealPlan): DraftView {
       cycleLengthDays: null,
       today: "2026-11-22",
     },
+    clientAllergens: { status: "none" },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

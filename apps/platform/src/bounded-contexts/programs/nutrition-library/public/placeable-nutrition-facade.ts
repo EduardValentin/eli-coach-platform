@@ -19,6 +19,7 @@ type PlaceableIngredient = {
   protein: number;
   carb: number;
   fat: number;
+  allergens: string[] | null;
 };
 
 export type PlaceableRecipe = {

@@ -977,6 +977,43 @@ describe("a client's training program, from her profile", () => {
       expect(raw).not.toContain("cycleRegularity");
     });
 
+    it("is given her listed allergens without those in her own words, and the allergens of each recipe's ingredients", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(
+        ANA_CLIENT,
+        regularSubmission(),
+      );
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const oats = await foods.createAccepted(COACH_SESSION, {
+        ...OATS,
+        allergens: ["gluten"],
+      });
+      await recipes.createAccepted(COACH_SESSION, porridgeOf(oats.id));
+
+      // act
+      const response = await programs.openBuilderData(COACH_SESSION, clientId);
+
+      // assert
+      const raw = await response.clone().text();
+      const { clientAllergens, nutritionLibrary } = await pageDataIn<{
+        clientAllergens: unknown;
+        nutritionLibrary: { recipes: unknown[] };
+      }>(response, BUILDER_PAGE_ROUTE);
+
+      expect(clientAllergens).toEqual({ status: "recorded", known: ["milk"] });
+      expect(raw).not.toContain("kiwi");
+      expect(nutritionLibrary.recipes).toEqual([
+        expect.objectContaining({
+          ingredients: [
+            expect.objectContaining({
+              foodId: oats.id,
+              allergens: ["gluten"],
+            }),
+          ],
+        }),
+      ]);
+    });
+
     it("says she has no program yet and offers the setup", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -1718,6 +1755,22 @@ describe("a client's training program, from her profile", () => {
       ]);
     });
 
+    it("saves a recipe with an alternative and reads it back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { mealPlan } = await porridgeWithAlternative();
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual({ mealPlan });
+    });
+
     it.each([
       { problem: "0 servings", fit: { servings: 0 } },
       { problem: "20.01 servings", fit: { servings: 20.01 } },
@@ -1850,6 +1903,18 @@ describe("a client's training program, from her profile", () => {
             [others.oats],
           ),
       },
+      {
+        placed: "recipe's alternative",
+        itemOf: ({ own, others }: BothLibraries) => ({
+          ...placedRecipeOf(own.porridge, [own.oats]),
+          alternatives: [
+            placedRecipeOf(
+              { ...others.porridge, ingredients: own.porridge.ingredients },
+              [own.oats],
+            ),
+          ],
+        }),
+      },
     ])(
       "refuses a placed $placed of another coach as not well formed and keeps the stored draft",
       async ({ itemOf }) => {
@@ -1957,6 +2022,20 @@ describe("a client's training program, from her profile", () => {
           message: expect.stringContaining("recipe_program_usages_recipe_id"),
         },
       });
+    });
+
+    it("keeps a recipe placed only as an alternative from being deleted", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const { alternative, mealPlan } = await porridgeWithAlternative();
+      await expectSaved(saveNutrition(clientId, { mealPlan }));
+
+      // act
+      const deleting = recipes.delete(alternative.id);
+
+      // assert
+      await expect(deleting).rejects.toThrow(/recipe_program_usages_recipe_id/);
     });
   });
 
@@ -2305,6 +2384,25 @@ async function porridgeStoredBy(coach: AccountSession) {
   const porridge = await recipes.createAccepted(coach, porridgeOf(oats.id));
 
   return { oats, porridge };
+}
+
+/** The porridge placed in a meal, and a banana porridge as its alternative. */
+async function porridgeWithAlternative() {
+  const { banana, oats, porridge } = await programs.mealPlanFilledFromLibrary();
+  const alternative = await recipes.createAccepted(COACH_SESSION, {
+    ...porridgeOf(banana.id),
+    name: "Banana porridge",
+  });
+
+  return {
+    alternative,
+    mealPlan: mealPlanFilledWith([
+      {
+        ...placedRecipeOf(porridge, [oats]),
+        alternatives: [placedRecipeOf(alternative, [banana])],
+      },
+    ]),
+  };
 }
 
 /** The porridge placed in a meal, with its servings and its oats changed as given. */

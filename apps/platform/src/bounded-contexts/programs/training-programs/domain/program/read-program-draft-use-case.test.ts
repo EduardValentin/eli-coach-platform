@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CalendarDay } from "./calendar-day";
+import type { ClientAllergens } from "./client-allergens-port";
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientCycleFacts } from "./client-cycle-port";
 import type { ClientIdentity } from "./client-identity-port";
@@ -146,6 +147,11 @@ const CYCLE_FACTS: ClientCycleFacts = {
   cycleLengthDays: 29,
 };
 
+const CLIENT_ALLERGENS: ClientAllergens = {
+  status: "recorded",
+  known: ["sesame"],
+};
+
 const HOURS_EAST_OF_UTC: Record<string, number> = {
   "Europe/Bucharest": 2,
   "America/Los_Angeles": -8,
@@ -261,6 +267,7 @@ type Arrangement = {
   programs?: Program[];
   workStart?: Date | null;
   factsOf?: (clientId: string) => Promise<ClientNutritionFacts>;
+  allergensOf?: (clientId: string) => Promise<ClientAllergens>;
   timeZone?: string | null;
   now?: Date;
 };
@@ -272,6 +279,7 @@ function readDraft({
   programs = [],
   workStart = null,
   factsOf = async () => NUTRITION_FACTS,
+  allergensOf = async () => CLIENT_ALLERGENS,
   timeZone = "Europe/Bucharest",
   now = NOW,
 }: Arrangement = {}) {
@@ -283,6 +291,7 @@ function readDraft({
     coachingEndedPort: { hasEnded: async () => coachingEnded },
     clientCoachingPort: { find: async () => clientCoaching },
     clientNutritionPort: { factsOf },
+    clientAllergensPort: { allergensOf },
     clientCyclePort: { factsOf: async () => CYCLE_FACTS },
     clientTimeZonePort: { timeZoneOf: async () => timeZone },
     zonedDaysPort: { dayOf: dayAtFixedOffset },
@@ -366,6 +375,7 @@ describe("ReadProgramDraftUseCase", () => {
       },
       ownFormulas: [STRENGTH_CLIENTS],
       cycle: { ...CYCLE_FACTS, today: "2026-11-22" },
+      clientAllergens: CLIENT_ALLERGENS,
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,
       now: NOW,
@@ -618,6 +628,59 @@ describe("ReadProgramDraftUseCase", () => {
     // assert
     expect(factsOf).not.toHaveBeenCalled();
   });
+
+  it("carries the allergens of the client it was asked for", async () => {
+    // arrange
+    const allergensOf = vi.fn(async () => CLIENT_ALLERGENS);
+    const readProgramDraftUseCase = readDraft({
+      programs: [anasProgram([DRAFT_VERSION])],
+      allergensOf,
+    });
+
+    // act
+    const reading = await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "draft",
+      clientAllergens: CLIENT_ALLERGENS,
+    });
+    expect(allergensOf).toHaveBeenCalledExactlyOnceWith(CLIENT_ID);
+  });
+
+  it.each([
+    { status: "unknown-client", clients: [], programs: [] },
+    { status: "no-program", clients: [ANA], programs: [] },
+    {
+      status: "no-draft",
+      clients: [ANA],
+      programs: [anasProgram([{ ...DRAFT_VERSION, status: "published" }])],
+    },
+  ])(
+    "does not read her allergens when it answers $status",
+    async ({ status, clients, programs }) => {
+      // arrange
+      const allergensOf = vi.fn(async () => CLIENT_ALLERGENS);
+      const readProgramDraftUseCase = readDraft({
+        clients,
+        programs,
+        allergensOf,
+      });
+
+      // act
+      const reading = await readProgramDraftUseCase.execute({
+        clientId: CLIENT_ID,
+        coachAccountId: COACH_ACCOUNT_ID,
+      });
+
+      // assert
+      expect(reading).toMatchObject({ status });
+      expect(allergensOf).not.toHaveBeenCalled();
+    },
+  );
 
   it("still reads her draft once her coaching has ended", async () => {
     // arrange

@@ -2,6 +2,7 @@ import {
   CLIENT_LEVELS,
   type Block,
   type BlockSetup,
+  type ClientAllergens,
   PROGRAM_LANGUAGES,
   type ClientGender,
   type ClientLevel,
@@ -92,6 +93,7 @@ export type ProgramDraftView =
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormulaView[];
       cycle: DraftCycle;
+      clientAllergens: ClientAllergens;
       libraryEquipment: Equipment[];
       now: string;
       publishOpensAt: string | null;
