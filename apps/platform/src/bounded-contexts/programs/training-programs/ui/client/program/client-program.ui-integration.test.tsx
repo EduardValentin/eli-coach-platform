@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ import {
   weekHeading,
   weekSection,
 } from "~test-support/program-reader";
+import { notesOnlyNutrition } from "~test-support/version-nutrition";
 import { stubMatchMedia } from "~test-support/viewport";
 
 import { ClientProgram } from "./client-program";
@@ -32,6 +33,10 @@ import { ClientProgram } from "./client-program";
 type PublishedOwnProgram = Extract<OwnProgramView, { state: "published" }>;
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
+const NUTRITION_OF_VERSION_ONE = {
+  versionNumber: 1,
+  nutrition: notesOnlyNutrition("Eat well."),
+};
 const SQUAT_VIDEO = ownExerciseVideoPath("squat", "video-1");
 
 let renderedRouter: ReturnType<typeof createBrowserRouter> | undefined;
@@ -306,6 +311,153 @@ describe("the client's versions list", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the switch between Training and Nutrition", () => {
+  it("is absent while no version has nutrition, even when the address asks for it", async () => {
+    // arrange, act
+    await renderProgram(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?view=nutrition",
+    );
+
+    // assert
+    expect(screen.queryByRole("tab", { name: "Nutrition" })).toBeNull();
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Easy walk");
+  });
+
+  it("is absent when only an older version has nutrition", async () => {
+    // arrange, act
+    await renderOwnProgram(
+      {
+        ...withTwoVersions(),
+        plan: {
+          ...examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }).plan,
+          versionNumber: 2,
+        },
+        nutrition: [NUTRITION_OF_VERSION_ONE],
+      },
+      "/?view=nutrition",
+    );
+
+    // assert
+    expect(screen.queryByRole("tab", { name: "Nutrition" })).toBeNull();
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Easy walk");
+  });
+
+  it("stands above the week card and opens on Training", async () => {
+    // arrange, act
+    await renderWithNutrition("/");
+
+    // assert
+    const views = screen.getByRole("tablist", { name: "View" });
+    expect(
+      within(views)
+        .getAllByRole("tab")
+        .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]),
+    ).toEqual([
+      ["Training", "true"],
+      ["Nutrition", "false"],
+    ]);
+    expect(
+      views.compareDocumentPosition(weekHeading()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Easy walk");
+  });
+
+  it("shows Nutrition from the keyboard, in place of the day's training, and keeps the week and the day", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderWithNutrition("/?week=3&day=mon");
+    const training = screen.getByRole("tab", { name: "Training" });
+    act(() => training.focus());
+
+    // act
+    await user.keyboard("{ArrowRight}");
+
+    // assert
+    const nutrition = screen.getByRole("tab", { name: "Nutrition" });
+    expect(nutrition).toHaveFocus();
+    expect(nutrition).toHaveAttribute("aria-selected", "true");
+    expect(training).toHaveAttribute("aria-selected", "false");
+    expect(screen.queryByRole("heading", { name: "Full Body A" })).toBeNull();
+    expect(weekHeading()).toHaveTextContent("Plan week 3 of 11");
+    expect(
+      screen.getByRole("tab", { name: /^Monday 21 December/ }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each(["/", "/?view=nutrition", "/?week=11"])(
+    "names the part of the page it changes, with no id used twice, at %s",
+    async (address) => {
+      // arrange, act
+      await renderWithNutrition(address);
+
+      // assert
+      const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+      const controlled = within(screen.getByRole("tablist", { name: "View" }))
+        .getAllByRole("tab")
+        .map((tab) =>
+          document.getElementById(tab.getAttribute("aria-controls") ?? ""),
+        );
+      const shown =
+        screen.queryByRole("tabpanel") ??
+        screen.getByText("This block isn't written yet");
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(controlled[0]).toContainElement(shown);
+      expect(controlled[1]).toBe(controlled[0]);
+      expect(screen.queryAllByRole("tabpanel").length).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it("shows the unwritten block in both views", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderWithNutrition("/?week=11");
+    const inTraining = screen.queryByText("This block isn't written yet");
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Nutrition" }));
+
+    // assert
+    expect(inTraining).toBeInTheDocument();
+    expect(screen.getByText("This block isn't written yet")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Nutrition" })).toBeNull();
+  });
+
+  it("keeps Lifestyle under the day in Nutrition", async () => {
+    // arrange, act
+    await renderWithNutrition("/?view=nutrition");
+
+    // assert
+    expect(
+      screen
+        .getByRole("tabpanel")
+        .compareDocumentPosition(
+          screen.getByRole("button", { name: "Lifestyle" }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
+async function renderWithNutrition(address: string) {
+  const page = withContent(
+    examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+    { lifestyleNotes: "Sleep well." },
+  );
+
+  await renderOwnProgram(
+    { ...ownProgramOf(page), nutrition: [NUTRITION_OF_VERSION_ONE] },
+    address,
+  );
+}
 
 describe("the client's program reading", () => {
   it("shows the week card, the day, Lifestyle, the plan and the versions in that order, without nutrition", async () => {

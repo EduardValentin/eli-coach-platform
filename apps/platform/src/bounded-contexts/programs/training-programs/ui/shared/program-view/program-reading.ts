@@ -1,16 +1,20 @@
 import {
   PlanCalendar,
+  VersionOnDay,
   type CalendarDay,
   type ClientLevel,
   type GuideTexts,
   type LibraryExercise,
   type ProgramContent,
   type ProgramLanguage,
+  type VersionNutrition,
+  type VersionPublishDay,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type {
   ProgramPlanView,
   ProgramReadingView,
   PublishedPlanView,
+  VersionNutritionView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 import { calendarDayOf, longDayMonthText } from "./calendar-days";
@@ -30,6 +34,15 @@ export type PlanReading = {
 export type ProgramReading = PlanReading & {
   plan: ProgramPlanView;
   today: CalendarDay;
+  nutritionByVersion: ReadonlyMap<number, VersionNutrition>;
+  versionPublishDays: VersionPublishDay[];
+};
+
+type PublishedProgram = {
+  plan: ProgramPlanView;
+  reading: ProgramReadingView;
+  versions: readonly { number: number; publishedAt: string | null }[];
+  nutrition: readonly VersionNutritionView[];
 };
 
 function planCalendarOf(
@@ -70,14 +83,40 @@ export function planReadingOf(
 }
 
 export function programReadingOf(
-  { plan, reading }: { plan: ProgramPlanView; reading: ProgramReadingView },
+  { plan, reading, versions, nutrition }: PublishedProgram,
   timeZone: string,
 ): ProgramReading {
   return {
     ...planReadingOf({ plan, reading }, timeZone),
     plan,
     today: calendarDayOf(plan.now, timeZone),
+    nutritionByVersion: new Map(
+      nutrition.map((version) => [version.versionNumber, version.nutrition]),
+    ),
+    versionPublishDays: versions.flatMap(({ number, publishedAt }) =>
+      publishedAt === null
+        ? []
+        : [{ number, publishDay: calendarDayOf(publishedAt, timeZone) }],
+    ),
   };
+}
+
+/** The nutrition of the version in force on a day, or null when that version has none. */
+export function nutritionOn(
+  { nutritionByVersion, versionPublishDays }: ProgramReading,
+  day: CalendarDay,
+): VersionNutrition | null {
+  const version = VersionOnDay.of(versionPublishDays, day);
+
+  return version === null ? null : (nutritionByVersion.get(version) ?? null);
+}
+
+/** Whether the version she reads has nutrition; an older version's does not count. */
+export function hasNutrition({
+  plan,
+  nutritionByVersion,
+}: ProgramReading): boolean {
+  return nutritionByVersion.has(plan.versionNumber);
 }
 
 /** "Ended 18 February" after the plan, "Starts 4 December" before it, nothing while she is in it. */

@@ -1,5 +1,11 @@
 import { Pencil, Route } from "lucide-react";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -20,8 +26,13 @@ import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { LifestyleTexts } from "./lifestyle-texts";
 import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
-import { planStatusText, type ProgramReading } from "./program-reading";
+import {
+  hasNutrition,
+  planStatusText,
+  type ProgramReading,
+} from "./program-reading";
 import { programTextPlacement } from "./program-text-placement";
+import { ViewSwitch } from "./view-switch";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
@@ -99,10 +110,13 @@ export function ProgramViewer({
 }: ProgramViewerProps) {
   const [announcement, setAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const dayId = useId();
   const week = weekViewAt(reading, clampedWeekOfPlan(reading, selection.week));
   const shownDay = shownDayOf(week, selection.day);
   const texts = programTextPlacement(reading, week.block);
   const currentWeek = currentWeekOfPlan(reading);
+  const offersNutrition = hasNutrition(reading);
+  const shownView = offersNutrition ? selection.view : "training";
 
   function changeWeek(weekOfPlan: number) {
     const next = weekViewAt(reading, weekOfPlan);
@@ -138,7 +152,14 @@ export function ProgramViewer({
             value={shownDay.weekday}
             variant="rail"
           >
-            <div className="@container">
+            <div className="@container grid grid-cols-1 gap-4">
+              {offersNutrition && (
+                <ViewSwitch
+                  controls={dayId}
+                  onChoose={(view) => selection.choose({ view })}
+                  view={shownView}
+                />
+              )}
               <section aria-labelledby={WEEK_HEADING_ID}>
                 <WeekCard
                   nav={
@@ -170,23 +191,29 @@ export function ProgramViewer({
               </section>
             </div>
             <div className="@container">
-              {week.isWritten ? (
-                <TabsContent value={shownDay.weekday}>
-                  <DayPanel
-                    context={{ reading, week, texts }}
-                    day={shownDay}
-                    key={`${week.weekOfPlan}-${shownDay.weekday}`}
+              <div id={dayId}>
+                {week.isWritten ? (
+                  <TabsContent value={shownDay.weekday}>
+                    {shownView === "nutrition" ? (
+                      <section aria-label="Nutrition" />
+                    ) : (
+                      <DayPanel
+                        context={{ reading, week, texts }}
+                        day={shownDay}
+                        key={`${week.weekOfPlan}-${shownDay.weekday}`}
+                      />
+                    )}
+                  </TabsContent>
+                ) : (
+                  <UnwrittenBlockPanel
+                    action={unwrittenAction}
+                    description={unwrittenDescription({
+                      name: blockName(week.block),
+                      start: week.blockStart,
+                    })}
                   />
-                </TabsContent>
-              ) : (
-                <UnwrittenBlockPanel
-                  action={unwrittenAction}
-                  description={unwrittenDescription({
-                    name: blockName(week.block),
-                    start: week.blockStart,
-                  })}
-                />
-              )}
+                )}
+              </div>
               <LifestyleTexts parts={texts.lifestyle} />
             </div>
           </Tabs>
