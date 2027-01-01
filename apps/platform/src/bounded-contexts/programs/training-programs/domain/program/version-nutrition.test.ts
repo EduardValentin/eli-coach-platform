@@ -324,13 +324,29 @@ describe("VersionNutritionReading phase extras", () => {
     items: [APPLE],
   };
 
-  function extrasRead(phaseExtras: PhaseExtra[]) {
+  const LUTEAL_UP_IN_A_KNOWN_CYCLE: Nutrition = {
+    dailyTargets: targetsAt(2140),
+    cyclePhases: {
+      calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 200 },
+      publishedCycle: {
+        cycleMode: "adapted",
+        lastPeriodStart: "2027-02-20",
+        cycleLengthDays: 28,
+      },
+    },
+  };
+
+  function extrasRead(
+    phaseExtras: PhaseExtra[],
+    nutrition = LUTEAL_UP_IN_A_KNOWN_CYCLE,
+  ) {
     const mealPlan = {
       ...threeMealsHolding([{ day: "mon", mealId: "lunch", items: [APPLE] }]),
       phaseExtras,
     };
 
-    return VersionNutritionReading.of(contentWith({ mealPlan }))?.phaseExtras;
+    return VersionNutritionReading.of(contentWith({ ...nutrition, mealPlan }))
+      ?.phaseExtras;
   }
 
   it("reads an extra like a meal, under its phase", () => {
@@ -373,6 +389,57 @@ describe("VersionNutritionReading phase extras", () => {
       "extra-early",
       "extra-snack",
     ]);
+  });
+
+  it.each<[string, Nutrition]>([
+    [
+      "whose change lowers the calories",
+      {
+        ...LUTEAL_UP_IN_A_KNOWN_CYCLE,
+        cyclePhases: {
+          ...LUTEAL_UP_IN_A_KNOWN_CYCLE.cyclePhases,
+          calorieChanges: { ...NO_CALORIE_CHANGES, luteal: -100 },
+        },
+      },
+    ],
+    [
+      "whose change takes the calories out of range",
+      {
+        ...LUTEAL_UP_IN_A_KNOWN_CYCLE,
+        cyclePhases: {
+          ...LUTEAL_UP_IN_A_KNOWN_CYCLE.cyclePhases,
+          calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 7860 },
+        },
+      },
+    ],
+    [
+      "of a version published in general mode",
+      {
+        ...LUTEAL_UP_IN_A_KNOWN_CYCLE,
+        cyclePhases: {
+          calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 200 },
+          publishedCycle: {
+            cycleMode: "general",
+            lastPeriodStart: null,
+            cycleLengthDays: null,
+          },
+        },
+      },
+    ],
+    [
+      "of a version without daily calories",
+      { cyclePhases: LUTEAL_UP_IN_A_KNOWN_CYCLE.cyclePhases },
+    ],
+    [
+      "of a version without cycle phases",
+      { dailyTargets: LUTEAL_UP_IN_A_KNOWN_CYCLE.dailyTargets },
+    ],
+  ])("leaves out the extras of a phase %s", (_case, nutrition) => {
+    // act
+    const extras = extrasRead([SNACK], nutrition);
+
+    // assert
+    expect(extras).toEqual(NO_EXTRAS);
   });
 
   it("reads four empty lists for a version without extras", () => {

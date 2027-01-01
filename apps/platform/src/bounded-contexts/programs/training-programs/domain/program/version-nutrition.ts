@@ -55,12 +55,15 @@ export class VersionNutritionReading {
   /** Null when the version has no nutrition. */
   static of(content: ProgramContent): VersionNutrition | null {
     const { dailyTargets, mealPlan, cyclePhases } = content.nutrition ?? {};
-    const reading: VersionNutrition = {
+    const figures = {
       targets: VersionNutritionReading.targetsOf(dailyTargets),
       phaseCalorieChanges: cyclePhases?.calorieChanges ?? NO_CALORIE_CHANGES,
       cycle: VersionNutritionReading.cycleOf(cyclePhases),
+    };
+    const reading: VersionNutrition = {
+      ...figures,
       mealWeek: VersionNutritionReading.mealWeekOf(mealPlan),
-      phaseExtras: VersionNutritionReading.phaseExtrasOf(mealPlan),
+      phaseExtras: VersionNutritionReading.phaseExtrasOf(mealPlan, figures),
       notes: content.nutritionNotes.trim(),
     };
 
@@ -124,18 +127,30 @@ export class VersionNutritionReading {
       .filter((meal) => meal.items.length > 0);
   }
 
+  /** Extras of a phase that does not take them stay with the coach. */
   private static phaseExtrasOf(
     plan: MealPlan | undefined,
+    {
+      targets,
+      phaseCalorieChanges,
+      cycle,
+    }: Pick<VersionNutrition, "targets" | "phaseCalorieChanges" | "cycle">,
   ): Record<CyclePhase, NutritionMeal[]> {
+    const extrasIn = (phase: CyclePhase): NutritionMeal[] =>
+      plan !== undefined &&
+      targets !== null &&
+      cycle !== null &&
+      CyclePhaseTargeting.takesExtras(
+        targets.dailyCalories,
+        phaseCalorieChanges[phase],
+      )
+        ? PhaseExtras.filledOf(plan, phase).map((extra) =>
+            VersionNutritionReading.mealOf(extra, extra.items),
+          )
+        : [];
+
     return Object.fromEntries(
-      CYCLE_PHASES.map((phase) => [
-        phase,
-        plan
-          ? PhaseExtras.filledOf(plan, phase).map((extra) =>
-              VersionNutritionReading.mealOf(extra, extra.items),
-            )
-          : [],
-      ]),
+      CYCLE_PHASES.map((phase) => [phase, extrasIn(phase)]),
     ) as Record<CyclePhase, NutritionMeal[]>;
   }
 

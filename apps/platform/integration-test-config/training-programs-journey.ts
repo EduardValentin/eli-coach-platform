@@ -254,6 +254,11 @@ export function mealPlanFilledWith(items: readonly unknown[]) {
   };
 }
 
+/** Cycle phases in which only luteal changes her calories, upwards. */
+export const LUTEAL_180 = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
+};
+
 /** A luteal extra at 21:00 under an id of its own, holding the items. */
 export function lutealExtraOf(items: readonly unknown[]) {
   return {

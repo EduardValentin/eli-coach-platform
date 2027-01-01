@@ -54,6 +54,8 @@ import {
   exerciseRow,
   filledPlan,
   intervalsSegment,
+  DAILY_TARGETS,
+  LUTEAL_180,
   lutealExtraOf,
   NO_TEXTS,
   placedFoodOf,
@@ -658,7 +660,11 @@ describe("publishing a client's program, and discarding its draft", () => {
       const extra = lutealExtraOf([placedFoodOf(oats)]);
       const clientId = await clientWithDraft({
         ...filledPlan(squat.id),
-        nutrition: { mealPlan: { ...mealPlan, phaseExtras: [extra] } },
+        nutrition: {
+          dailyTargets: DAILY_TARGETS,
+          cyclePhases: LUTEAL_180,
+          mealPlan: { ...mealPlan, phaseExtras: [extra] },
+        },
       });
 
       // act

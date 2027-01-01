@@ -50,6 +50,7 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  LUTEAL_180,
   lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
@@ -99,10 +100,6 @@ const CHANGED_DAILY_TARGETS = {
   adjustmentPercent: -10,
   dailyCalories: 1659,
   macroShares: { protein: 35, carbs: 35, fat: 30 },
-};
-
-const LUTEAL_180 = {
-  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
 };
 
 const GENERAL_COACHING = {
