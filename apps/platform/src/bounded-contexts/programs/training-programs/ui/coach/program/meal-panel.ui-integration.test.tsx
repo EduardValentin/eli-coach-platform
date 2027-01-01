@@ -230,6 +230,7 @@ function renderPanel({
           }
           onOpenMeal={openMeal}
           openMeal={markedMealOf(openPanel)}
+          phaseWeek={null}
         />
         {openPanel && (
           <MealPanel

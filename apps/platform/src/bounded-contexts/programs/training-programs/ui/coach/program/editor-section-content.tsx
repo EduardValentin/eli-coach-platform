@@ -14,7 +14,11 @@ import { DailyTargetsPage } from "./daily-targets";
 import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
-import { MealPlanPage, type MealsPanelToggle } from "./meal-plan-page";
+import {
+  MealPlanPage,
+  type MealsPanelToggle,
+  type PhaseView,
+} from "./meal-plan-page";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
@@ -34,6 +38,13 @@ type MealOpening = {
   onOpenMeal: (slot: MealSlot) => void;
   copiedDay: Weekday | null;
   onCopyDay: (day: Weekday) => void;
+};
+
+const BASE_WEEK_ONLY: PhaseView = {
+  weeks: [],
+  shown: null,
+  onShow: () => {},
+  extrasPanel: { open: false, onToggle: () => {}, button: null },
 };
 
 type EditorSectionContentProps = {
@@ -154,6 +165,7 @@ function StructureSection({
         onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}
+        phaseView={BASE_WEEK_ONLY}
       />
     );
   }
