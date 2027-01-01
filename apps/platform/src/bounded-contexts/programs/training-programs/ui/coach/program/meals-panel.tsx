@@ -30,20 +30,18 @@ import {
   useAnnouncement,
   useEditorAnnouncer,
 } from "./editor-announcer";
-import { MEAL_COLUMNS_CLASS, MealRow } from "./meal-row";
+import {
+  MEAL_COLUMNS_CLASS,
+  MealRow,
+  mealRowControl,
+  type MealRowControl,
+} from "./meal-row";
+import { RemovalQuestion } from "./removal-question";
 import { usePendingFocus } from "./use-pending-focus";
 
 export const MEALS_PANEL_TITLE = "Meals & times";
 
 const mealPlanEditing = new MealPlanEditing({ newId: newBuilderId });
-
-const CONTROL_SELECTORS = {
-  name: "input",
-  time: '[role="combobox"]',
-  remove: 'button:not([role="combobox"])',
-  removalQuestion: '[role="group"]',
-  cancelRemoval: "[data-cancel-removal]",
-};
 
 type MealsPanelProps = {
   mealPlan: MealPlan;
@@ -57,61 +55,6 @@ type AskedRemoval = { mealId: string };
 
 function placeOf({ meals }: MealPlan, mealId: string): number {
   return meals.findIndex((meal) => meal.id === mealId);
-}
-
-type MealRemovalQuestionProps = {
-  meal: Meal;
-  daysLosingFood: number;
-  onConfirm: () => void;
-  onCancel: () => void;
-};
-
-function MealRemovalQuestion({
-  meal,
-  daysLosingFood,
-  onConfirm,
-  onCancel,
-}: MealRemovalQuestionProps) {
-  const questionId = useId();
-  const consequenceId = useId();
-
-  return (
-    <div
-      aria-describedby={consequenceId}
-      aria-labelledby={questionId}
-      className="rounded-control border border-border-default bg-surface-quiet p-4"
-      role="group"
-    >
-      <p
-        className="text-sm font-semibold wrap-anywhere text-text-primary"
-        id={questionId}
-      >
-        {`Remove ${meal.name}?`}
-      </p>
-      <p className="mt-1 text-sm text-text-secondary" id={consequenceId}>
-        {`The food it holds on ${counted(daysLosingFood, "day")} is removed too.`}
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          onClick={onConfirm}
-          size="sm"
-          variant="destructive"
-          width="full-below-sm"
-        >
-          Remove meal
-        </Button>
-        <Button
-          data-cancel-removal
-          onClick={onCancel}
-          size="sm"
-          variant="outline"
-          width="full-below-sm"
-        >
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 export function MealsPanel({
@@ -137,10 +80,8 @@ export function MealsPanel({
     refusedTime && MealPlanEditing.mealAt(mealPlan, refusedTime.time);
   if (refusedTime && !refusedTimeTakenBy) setRefusedTime(null);
 
-  function controlOf(mealId: string, control: keyof typeof CONTROL_SELECTORS) {
-    return rows.current?.querySelector<HTMLElement>(
-      `[data-meal-id="${mealId}"] ${CONTROL_SELECTORS[control]}`,
-    );
+  function controlOf(mealId: string, control: MealRowControl) {
+    return mealRowControl(rows.current, mealId, control);
   }
 
   // An open time list gives the focus back by itself once it has closed; taking it sooner lets the Enter that chose the time open the list again.
@@ -314,36 +255,38 @@ export function MealsPanel({
         </div>
         <ul aria-label="Meals" className="mt-2 grid gap-3" ref={rows}>
           {meals.map((meal) => (
-            <MealRow
-              key={meal.id}
-              meal={meal}
-              onOpenTimes={() => forgetRefusedTime(meal.id)}
-              onRemove={meals.length > 1 ? () => askOrRemove(meal) : undefined}
-              onRemoveFocus={keepHintClosedOnReturn}
-              onRename={(name) =>
-                onChange((current) =>
-                  MealPlanEditing.renamed(current, meal.id, name),
-                )
-              }
-              onRetime={(time) => retime(meal, time)}
-              removalQuestion={
-                askedRemoval?.mealId === meal.id && (
-                  <MealRemovalQuestion
-                    daysLosingFood={
-                      MealFilling.daysHolding(mealPlan, meal.id).length
-                    }
-                    meal={meal}
-                    onCancel={() => keepMeal(askedRemoval)}
-                    onConfirm={() => remove(meal)}
-                  />
-                )
-              }
-              takenBy={
-                refusedTime?.mealId === meal.id
-                  ? (refusedTimeTakenBy ?? undefined)
-                  : undefined
-              }
-            />
+            <li key={meal.id}>
+              <MealRow
+                meal={meal}
+                onOpenTimes={() => forgetRefusedTime(meal.id)}
+                onRemove={
+                  meals.length > 1 ? () => askOrRemove(meal) : undefined
+                }
+                onRemoveFocus={keepHintClosedOnReturn}
+                onRename={(name) =>
+                  onChange((current) =>
+                    MealPlanEditing.renamed(current, meal.id, name),
+                  )
+                }
+                onRetime={(time) => retime(meal, time)}
+                removalQuestion={
+                  askedRemoval?.mealId === meal.id && (
+                    <RemovalQuestion
+                      confirmLabel="Remove meal"
+                      consequence={`The food it holds on ${counted(MealFilling.daysHolding(mealPlan, meal.id).length, "day")} is removed too.`}
+                      onCancel={() => keepMeal(askedRemoval)}
+                      onConfirm={() => remove(meal)}
+                      question={`Remove ${meal.name}?`}
+                    />
+                  )
+                }
+                takenBy={
+                  refusedTime?.mealId === meal.id
+                    ? (refusedTimeTakenBy ?? undefined)
+                    : undefined
+                }
+              />
+            </li>
           ))}
         </ul>
         <div className="mt-4 flex justify-center">

@@ -15,8 +15,10 @@ import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  DailyTargetsCalculation,
   MealFilling,
   WEEKDAYS,
+  type DailyTargets,
   type FilledMeal,
   type MealPlan,
   type MealSlot,
@@ -182,7 +184,23 @@ function apples(count: number): PlacedFood[] {
   }));
 }
 
+function targetsOf(dailyCalories: number): DailyTargets {
+  const calculation = new DailyTargetsCalculation({
+    ageYears: 34,
+    heightCm: null,
+    weightKg: null,
+    gender: "female",
+    activityLevel: null,
+  });
+
+  return calculation.withDailyCalories(
+    calculation.shown(undefined),
+    dailyCalories,
+  );
+}
+
 type PanelStart = {
+  dailyTargets?: DailyTargets;
   filledMeals?: FilledMeal[];
   nutritionLibrary?: PlaceableNutrition;
   presentation?: SidePanelPresentation;
@@ -190,6 +208,7 @@ type PanelStart = {
 };
 
 function renderPanel({
+  dailyTargets,
   filledMeals = [mondayLunchOf(PILAF, APPLE)],
   nutritionLibrary = LIBRARY,
   presentation = "pane",
@@ -223,7 +242,7 @@ function renderPanel({
       <>
         <MealWeek
           copiedDay={copiedDayOf(openPanel)}
-          dailyTargets={undefined}
+          dailyTargets={dailyTargets}
           mealPlan={mealPlan}
           onCopyDay={(day) =>
             open({ kind: "copy", source: { kind: "day", day } })
@@ -235,7 +254,7 @@ function renderPanel({
         {openPanel && (
           <MealPanel
             client={CLIENT}
-            dailyTargets={undefined}
+            dailyTargets={dailyTargets}
             mealPlan={mealPlan}
             nutritionLibrary={nutritionLibrary}
             onChange={(update) => {
@@ -1079,6 +1098,14 @@ describe("adding to a meal", () => {
     expect(
       screen.queryByRole("button", { name: "Add recipe or food" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("orders the picker's recipes by the calories left for each empty meal of the day", () => {
+    // arrange, act
+    renderPanel({ dailyTargets: targetsOf(1_200), filledMeals: [] });
+
+    // assert
+    expect(screen.getByText("Closest to 600 kcal")).toBeVisible();
   });
 
   it("goes from a filled meal to the picker and back", async () => {
