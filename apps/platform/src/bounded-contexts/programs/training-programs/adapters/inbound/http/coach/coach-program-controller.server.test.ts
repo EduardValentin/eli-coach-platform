@@ -228,6 +228,12 @@ const DRAFT_READING: ProgramDraftReading = {
   },
   libraryExercises: [WALKING],
   nutritionLibrary: NUTRITION_LIBRARY,
+  clientAllergens: {
+    status: "recorded",
+    known: ["sesame"],
+    inOwnWords: ["kiwi"],
+  },
+  foodAllergens: { "food-1": ["sesame"], "food-2": null },
   coachingFacts: {
     goal: "Build muscle",
     level: "intermediate",
@@ -1105,6 +1111,12 @@ describe("CoachProgramController loadDraft", () => {
       },
       libraryExercises: [WALKING],
       nutritionLibrary: NUTRITION_LIBRARY,
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: ["kiwi"],
+      },
+      foodAllergens: { "food-1": ["sesame"], "food-2": null },
       clientProfile: {
         goal: "Build muscle",
         equipment: ["Dumbbells"],

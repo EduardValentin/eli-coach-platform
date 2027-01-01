@@ -88,6 +88,8 @@ function draftView(mealPlan?: MealPlan): DraftView {
       language: "en",
     },
     libraryExercises: [],
+    clientAllergens: { status: "not-asked" },
+    foodAllergens: {},
     nutritionLibrary: {
       foods: [],
       recipes: [],

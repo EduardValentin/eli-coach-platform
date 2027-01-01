@@ -92,6 +92,7 @@ export {
   type EquipmentOption,
   type EquipmentUpdate,
 } from "./client-coaching-port";
+export { type ClientAllergensPort } from "./client-allergens-port";
 export {
   type ClientCycleFacts,
   type ClientCyclePort,
@@ -108,6 +109,10 @@ export {
 } from "./client-nutrition-port";
 export { type ClientTimeZonePort } from "./client-time-zone-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
+export {
+  type FoodAllergensPort,
+  type FoodAllergensQuestion,
+} from "./food-allergens-port";
 export {
   type ExerciseUsagePort,
   type VersionExerciseUsage,

@@ -49,6 +49,7 @@ import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/trainin
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
 import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
+import { ClientsClientAllergensAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-allergens-adapter.server";
 import { ClientsClientCycleAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-cycle-adapter.server";
 import { ClientsClientNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-nutrition-adapter.server";
 import { ClientsClientTimeZoneAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-time-zone-adapter.server";
@@ -59,6 +60,7 @@ import { ExerciseLibraryExerciseVideosAdapter } from "~/bounded-contexts/program
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { NutritionLibraryNutritionUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-nutrition-usage-adapter.server";
+import { NutritionLibraryFoodAllergensAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-food-allergens-adapter.server";
 import { NutritionLibraryPlaceableNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-placeable-nutrition-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
@@ -241,6 +243,12 @@ export function composeTrainingProgramsFeature(
           clientLookupFacade: handles.clientLookupFacade,
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
+        clientAllergensPort: new ClientsClientAllergensAdapter(
+          handles.clientCoachingFacade,
+        ),
+        foodAllergensPort: new NutritionLibraryFoodAllergensAdapter(
+          handles.placeableNutritionFacade,
+        ),
         clientCyclePort,
         clientTimeZonePort: new ClientsClientTimeZoneAdapter(
           handles.clientLookupFacade,

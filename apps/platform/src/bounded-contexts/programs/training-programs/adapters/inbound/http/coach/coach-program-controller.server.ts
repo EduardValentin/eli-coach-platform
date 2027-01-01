@@ -394,6 +394,8 @@ export class CoachProgramController {
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
           nutritionLibrary: reading.nutritionLibrary,
+          clientAllergens: reading.clientAllergens,
+          foodAllergens: reading.foodAllergens,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),

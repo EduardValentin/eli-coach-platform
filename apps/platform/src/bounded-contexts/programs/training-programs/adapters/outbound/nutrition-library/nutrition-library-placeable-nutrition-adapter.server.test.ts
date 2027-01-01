@@ -54,7 +54,10 @@ const HER_NUTRITION: PlaceableNutrition = {
   mealTimeTags: [{ id: "mt-breakfast", label: "Breakfast" }],
 };
 
-class PlaceableNutritionFacadeDouble implements PlaceableNutritionFacade {
+class PlaceableNutritionFacadeDouble implements Pick<
+  PlaceableNutritionFacade,
+  "listPlaceable" | "ownsAll"
+> {
   readonly asked: NutritionOwnershipQuestion[] = [];
 
   constructor(private readonly owned = true) {}

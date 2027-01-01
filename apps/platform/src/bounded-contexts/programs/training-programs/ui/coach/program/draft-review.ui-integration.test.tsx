@@ -227,6 +227,8 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
       mealHabits: null,
     },
     ownFormulas: [],
+    clientAllergens: { status: "not-asked" },
+    foodAllergens: {},
     nutritionLibrary: { foods: [], recipes: [], mealTimeTags: [] },
     cycle: {
       cycleMode: null,

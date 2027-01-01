@@ -1,5 +1,6 @@
 import type { ClockPort } from "../clock-port";
 import { CalendarDay } from "./calendar-day";
+import type { ClientAllergensPort } from "./client-allergens-port";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -16,17 +17,20 @@ import type {
 } from "./client-nutrition-port";
 import type { ClientTimeZonePort } from "./client-time-zone-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import type { FoodAllergensPort } from "./food-allergens-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
+import type { ClientAllergens, FoodAllergens } from "./nutrition-warnings";
 import type { OwnFormula } from "./own-formula";
 import type { OwnFormulasPort } from "./own-formulas-port";
 import type {
   PlaceableNutrition,
   PlaceableNutritionPort,
 } from "./placeable-nutrition-port";
+import { PlacedNutritionIds } from "./placed-nutrition-ids";
 import type { Program, PublishedPlan } from "./program";
-import type { Block } from "./program-content";
+import type { Block, ProgramContent } from "./program-content";
 import { ProgramSetup } from "./program-setup";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
@@ -61,6 +65,8 @@ export type ProgramDraftReading =
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
       nutritionLibrary: PlaceableNutrition;
+      clientAllergens: ClientAllergens;
+      foodAllergens: FoodAllergens;
       coachingFacts: ClientCoachingFacts | null;
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormula[];
@@ -77,6 +83,8 @@ type ReadProgramDraftUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   clientNutritionPort: ClientNutritionPort;
+  clientAllergensPort: ClientAllergensPort;
+  foodAllergensPort: FoodAllergensPort;
   clientCyclePort: ClientCyclePort;
   clientTimeZonePort: ClientTimeZonePort;
   zonedDaysPort: ZonedDaysPort;
@@ -110,6 +118,8 @@ export class ReadProgramDraftUseCase {
       coachingEndedPort,
       clientCoachingPort,
       clientNutritionPort,
+      clientAllergensPort,
+      foodAllergensPort,
       libraryExercisesPort,
       placeableNutritionPort,
       ownFormulasPort,
@@ -139,6 +149,8 @@ export class ReadProgramDraftUseCase {
       await clientCoachingPort.find(clientId),
     );
     const now = clockPort.now();
+    const nutritionLibrary =
+      await placeableNutritionPort.listFor(coachAccountId);
 
     return {
       status: "draft",
@@ -149,7 +161,12 @@ export class ReadProgramDraftUseCase {
       draft,
       startingBlockSetup: this.startingBlockSetupOf(program, coachingFacts),
       libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
-      nutritionLibrary: await placeableNutritionPort.listFor(coachAccountId),
+      nutritionLibrary,
+      clientAllergens: await clientAllergensPort.allergensOf(clientId),
+      foodAllergens: await foodAllergensPort.allergensOf({
+        coachAccountId,
+        foodIds: this.placedOrPlaceableFoodIds(draft.content, nutritionLibrary),
+      }),
       coachingFacts,
       nutritionFacts: this.nutritionFactsAt(
         now,
@@ -165,6 +182,24 @@ export class ReadProgramDraftUseCase {
       dayOne: program.dayOne,
       publishedPlan: await this.publishedPlanOf(program),
     };
+  }
+
+  /** A food the coach places later is asked about too, so its allergens are known without another reading. */
+  private placedOrPlaceableFoodIds(
+    content: ProgramContent,
+    { foods, recipes }: PlaceableNutrition,
+  ): string[] {
+    const placeable = [
+      ...foods,
+      ...recipes.flatMap(({ ingredients }) => ingredients),
+    ];
+
+    return [
+      ...new Set([
+        ...PlacedNutritionIds.usedBy(content).foodIds,
+        ...placeable.map(({ foodId }) => foodId),
+      ]),
+    ];
   }
 
   private async publishedPlanOf(

@@ -287,6 +287,7 @@ function createHandles() {
       listPlaceable: vi
         .fn()
         .mockResolvedValue({ foods: [], recipes: [], mealTimeTags: [] }),
+      allergensOfFoods: vi.fn().mockResolvedValue([]),
       ownsAll: vi.fn().mockResolvedValue(true),
     },
     nutritionUsageFacade: {
