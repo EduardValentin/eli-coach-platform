@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
+import { NO_CALORIE_CHANGES } from "./cycle-phase-targets";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
@@ -468,6 +469,63 @@ describe("ReadProgramPageUseCase", () => {
         },
       ],
       draftVersionNumber: null,
+      nutrition: [
+        {
+          versionNumber: 1,
+          nutrition: {
+            targets: null,
+            phaseCalorieChanges: NO_CALORIE_CHANGES,
+            cycle: null,
+            mealWeek: {
+              mon: [],
+              tue: [],
+              wed: [],
+              thu: [],
+              fri: [],
+              sat: [],
+              sun: [],
+            },
+            notes: "Eat protein.",
+          },
+        },
+      ],
+    });
+  });
+
+  it("carries the nutrition of her superseded and published versions, and never the draft's", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      programs: [
+        programWith(
+          [
+            versionOf(1, "superseded", READABLE_CONTENT),
+            versionOf(2, "published", {
+              ...READABLE_CONTENT,
+              nutritionNotes: "Eat more protein.",
+            }),
+            versionOf(3, "draft", {
+              ...READABLE_CONTENT,
+              nutritionNotes: "Drafted notes.",
+            }),
+          ],
+          PUBLISHED_AT,
+        ),
+      ],
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      nutrition: [
+        { versionNumber: 1, nutrition: { notes: "Eat protein." } },
+        { versionNumber: 2, nutrition: { notes: "Eat more protein." } },
+      ],
     });
   });
 

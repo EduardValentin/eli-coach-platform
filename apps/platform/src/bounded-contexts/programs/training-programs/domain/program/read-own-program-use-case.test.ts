@@ -73,6 +73,10 @@ function contentUsing(...exerciseIds: string[]): ProgramContent {
   };
 }
 
+function contentWithNotes(nutritionNotes: string): ProgramContent {
+  return { ...contentUsing("squat"), nutritionNotes };
+}
+
 function versionOf(
   number: number,
   status: ProgramVersionSnapshot["status"],
@@ -256,6 +260,46 @@ describe("ReadOwnProgramUseCase", () => {
     }
     expect(result.content).toStrictEqual(content);
     expect(result.content).not.toHaveProperty("nutrition");
+  });
+
+  it("carries the nutrition of each version she was given that has any, and never the draft's", async () => {
+    // arrange
+    const program = programWith([
+      versionOf(1, "superseded", contentWithNotes("Eat protein.")),
+      versionOf(2, "superseded", contentUsing("old")),
+      versionOf(3, "published", {
+        ...contentUsing("squat"),
+        nutrition: {
+          dailyTargets: { ...DAILY_TARGETS, dailyCalories: 2340 },
+        },
+      }),
+      versionOf(4, "draft", contentWithNotes("Drafted notes.")),
+    ]);
+    const { reading } = readOwnProgram({ program });
+
+    // act
+    const result = await reading;
+
+    // assert
+    expect(result).toMatchObject({
+      status: "published",
+      nutrition: [
+        {
+          versionNumber: 1,
+          nutrition: { targets: null, notes: "Eat protein." },
+        },
+        {
+          versionNumber: 3,
+          nutrition: {
+            targets: {
+              dailyCalories: 2340,
+              macroShares: DAILY_TARGETS.macroShares,
+            },
+            notes: "",
+          },
+        },
+      ],
+    });
   });
 
   it("lists the versions she was given in ascending order and never the draft", async () => {

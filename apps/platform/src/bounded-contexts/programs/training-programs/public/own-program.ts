@@ -1,6 +1,7 @@
 import type {
   ProgramPlanView,
   ProgramReadingView,
+  VersionNutritionView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 export type OwnProgramView =
@@ -11,6 +12,7 @@ export type OwnProgramView =
       reading: ProgramReadingView;
       versions: { number: number; publishedAt: string; changeNote: string }[];
       whatChanged: { versionNumber: number; changeNote: string } | null;
+      nutrition: VersionNutritionView[];
     };
 
 export type OwnProgramState = OwnProgramView["state"];

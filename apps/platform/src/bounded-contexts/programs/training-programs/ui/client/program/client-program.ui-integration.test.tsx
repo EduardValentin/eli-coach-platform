@@ -60,6 +60,7 @@ function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
     whatChanged: null,
+    nutrition: [],
   };
 }
 

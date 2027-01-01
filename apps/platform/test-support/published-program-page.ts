@@ -237,6 +237,7 @@ export function examplePublishedPage(
       draftVersionNumber: null,
       coachingEnded,
     }),
+    nutrition: [],
   };
 }
 
