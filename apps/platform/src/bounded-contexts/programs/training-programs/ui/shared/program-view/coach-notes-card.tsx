@@ -1,9 +1,8 @@
 import { useId } from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
-import { cardVariants } from "~/shared/design-system/primitives";
 
-import { DAY_GUTTER_CLASS } from "./day-layout";
+import { DAY_CARD_CLASS } from "./day-layout";
 import { part } from "./program-text-placement";
 import { TextParts } from "./text-parts";
 
@@ -16,11 +15,7 @@ export function CoachNotesCard({ notes }: { notes: string }) {
   return (
     <section
       aria-labelledby={headingId}
-      className={cn(
-        cardVariants({ variant: "panel" }),
-        DAY_GUTTER_CLASS,
-        "grid gap-2 py-4 @md:py-5",
-      )}
+      className={cn(DAY_CARD_CLASS, "grid gap-2")}
     >
       <h3 className={WIDGET_TITLE_CLASS} id={headingId}>
         Coach&apos;s notes

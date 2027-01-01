@@ -1,11 +1,7 @@
 import { useId } from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
-import {
-  cardVariants,
-  ItemVisual,
-  ValueTile,
-} from "~/shared/design-system/primitives";
+import { ItemVisual, ValueTile } from "~/shared/design-system/primitives";
 
 import {
   foodGlyphOf,
@@ -25,11 +21,7 @@ import {
   type VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import {
-  DAY_GUTTER_CLASS,
-  DAY_TITLE_CLASS,
-  QUIET_INK_CLASS,
-} from "./day-layout";
+import { DAY_CARD_CLASS, DAY_TITLE_CLASS, QUIET_INK_CLASS } from "./day-layout";
 import {
   CYCLE_PHASE_FILL_CLASS,
   CYCLE_PHASE_LABELS,
@@ -40,12 +32,6 @@ import {
   targetsHeading,
 } from "./nutrition-wording";
 import type { DatedWeekDay } from "./week-view";
-
-const CARD_CLASS = cn(
-  cardVariants({ variant: "panel" }),
-  DAY_GUTTER_CLASS,
-  "py-4 @md:py-5",
-);
 
 const ICON_TINT_CLASS: Record<ReturnType<typeof foodTintOf>, string> = {
   teal: "bg-brand-secondary-surface text-brand-secondary",
@@ -164,7 +150,7 @@ export function DayNutritionCard({ nutrition, day }: DayNutritionCardProps) {
   const headingId = useId();
   if (nutrition === null) {
     return (
-      <p className={cn(CARD_CLASS, QUIET_INK_CLASS)}>
+      <p className={cn(DAY_CARD_CLASS, QUIET_INK_CLASS)}>
         Your plan had no nutrition on this day.
       </p>
     );
@@ -177,7 +163,7 @@ export function DayNutritionCard({ nutrition, day }: DayNutritionCardProps) {
   );
 
   return (
-    <section aria-labelledby={headingId} className={CARD_CLASS}>
+    <section aria-labelledby={headingId} className={DAY_CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className={DAY_TITLE_CLASS} id={headingId}>
           {targets ? targetsHeading(day) : mealsHeading(day)}
