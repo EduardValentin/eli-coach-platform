@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 
 export const DAY_GUTTER_CLASS = "px-4 @md:px-6";
 
+export const DAY_TITLE_CLASS =
+  "font-heading text-[1.375rem]/7 tracking-tight text-text-primary";
+
 export const QUIET_INK_CLASS = "text-sm text-text-secondary";
 
 /** The name column beside a 27rem table column from the `@3xl` container up. */

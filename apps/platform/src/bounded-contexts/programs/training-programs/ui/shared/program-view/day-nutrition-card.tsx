@@ -25,7 +25,11 @@ import {
   type VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { DAY_GUTTER_CLASS, QUIET_INK_CLASS } from "./day-layout";
+import {
+  DAY_GUTTER_CLASS,
+  DAY_TITLE_CLASS,
+  QUIET_INK_CLASS,
+} from "./day-layout";
 import {
   CYCLE_PHASE_FILL_CLASS,
   CYCLE_PHASE_LABELS,
@@ -175,10 +179,7 @@ export function DayNutritionCard({ nutrition, day }: DayNutritionCardProps) {
   return (
     <section aria-labelledby={headingId} className={CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3
-          className="font-heading text-[1.375rem]/7 tracking-tight text-text-primary"
-          id={headingId}
-        >
+        <h3 className={DAY_TITLE_CLASS} id={headingId}>
           {targets ? targetsHeading(day) : mealsHeading(day)}
         </h3>
         {phase && <PhaseName phase={phase} />}
