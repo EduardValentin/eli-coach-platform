@@ -42,6 +42,16 @@ const CASES: Case[] = [
     },
     allergens: { status: "recorded", known: ["sesame"] },
   },
+  {
+    case: "recorded without listed allergens when all are in her own words",
+    answer: {
+      clientId: CLIENT_ID,
+      status: "recorded",
+      known: [],
+      inOwnWords: ["kiwi"],
+    },
+    allergens: { status: "recorded", known: [] },
+  },
 ];
 
 describe("ClientsClientAllergensAdapter.allergensOf", () => {
