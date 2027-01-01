@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { ALLERGENS as CLIENT_ALLERGENS } from "~/bounded-contexts/clients/client-profile/domain/client-profile/allergens";
+import { ALLERGENS as FOOD_ALLERGENS } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition/nutrition";
+
 import type {
   FilledMeal,
   MealPlan,
@@ -466,5 +469,9 @@ describe("NutritionWarnings", () => {
 
     expect(new Set(identitiesAt(150)).size).toBe(2);
     expect(identitiesAt(150)).toEqual(identitiesAt(300));
+  });
+
+  it("matches on one vocabulary: a client and a food record the same allergen keys", () => {
+    expect([...FOOD_ALLERGENS].sort()).toEqual([...CLIENT_ALLERGENS].sort());
   });
 });
