@@ -171,7 +171,6 @@ export {
   type ClientAllergens,
   type FoodAllergens,
   type NutritionWarning,
-  type NutritionWarningFacts,
   type PlacedFoodPlace,
 } from "./nutrition-warnings";
 export {
