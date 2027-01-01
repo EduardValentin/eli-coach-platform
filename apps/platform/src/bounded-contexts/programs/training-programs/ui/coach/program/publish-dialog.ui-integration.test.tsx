@@ -486,6 +486,29 @@ describe("the publish dialog with things worth a look", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("publishes nothing when a warning is chosen", async () => {
+    // arrange
+    let publications = 0;
+    answerPublish(() => {
+      publications += 1;
+
+      return HttpResponse.json({ error: "no-program" }, { status: 404 });
+    });
+    const { user, onOpenFinding } = renderDialog({
+      warnings: [EMPTY_MEALS],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", { name: "11 meals are empty." }),
+    );
+
+    // assert
+    expect(onOpenFinding).toHaveBeenCalledOnce();
+    expect(publications).toBe(0);
+  });
+
   it.each<[string, DraftWarning]>([
     ["Jane has not been asked about allergies.", NOT_ASKED],
     [

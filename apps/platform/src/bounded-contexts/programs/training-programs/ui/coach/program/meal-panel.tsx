@@ -71,8 +71,17 @@ import {
 import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
+/** A food placed in a meal: on its own, or as the ingredient at a position in its recipe. */
+type PlacedFoodInMeal = {
+  slot: MealSlot;
+  itemId: string;
+  ingredientPosition: number | null;
+};
+
 type MealPanelProps = {
   open: OpenMealPanel;
+  /** The placed food she is shown, which takes the focus in the title's place when the drawer opens. */
+  arrival: PlacedFoodInMeal | null;
   mealPlan: MealPlan;
   dailyTargets: DailyTargets | undefined;
   nutritionLibrary: PlaceableNutrition;
@@ -99,6 +108,25 @@ function openerOf(open: OpenMealPanel): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `[data-copy-day="${open.source.day}"]`,
   );
+}
+
+/** The name of the placed food in the open meal, which takes the focus when that food is what the coach is shown. */
+export function placedNameOf({
+  itemId,
+  ingredientPosition,
+}: PlacedFoodInMeal): HTMLElement | null {
+  const name =
+    ingredientPosition === null
+      ? "[data-item-name]"
+      : `[data-ingredient-name="${ingredientPosition}"]`;
+
+  return document.querySelector<HTMLElement>(
+    `[data-item-id="${itemId}"] ${name}`,
+  );
+}
+
+function isIn(arrival: PlacedFoodInMeal | null, slot: MealSlot): boolean {
+  return arrival?.slot.day === slot.day && arrival.slot.mealId === slot.mealId;
 }
 
 function MealTiles({ macros }: { macros: Macros }) {
@@ -139,7 +167,15 @@ function ItemHead({ item, onRemove, amount, problem }: ItemHeadProps) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-x-2">
       <div>
-        <h3 className={cn(WIDGET_TITLE_CLASS, "wrap-anywhere")}>{item.name}</h3>
+        <h3
+          className={cn(WIDGET_TITLE_CLASS, "wrap-anywhere")}
+          data-focus-inset
+          data-focus-ring
+          data-item-name
+          tabIndex={-1}
+        >
+          {item.name}
+        </h3>
         <p className="text-sm text-text-secondary tabular-nums">
           {`${formatCalories(MealTotals.ofItem(item).kcal)} kcal`}
         </p>
@@ -225,6 +261,7 @@ function IngredientLock({ name, locked, onToggle }: IngredientLockProps) {
 
 type IngredientRowProps = {
   ingredient: PlacedIngredient;
+  position: number;
   label: string;
   onGrams: (grams: number) => void;
   onToggleLock: () => void;
@@ -232,6 +269,7 @@ type IngredientRowProps = {
 
 function IngredientRow({
   ingredient: { name, method, grams, locked = false },
+  position,
   label,
   onGrams,
   onToggleLock,
@@ -239,11 +277,15 @@ function IngredientRow({
   const { field, problem } = useTypedGrams(grams, onGrams);
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-border-subtle py-1 text-sm has-[[data-ingredient-name]:focus]:bg-surface-brand-soft">
       <span
         className={cn("wrap-anywhere text-text-primary", {
           "@max-[20rem]:col-span-2": locked,
         })}
+        data-focus-inset
+        data-focus-ring
+        data-ingredient-name={position}
+        tabIndex={-1}
       >
         {name}
         <span className={cn("text-text-secondary", { block: locked })}>
@@ -410,6 +452,7 @@ function RecipeInMeal({
                 )
               }
               onToggleLock={() => toggleLock(ingredient, position)}
+              position={position}
             />
           ))}
         </ul>
@@ -501,7 +544,11 @@ function MealContent({
           ref={items}
         >
           {placed.map((item) => (
-            <li data-item-id={item.id} key={item.id}>
+            <li
+              className="-m-2 rounded-field p-2 has-[[data-item-name]:focus]:bg-surface-brand-soft"
+              data-item-id={item.id}
+              key={item.id}
+            >
               {item.kind === "recipe" ? (
                 <RecipeInMeal
                   announce={announce}
@@ -552,6 +599,7 @@ type MealBodyProps = Omit<
 function MealBody({
   slot,
   meal,
+  arrival,
   mealPlan,
   dailyTargets,
   nutritionLibrary,
@@ -566,6 +614,11 @@ function MealBody({
   const [view, setView] = useState<"meal" | "picker">(
     placed.length === 0 ? "picker" : "meal",
   );
+  const [shownArrival, setShownArrival] = useState(arrival);
+  if (arrival !== shownArrival) {
+    setShownArrival(arrival);
+    if (isIn(arrival, slot)) setView("meal");
+  }
 
   function show(next: typeof view) {
     setView(next);
@@ -621,6 +674,7 @@ function MealBody({
 
 export function MealPanel({
   open,
+  arrival,
   mealPlan,
   dailyTargets,
   nutritionLibrary,
@@ -686,6 +740,7 @@ export function MealPanel({
       body: (
         <MealBody
           announce={announce}
+          arrival={arrival}
           dailyTargets={dailyTargets}
           key={`${slot.day} ${slot.mealId}`}
           meal={meal}
@@ -714,7 +769,8 @@ export function MealPanel({
       }}
       onDrawerOpenAutoFocus={(event) => {
         event.preventDefault();
-        titleRef.current?.focus();
+        const placedName = arrival && placedNameOf(arrival);
+        (placedName ?? titleRef.current)?.focus();
       }}
       presentation={presentation}
       width="wide"

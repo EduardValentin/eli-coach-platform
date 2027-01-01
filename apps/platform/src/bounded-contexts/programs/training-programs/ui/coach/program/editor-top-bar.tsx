@@ -66,6 +66,7 @@ type PublishAction = {
 type DraftReviewFindings = ListedFindings & {
   blocks: readonly Block[];
   onOpenFinding: (target: FindingTarget) => void;
+  findingFocus: RefObject<HTMLElement | null>;
   onRestore: () => void;
 };
 
@@ -393,6 +394,7 @@ export function EditorTopBar({
             blocks={review.blocks}
             client={client}
             coachingEnded={coachingEnded}
+            findingFocus={review.findingFocus}
             onOpenFinding={review.onOpenFinding}
             onRestore={review.onRestore}
             refusals={listedRefusals}

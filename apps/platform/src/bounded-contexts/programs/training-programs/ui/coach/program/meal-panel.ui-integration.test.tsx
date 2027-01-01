@@ -223,6 +223,7 @@ function renderPanel({
         />
         {openPanel && (
           <MealPanel
+            arrival={null}
             dailyTargets={undefined}
             mealPlan={mealPlan}
             nutritionLibrary={LIBRARY}

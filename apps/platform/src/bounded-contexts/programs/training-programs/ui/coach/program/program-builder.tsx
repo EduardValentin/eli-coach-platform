@@ -10,6 +10,7 @@ import { buttonVariants, SkipLink } from "~/shared/design-system/primitives";
 import { ArrowRight, ListTree, Pencil } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -86,7 +87,8 @@ import {
 } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
-import { MealPanel } from "./meal-panel";
+import { MealPanel, placedNameOf } from "./meal-panel";
+import { dayHeaderOf } from "./meal-week";
 import { MealsPanel } from "./meals-panel";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
@@ -103,6 +105,7 @@ import {
   actionsTriggerIn,
   segmentActionsTrigger,
   usePendingFocus,
+  type FocusTarget,
 } from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
 import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
@@ -268,6 +271,29 @@ function dayCopiedBy(shown: OpenMealPanel | null): Weekday | null {
     : null;
 }
 
+/** The day or placed food a finding shows the coach, until it has taken the focus. */
+type Arrival = Extract<FindingTarget, { kind: "day" | "meal-item" }>;
+
+function arrivalTargetOf(arrival: Arrival): HTMLElement | null {
+  return arrival.kind === "day"
+    ? dayHeaderOf(arrival.day)
+    : placedNameOf(arrival);
+}
+
+/** Centred where there is room; a day's whole row, so the week also returns to its first meals. */
+function bringIntoView(arrival: Arrival, target: HTMLElement) {
+  if (arrival.kind === "day") {
+    target.closest("tr")?.scrollIntoView({
+      behavior: "instant",
+      block: "center",
+      inline: "start",
+    });
+
+    return;
+  }
+  target.scrollIntoView({ behavior: "instant", block: "center" });
+}
+
 /** A panel another part of the app puts beside the draft, in the library's place while it is open. */
 type DraftSidePanel = TopBarSidePanel & {
   onClose: () => void;
@@ -294,6 +320,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const mealsButton = useRef<HTMLButtonElement>(null);
   const mealTitle = useRef<HTMLDivElement>(null);
   const justOpenedMealPanel = useRef<OpenMealPanel | null>(null);
+  const [arrival, setArrival] = useState<Arrival | null>(null);
   const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -312,13 +339,21 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const focusHeadingOnClose = useRef(false);
   const publishButton = useRef<HTMLButtonElement>(null);
   const draftActionsButton = useRef<HTMLButtonElement>(null);
-  const placeOpenedFromFinding = useRef(false);
+  const findingDestination = useRef<FocusTarget | null>(null);
+  // Read as the list closes: the page under a closing dialog is hidden from
+  // assistive technology until then.
+  const findingFocus = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        return findingDestination.current?.() ?? placeHeading.current;
+      },
+    }),
+    [],
+  );
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
     () =>
-      placeOpenedFromFinding.current
-        ? placeHeading.current
-        : publishButton.current,
+      findingDestination.current ? findingFocus.current : publishButton.current,
   );
   const discardReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
@@ -383,6 +418,20 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     mealTitle.current?.focus();
   }, [shownMealPanel]);
 
+  // A layout effect: the meal's drawer gives the focus while effects run,
+  // before a passive one would be listening.
+  useLayoutEffect(() => {
+    if (!arrival) return;
+    const settle = ({ target }: FocusEvent) => {
+      if (target !== arrivalTargetOf(arrival)) return;
+      bringIntoView(arrival, target as HTMLElement);
+      setArrival(null);
+    };
+    document.addEventListener("focusin", settle);
+
+    return () => document.removeEventListener("focusin", settle);
+  }, [arrival]);
+
   function openLibraryFor(target: LibraryTarget) {
     sidePanel.onClose();
     builder.closeMealPanel();
@@ -406,10 +455,15 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     setMealsOpen(!mealsShow);
   }
 
-  function openMealPanel(opened: OpenMealPanel) {
+  function closePanelsBesideTheWeek() {
     if (sidePanel.open) sidePanel.onClose();
     setMealsOpen(false);
     panel.close();
+  }
+
+  function openMealPanel(opened: OpenMealPanel) {
+    closePanelsBesideTheWeek();
+    setArrival(null);
     justOpenedMealPanel.current = opened;
     builder.openMealPanel(opened);
   }
@@ -462,24 +516,56 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   }
 
   function startPublishing() {
-    placeOpenedFromFinding.current = false;
+    findingDestination.current = null;
     setPublishing(true);
   }
 
-  function openFinding(target: FindingTarget) {
-    placeOpenedFromFinding.current = true;
-    if (target.kind === "meal") {
-      builder.openInStructure(MEAL_PLAN);
-      openMealAt(target.slot);
-
-      return;
-    }
-    if (target.kind !== "block") return;
-    const { blockId, sessionId } = target;
+  function openBlockOf({
+    blockId,
+    sessionId,
+  }: Extract<FindingTarget, { kind: "block" }>) {
     if (sessionId !== undefined) {
       setOpenSessions((current) => ({ ...current, [blockId]: sessionId }));
     }
     builder.openInStructure({ kind: "block", blockId });
+  }
+
+  // The meal's panel leaves the focus to the closing list, unlike one she opens from the week.
+  function showMealOf(slot: MealSlot) {
+    builder.openInStructure(MEAL_PLAN);
+    closePanelsBesideTheWeek();
+    builder.openMealPanel({ kind: "meal", slot });
+  }
+
+  function arriveAt(shown: Arrival) {
+    findingDestination.current = () => arrivalTargetOf(shown);
+    setArrival(shown);
+  }
+
+  function openFinding(target: FindingTarget) {
+    findingDestination.current = () => placeHeading.current;
+    setArrival(null);
+    switch (target.kind) {
+      case "block":
+        openBlockOf(target);
+        break;
+      case "meal":
+        showMealOf(target.slot);
+        findingDestination.current = () => mealTitle.current;
+        break;
+      case "day":
+        builder.openInStructure(MEAL_PLAN);
+        closePanelsBesideTheWeek();
+        builder.closeMealPanel();
+        arriveAt(target);
+        break;
+      case "meal-item":
+        showMealOf(target.slot);
+        arriveAt(target);
+        break;
+      case "client-allergens":
+        break;
+    }
   }
 
   function startAddingBlock() {
@@ -539,6 +625,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
               ...findings,
               blocks,
               onOpenFinding: openFinding,
+              findingFocus,
               onRestore: builder.restoreStartedBlocks,
             }}
             railToggle={
@@ -623,6 +710,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             )}
             {shownMealPanel && (
               <MealPanel
+                arrival={arrival?.kind === "meal-item" ? arrival : null}
                 dailyTargets={draft.content.nutrition?.dailyTargets}
                 mealPlan={builder.mealPlan}
                 nutritionLibrary={builder.nutritionLibrary}
