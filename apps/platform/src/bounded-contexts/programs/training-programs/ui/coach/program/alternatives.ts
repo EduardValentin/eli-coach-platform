@@ -5,8 +5,7 @@ import {
   type PlaceableRecipe,
   type RecipeSafetyFinding,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-
-import { formatCalories } from "./target-figures";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 export type AlternativesList = "suggested" | "all";
 export type MealPanelClient = { firstName: string; allergens: ClientAllergens };

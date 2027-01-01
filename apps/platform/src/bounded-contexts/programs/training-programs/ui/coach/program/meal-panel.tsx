@@ -25,9 +25,11 @@ import {
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import {
   MealFilling,
+  MealTotals,
   MOST_ITEMS_IN_A_MEAL,
   WEEKDAY_LABELS,
   type DailyTargets,
+  type Macros,
   type Meal,
   type MealPlan,
   type MealSlot,
@@ -44,6 +46,7 @@ import {
   SidePanelTitle,
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import {
   signedCalories,
@@ -66,14 +69,12 @@ import {
 } from "./editor-announcer";
 import { MealAlternatives } from "./meal-alternatives";
 import { MealPicker } from "./meal-picker";
-import { MealTotals, type Macros } from "./meal-totals";
 import {
   GRAMS_PROBLEM,
   parseGrams,
   parseServings,
   SERVINGS_PROBLEM,
 } from "./row-fields";
-import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
 const PANEL_BODY_CLASS = "min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5";

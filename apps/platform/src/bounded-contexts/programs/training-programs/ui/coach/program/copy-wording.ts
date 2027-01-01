@@ -1,5 +1,6 @@
 import {
   MealFilling,
+  MealTotals,
   WEEKDAY_LABELS,
   WEEKDAYS,
   type MealPlan,
@@ -7,9 +8,7 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { countedInEnglish } from "~/bounded-contexts/programs/training-programs/public/document-wording-grammar";
-
-import { MealTotals } from "./meal-totals";
-import { formatCalories } from "./target-figures";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 export type CopySource =
   { kind: "meal"; slot: MealSlot } | { kind: "day"; day: Weekday };

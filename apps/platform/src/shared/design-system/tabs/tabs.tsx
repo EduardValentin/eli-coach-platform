@@ -18,6 +18,8 @@ const tabsListClasses = cva(
           PAIRS_A_FOURTH_TRIGGER_BELOW_SM,
         ),
         rail: "grid h-auto w-full items-stretch rounded-none bg-transparent p-0",
+        raised:
+          "grid h-(--size-control-lg) w-full grid-cols-2 items-stretch rounded-control bg-surface-muted p-1",
       },
     },
     defaultVariants: {
@@ -47,6 +49,10 @@ const tabsTriggerClasses = cva(
           "focus-visible:z-20 data-[state=active]:[--color-focus-ring:var(--color-primary-foreground)]",
           "data-[state=active]:[--focus-ring-offset:-4px]! data-[state=active]:[--focus-ring-halo:inset_0_-6px_0_var(--color-selected-day-edge)]!",
         ),
+        raised: cn(
+          "h-auto rounded-compact text-base font-semibold hover:text-brand-primary-hover focus-visible:z-10",
+          "data-[state=active]:bg-surface-base data-[state=active]:text-brand-primary-hover data-[state=active]:shadow-card",
+        ),
       },
     },
     defaultVariants: {
@@ -61,6 +67,7 @@ const tabsContentClasses = cva("flex-1 outline-none", {
       default: "",
       segmented: "rounded-card",
       rail: "",
+      raised: "",
     },
   },
   defaultVariants: {

@@ -27,21 +27,22 @@ import {
   recipeGlyphOf,
 } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
 import { RecipeSelection } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
-import type {
-  DailyTargets,
-  Meal,
-  MealPlan,
-  MealSlot,
-  MealTimeTag,
-  PlaceableFood,
-  PlaceableNutrition,
-  PlaceableRecipe,
-  PlacedItem,
+import {
+  MealTotals,
+  type DailyTargets,
+  type Meal,
+  type MealPlan,
+  type MealSlot,
+  type MealTimeTag,
+  type PlaceableFood,
+  type PlaceableNutrition,
+  type PlaceableRecipe,
+  type PlacedItem,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { newBuilderId } from "./builder-editing";
 import { EmptyList, PagedList, PickerRow } from "./meal-picker-parts";
-import { MealTotals } from "./meal-totals";
 import { OptionSelect } from "./option-select";
 import {
   closestFirst,
@@ -52,7 +53,6 @@ import {
   remainingShare,
 } from "./placing";
 import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
-import { formatCalories } from "./target-figures";
 
 const ALL_MEALS = { value: "all", label: "All meals" };
 

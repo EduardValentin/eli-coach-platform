@@ -15,6 +15,7 @@ import { recipeGlyphOf } from "~/bounded-contexts/programs/nutrition-library/pub
 import { RecipeSelection } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import {
   MealFilling,
+  MealTotals,
   MOST_ALTERNATIVES,
   RecipeSafety,
   type Meal,
@@ -23,6 +24,7 @@ import {
   type PlacedAlternative,
   type PlacedRecipe,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import {
   reasonLinesOf,
@@ -33,14 +35,12 @@ import {
 } from "./alternatives";
 import { newBuilderId } from "./builder-editing";
 import { EmptyList, PagedList, PickerRow } from "./meal-picker-parts";
-import { MealTotals } from "./meal-totals";
 import {
   closestFirst,
   mealTimeTagFor,
   placedRecipeFrom,
   recipeFactsOf,
 } from "./placing";
-import { formatCalories } from "./target-figures";
 import { usePendingFocus } from "./use-pending-focus";
 
 type AlternativeRowProps = {

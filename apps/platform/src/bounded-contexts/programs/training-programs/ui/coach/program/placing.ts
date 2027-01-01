@@ -1,5 +1,6 @@
 import {
   MealFilling,
+  MealTotals,
   type DailyTargets,
   type FoodValuesPer100g,
   type MealPlan,
@@ -10,8 +11,6 @@ import {
   type PlacedRecipe,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-
-import { MealTotals } from "./meal-totals";
 
 const TRAILING_NUMBER_PATTERN = /\s*\d+$/;
 

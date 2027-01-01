@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatCalorieChange,
-  formatCalories,
   formatPercent,
   parseAdjustment,
   parseCalorieChange,
@@ -94,14 +93,6 @@ describe("parseShare", () => {
 });
 
 describe("the figures as text", () => {
-  it.each([
-    [2160, "2,160"],
-    [900, "900"],
-    [null, ""],
-  ])("writes %j kcal as %j", (kcal, text) => {
-    expect(formatCalories(kcal)).toBe(text);
-  });
-
   it.each([
     [180, "+180"],
     [-150, "-150"],

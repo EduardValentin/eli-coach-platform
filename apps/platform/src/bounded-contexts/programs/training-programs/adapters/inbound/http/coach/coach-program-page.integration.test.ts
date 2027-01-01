@@ -20,6 +20,7 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { pageDataIn } from "~integration-test-config/page-data";
 import {
   CLIENT_SESSION,
   COACH_SESSION,
@@ -42,6 +43,7 @@ import {
   beginnerPlan as datedBeginnerPlan,
   clientSessionOf,
   exerciseRow,
+  DAILY_TARGETS,
   intervalsSegment,
   planBlock,
   programBuilderPage,
@@ -74,6 +76,8 @@ const FRIDAY_NOON = new Date("2026-12-04T12:00:00.000Z");
 const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
 
 const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
+
+const PROGRAM_PAGE_ROUTE = "/pages/client-program/client-program";
 
 const HYPERTROPHY_WARNING = "Block 2 starts in 14 days, not filled";
 
@@ -705,6 +709,70 @@ describe("the coach's program page", () => {
       expect(await programPageTexts(clientId)).not.toContain(
         HYPERTROPHY_WARNING,
       );
+    });
+  });
+
+  describe("the nutrition of her versions", () => {
+    it("carries each published version's nutrition, and never the draft's", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const { mealPlan } = await programs.mealPlanFilledFromLibrary();
+      const plan = datedBeginnerPlan(squat.id);
+      const clientId = await programs.beginnerPlanPublishedOn(FRIDAY_NOON, {
+        ...plan,
+        nutritionNotes: "Eat protein at every meal.",
+        nutrition: { dailyTargets: DAILY_TARGETS, mealPlan },
+      });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(clientId, {
+        ...plan,
+        nutritionNotes: "Drink more water.",
+      });
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(clientId, {
+        ...plan,
+        nutritionNotes: "Drafted notes.",
+      });
+
+      // act
+      const { nutrition } = await pageDataIn<{ nutrition?: unknown }>(
+        await rig.requestAs(COACH_SESSION, `${programPage(clientId)}.data`),
+        PROGRAM_PAGE_ROUTE,
+      );
+
+      // assert
+      expect(nutrition).toMatchObject([
+        {
+          versionNumber: 1,
+          nutrition: {
+            targets: {
+              dailyCalories: 1567,
+              macroShares: { protein: 30, carbs: 40, fat: 30 },
+            },
+            mealWeek: {
+              mon: [
+                {
+                  name: "Slow breakfast",
+                  calories: 263,
+                  items: [
+                    { name: "Banana", calories: 107 },
+                    { name: "Porridge", calories: 156 },
+                  ],
+                },
+              ],
+              tue: [],
+            },
+            notes: "Eat protein at every meal.",
+          },
+        },
+        {
+          versionNumber: 2,
+          nutrition: { targets: null, notes: "Drink more water." },
+        },
+      ]);
     });
   });
 

@@ -537,6 +537,53 @@ describe("DailyTargetsCalculation macros", () => {
     });
   });
 
+  it.each<[number, MacroShares, Record<string, number>]>([
+    [
+      2340,
+      { protein: 30, carbs: 40, fat: 30 },
+      { protein: 176, carbs: 234, fat: 78 },
+    ],
+    [
+      2140,
+      { protein: 30, carbs: 40, fat: 30 },
+      { protein: 161, carbs: 214, fat: 71 },
+    ],
+    [
+      2160,
+      { protein: 0, carbs: 60, fat: 40 },
+      { protein: 0, carbs: 324, fat: 96 },
+    ],
+  ])(
+    "gives the grams of %s kcal at the shares, in whole grams",
+    (calories, shares, grams) => {
+      // act
+      const answer = DailyTargetsCalculation.gramsAt(calories, shares);
+
+      // assert
+      expect(answer).toEqual(grams);
+    },
+  );
+
+  it("gives the same grams for a target's calories as for those calories alone", () => {
+    // arrange
+    const calculation = calculationFor();
+    const targets = calculation.withDailyCalories(
+      calculation.shown(undefined),
+      2345,
+    );
+
+    // act
+    const amounts = DailyTargetsCalculation.amountsOf(targets);
+
+    // assert
+    const grams = DailyTargetsCalculation.gramsAt(2345, targets.macroShares);
+    expect({
+      protein: amounts.protein.grams,
+      carbs: amounts.carbs.grams,
+      fat: amounts.fat.grams,
+    }).toEqual(grams);
+  });
+
   it("gives no grams without calories", () => {
     // arrange
     const targets = calculationFor().shown(undefined);

@@ -33,6 +33,7 @@ import {
   type OwnFormulaNumberProblem,
   type OwnFormulaNumbers,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import {
   formatFormulaNumber,
@@ -40,7 +41,6 @@ import {
   parseFormulaNumber,
   refusedRestingRateReason,
 } from "./formula-numbers";
-import { formatCalories } from "./target-figures";
 import { ROW_CLASS, ROW_LABEL_CLASS } from "./target-row";
 import { UnknownFigure } from "./unknown-figure";
 

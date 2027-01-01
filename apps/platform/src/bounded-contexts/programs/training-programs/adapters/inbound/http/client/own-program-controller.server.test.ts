@@ -14,6 +14,7 @@ import type {
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
+  VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   ResolvedSession,
@@ -90,6 +91,30 @@ const SQUAT: LibraryExercise = {
 
 const SECOND_PUBLISHED_AT = new Date("2026-12-18T12:00:00.000Z");
 
+const NUTRITION: VersionNutrition = {
+  targets: {
+    dailyCalories: 1567,
+    macroShares: { protein: 30, carbs: 40, fat: 30 },
+  },
+  phaseCalorieChanges: {
+    menstrual: 0,
+    follicular: 0,
+    ovulatory: 0,
+    luteal: 180,
+  },
+  cycle: null,
+  mealWeek: {
+    mon: [],
+    tue: [],
+    wed: [],
+    thu: [],
+    fri: [],
+    sat: [],
+    sun: [],
+  },
+  notes: "Eat protein.",
+};
+
 const PUBLISHED: OwnProgramReading = {
   status: "published",
   plan: PLAN,
@@ -108,6 +133,7 @@ const PUBLISHED: OwnProgramReading = {
     },
   ],
   whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
+  nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
 };
 
 const OPENED: ExerciseVideoOpening = {
@@ -164,6 +190,7 @@ describe("OwnProgramController.loadOwnProgram", () => {
         },
       ],
       whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
+      nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
     });
   });
 

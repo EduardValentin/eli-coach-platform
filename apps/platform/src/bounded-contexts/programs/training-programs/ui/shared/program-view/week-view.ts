@@ -27,7 +27,7 @@ export type WeekDay = {
   isToday?: boolean;
 };
 
-type DatedWeekDay = WeekDay & { date: CalendarDay };
+export type DatedWeekDay = WeekDay & { date: CalendarDay };
 
 export type WeekView = {
   weekOfPlan: number;

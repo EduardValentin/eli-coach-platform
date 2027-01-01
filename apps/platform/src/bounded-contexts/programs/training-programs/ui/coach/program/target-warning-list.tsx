@@ -4,8 +4,7 @@ import type {
   CyclePhase,
   TargetWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-
-import { formatCalories } from "./target-figures";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 const PHASE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 

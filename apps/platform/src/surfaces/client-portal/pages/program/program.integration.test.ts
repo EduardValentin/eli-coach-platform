@@ -29,6 +29,7 @@ import {
   type ExerciseFields,
   type UploadedVideo,
 } from "~integration-test-config/exercise-library-journey";
+import { pageDataIn } from "~integration-test-config/page-data";
 import {
   COACH_SESSION,
   PlatformRig,
@@ -55,10 +56,15 @@ import {
   beginnerPlanWith,
   clientSessionOf,
   exerciseRow,
+  MEAL_PLAN,
+  mealPlanFilledWith,
+  ownFormulaTargets,
+  placedFoodOf,
   planBlock,
   programPlan,
   sessionOnTuesday,
   SIGNED_OUT,
+  STRENGTH_CLIENTS_FORMULA,
   TrainingProgramsJourney,
   VERSION_ONE_WORDS,
   VERSION_TWO_WORDS,
@@ -113,6 +119,8 @@ const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
 const AFTER_THE_PLAN = new Date("2027-03-10T12:00:00.000Z");
 
 const UTC = "UTC";
+
+const PROGRAM_PAGE_ROUTE = "/client-portal/pages/program/program";
 
 const ON_ITS_WAY = "Your program is on its way";
 const WELCOME = "/client/welcome";
@@ -498,6 +506,128 @@ describe("her Program page", () => {
       const body = await response.text();
       expect(body).toContain("Squat your bodyweight by spring.");
       expect(body).not.toContain("Ten minutes on the rower first.");
+    });
+  });
+
+  describe("the nutrition of her versions", () => {
+    it("serves her targets, her filled meals with their calories and her notes", async () => {
+      // arrange
+      await publishedClientWithNutrition();
+
+      // act
+      const { nutrition } = await ownProgramOf(ANA_CLIENT);
+
+      // assert
+      expect(nutrition).toEqual([
+        {
+          versionNumber: 1,
+          nutrition: {
+            targets: {
+              dailyCalories: 1571,
+              macroShares: { protein: 30, carbs: 40, fat: 30 },
+            },
+            phaseCalorieChanges: {
+              menstrual: 0,
+              follicular: 0,
+              ovulatory: 0,
+              luteal: 0,
+            },
+            cycle: null,
+            mealWeek: {
+              mon: [
+                {
+                  id: "meal-breakfast",
+                  name: "Slow breakfast",
+                  time: "08:00",
+                  calories: 263,
+                  items: [
+                    {
+                      kind: "food",
+                      name: "Banana",
+                      icon: "other",
+                      grams: 120,
+                      calories: 107,
+                    },
+                    {
+                      kind: "recipe",
+                      name: "Porridge",
+                      icon: "pot",
+                      minutes: 15,
+                      calories: 156,
+                    },
+                  ],
+                },
+              ],
+              tue: [],
+              wed: [],
+              thu: [],
+              fri: [],
+              sat: [],
+              sun: [],
+            },
+            notes: "Eat protein at every meal.",
+          },
+        },
+      ]);
+    });
+
+    it("serves none of the coach's working figures behind it", async () => {
+      // arrange
+      await publishedClientWithNutrition();
+
+      // act
+      const program = JSON.stringify(await ownProgramOf(ANA_CLIENT));
+
+      // assert
+      expect(program).toContain('"Slow breakfast"');
+      expect(program).not.toContain('"facts"');
+      expect(program).not.toContain('"ingredients"');
+      expect(program).not.toContain('"ownFormula"');
+    });
+
+    it("serves nothing of the meals in a later version's draft", async () => {
+      // arrange
+      const { clientId, content, banana } =
+        await publishedClientWithNutrition();
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(clientId, {
+        ...content,
+        nutrition: {
+          mealPlan: {
+            ...mealPlanFilledWith([placedFoodOf(banana)]),
+            meals: MEAL_PLAN.meals.map((meal) => ({
+              ...meal,
+              name: `Drafted ${meal.id}`,
+            })),
+          },
+        },
+      });
+
+      // act
+      const body = await ownProgramDataBody(ANA_CLIENT);
+
+      // assert
+      expect(body).toContain('"Slow breakfast"');
+      expect(body).not.toContain("Drafted meal-breakfast");
+    });
+
+    it("never serves it to another client", async () => {
+      // arrange
+      const { content } = await publishedClientWithNutrition();
+      await publishedClient(
+        MARIA_CLIENT,
+        { ...content, nutritionNotes: "", nutrition: undefined },
+        { visitor: MARIA, purchase: SECOND_PURCHASE },
+      );
+
+      // act
+      const { nutrition } = await ownProgramOf(MARIA_CLIENT);
+      const body = await ownProgramDataBody(MARIA_CLIENT);
+
+      // assert
+      expect(nutrition).toEqual([]);
+      expect(body).not.toContain("Slow breakfast");
+      expect(body).not.toContain("Eat protein at every meal.");
     });
   });
 
@@ -1047,6 +1177,49 @@ async function publishedClient(
   await rig.holdClock(new Date(version.dayOne.getTime() + ONE_WEEK));
 
   return clientId;
+}
+
+/** Ana's version 1 published with targets worked out by an own formula, a filled Monday breakfast and nutrition notes. */
+async function publishedClientWithNutrition() {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const { banana, mealPlan } = await programs.mealPlanFilledFromLibrary();
+  const formula = await programs.createdOwnFormula(
+    COACH_SESSION,
+    STRENGTH_CLIENTS_FORMULA,
+  );
+  const content = {
+    ...planWith("block", squat.id),
+    nutritionNotes: "Eat protein at every meal.",
+    nutrition: { dailyTargets: ownFormulaTargets(formula.id), mealPlan },
+  };
+  const clientId = await publishedClient(ANA_CLIENT, content);
+
+  return { clientId, content, banana };
+}
+
+function openOwnProgramData(session: AccountSession): Promise<Response> {
+  return rig.requestAs(session, `${CLIENT_PROGRAM_PATH}.data`);
+}
+
+async function ownProgramDataBody(session: AccountSession): Promise<string> {
+  const response = await openOwnProgramData(session);
+
+  if (response.status !== 200) {
+    throw new Error(`Her Program page's data answered ${response.status}.`);
+  }
+
+  return response.text();
+}
+
+async function ownProgramOf(
+  session: AccountSession,
+): Promise<{ nutrition?: unknown }> {
+  const { program } = await pageDataIn<{ program: { nutrition?: unknown } }>(
+    await openOwnProgramData(session),
+    PROGRAM_PAGE_ROUTE,
+  );
+
+  return program;
 }
 
 async function romanianPublishedClient(

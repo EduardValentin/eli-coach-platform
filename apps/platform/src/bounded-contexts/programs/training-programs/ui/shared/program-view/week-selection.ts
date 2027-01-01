@@ -9,9 +9,15 @@ import {
 /** `not-a-weekday` is a day the address names that no week has. */
 export type ChosenDay = Weekday | "not-a-weekday" | null;
 
-type WeekChoice = { week: number | null; day: ChosenDay };
+export type ProgramView = "training" | "nutrition";
 
-/** The week and day a reader chose; `null` leaves the choice to the week the page opens on and its default day. */
+type WeekChoice = {
+  week: number | null;
+  day: ChosenDay;
+  view: ProgramView;
+};
+
+/** The week, day and view a reader chose; a `null` week or day leaves the choice to the week the page opens on and its default day. */
 export type WeekSelection = WeekChoice & {
   choose: (change: Partial<WeekChoice>) => void;
 };
@@ -21,6 +27,7 @@ type ChoiceOnLocation = { locationKey: string; choice: WeekChoice };
 
 const WEEK_PARAM = "week";
 const DAY_PARAM = "day";
+const VIEW_PARAM = "view";
 
 function dayOf(value: string | null): ChosenDay {
   if (value === null || value.trim() === "") return null;
@@ -35,6 +42,10 @@ function weekOf(value: string | null): number | null {
   return Number.isInteger(week) ? week : null;
 }
 
+function viewOf(value: string | null): ProgramView {
+  return value === "nutrition" ? "nutrition" : "training";
+}
+
 export function weekSearch(week: number): string {
   return `?${WEEK_PARAM}=${week}`;
 }
@@ -45,6 +56,7 @@ function choiceIn(search: string): WeekChoice {
   return {
     week: weekOf(params.get(WEEK_PARAM)),
     day: dayOf(params.get(DAY_PARAM)),
+    view: viewOf(params.get(VIEW_PARAM)),
   };
 }
 
@@ -70,6 +82,11 @@ function writeChoiceInPlace(choice: WeekChoice) {
     choice.week === null ? null : String(choice.week),
   );
   withParam(params, DAY_PARAM, choice.day);
+  withParam(
+    params,
+    VIEW_PARAM,
+    choice.view === "training" ? null : choice.view,
+  );
   const query = params.toString();
 
   window.history.replaceState(
@@ -79,7 +96,7 @@ function writeChoiceInPlace(choice: WeekChoice) {
   );
 }
 
-/** The choice kept in the address as `week` and `day`; a choice replaces the history entry, so Back leaves the page. */
+/** The choice kept in the address as `week`, `day` and `view`; a choice replaces the history entry, so Back leaves the page. */
 export function useUrlWeekSelection(): WeekSelection {
   const location = useLocation();
   const [chosen, setChosen] = useState<ChoiceOnLocation | null>(null);

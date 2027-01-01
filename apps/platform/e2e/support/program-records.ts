@@ -12,8 +12,14 @@ const SELECT_DRAFT = `
 const SELECT_EXERCISE_IDS = `
   select id, name from app.exercises where name = any($1)
 `;
+const SELECT_FOOD_IDS = `
+  select id, name from app.foods where name = any($1) and archived_at is null
+`;
+const SELECT_RECIPE_IDS = `
+  select id, name from app.recipes where name = any($1) and archived_at is null
+`;
 
-type StoredDraft = {
+export type StoredDraft = {
   content: ProgramContent;
   guideTexts: Record<string, string>;
   changeNote: string;
@@ -39,8 +45,27 @@ export class ProgramRecords {
   async exerciseIdsByName(
     names: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
+    return this.idsByName(SELECT_EXERCISE_IDS, names);
+  }
+
+  async foodIdsByName(
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.idsByName(SELECT_FOOD_IDS, names);
+  }
+
+  async recipeIdsByName(
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.idsByName(SELECT_RECIPE_IDS, names);
+  }
+
+  private async idsByName(
+    selection: string,
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
     const { rows } = await this.pool.query<{ id: string; name: string }>(
-      SELECT_EXERCISE_IDS,
+      selection,
       [names],
     );
 
