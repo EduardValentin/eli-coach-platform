@@ -98,10 +98,7 @@ export {
   type VersionNutritionUsage,
 } from "./nutrition-usage-port";
 export { OpenPlacedRecipePhotoUseCase } from "./open-placed-recipe-photo-use-case";
-export {
-  OpenRecipePhotoUseCase,
-  type OpenRecipePhotoResult,
-} from "./open-recipe-photo-use-case";
+export { OpenRecipePhotoUseCase } from "./open-recipe-photo-use-case";
 export { type PickableFoods } from "./pickable-foods";
 export { ReadPlacedRecipePhotoIdUseCase } from "./read-placed-recipe-photo-id-use-case";
 export { Recipe, type RecipeSnapshot } from "./recipe";
@@ -134,6 +131,7 @@ export { RecipeMacros, type RecipeMacrosSnapshot } from "./recipe-macros";
 export {
   MAX_RECIPE_PHOTO_BYTES,
   RECIPE_PHOTO_RENDITION,
+  type OpenRecipePhotoResult,
   type RecipePhotoChoice,
   type RecipePhotoRenditionSpec,
 } from "./recipe-photo";
