@@ -75,9 +75,10 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
     ...handles,
     ...exerciseVideoFiles,
   });
+  const recipePhotoFiles = composeRecipePhotoFiles(handles.recipePhotosConfig);
   const nutritionLibrary = composeNutritionLibraryFeature({
     ...handles,
-    ...composeRecipePhotoFiles(handles.recipePhotosConfig),
+    ...recipePhotoFiles,
   });
   const trainingPrograms = composeTrainingProgramsFeature({
     ...handles,
@@ -85,7 +86,10 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       database: handles.database,
       ...exerciseVideoFiles,
     }).handles,
-    ...composeNutritionLibraryFacades({ database: handles.database }).handles,
+    ...composeNutritionLibraryFacades({
+      database: handles.database,
+      ...recipePhotoFiles,
+    }).handles,
   });
   const checkInForms = composeCheckInFormsFeature({
     ...handles,

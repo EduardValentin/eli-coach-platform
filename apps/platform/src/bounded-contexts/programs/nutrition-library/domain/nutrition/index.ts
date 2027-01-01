@@ -97,11 +97,13 @@ export {
   type NutritionUsagePort,
   type VersionNutritionUsage,
 } from "./nutrition-usage-port";
+export { OpenPlacedRecipePhotoUseCase } from "./open-placed-recipe-photo-use-case";
 export {
   OpenRecipePhotoUseCase,
   type OpenRecipePhotoResult,
 } from "./open-recipe-photo-use-case";
 export { type PickableFoods } from "./pickable-foods";
+export { ReadPlacedRecipePhotoIdUseCase } from "./read-placed-recipe-photo-id-use-case";
 export { Recipe, type RecipeSnapshot } from "./recipe";
 export {
   RecipeDraft,

@@ -224,8 +224,11 @@ describe("composeNutritionLibraryFeature", () => {
 describe("composeNutritionLibraryFacades", () => {
   it("lists what the coach can place from the library's tables inside a unit of work", async () => {
     // arrange
-    const { database } = createHandles();
-    const { handles } = composeNutritionLibraryFacades({ database });
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
 
     // act
     const listing = handles.placeableNutritionFacade.listPlaceable(COACH.id);
@@ -237,8 +240,11 @@ describe("composeNutritionLibraryFacades", () => {
 
   it("asks the foods table which of the named foods are hers inside a unit of work", async () => {
     // arrange
-    const { database } = createHandles();
-    const { handles } = composeNutritionLibraryFacades({ database });
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
 
     // act
     const answer = handles.placeableNutritionFacade.ownsAll({
@@ -254,8 +260,11 @@ describe("composeNutritionLibraryFacades", () => {
 
   it("asks the foods table which of the placed foods are hers inside a unit of work before recording a version's usage", async () => {
     // arrange
-    const { database } = createHandles();
-    const { handles } = composeNutritionLibraryFacades({ database });
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
 
     // act
     const recording = handles.nutritionUsageFacade.recordVersionUsage({
@@ -269,6 +278,42 @@ describe("composeNutritionLibraryFacades", () => {
     // assert
     await expect(recording).rejects.toThrow("database down");
     expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("reads the recipe from the recipes table inside a unit of work for its current photo id", async () => {
+    // arrange
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
+
+    // act
+    const photoId = handles.recipePhotosFacade.currentPhotoIdOf(RECIPE_ID);
+
+    // assert
+    await expect(photoId).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("reads the recipe from the recipes table inside a unit of work before opening its photo in the store it is handed", async () => {
+    // arrange
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
+
+    // act
+    const opening = handles.recipePhotosFacade.openPhoto({
+      recipeId: RECIPE_ID,
+      photoId: PHOTO_ID,
+    });
+
+    // assert
+    await expect(opening).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+    expect(recipePhotoStorePort.open).not.toHaveBeenCalled();
   });
 });
 
