@@ -97,6 +97,15 @@ function focusTargetOf(
   return controls.get(key) ?? link ?? dayHeading;
 }
 
+/** Says a status once focus is on the place it is about: a status changed behind an open dialog is not read out. */
+function sayOnceFocused(place: HTMLElement | null, say: () => void) {
+  if (place) {
+    place.addEventListener("focus", say, { once: true });
+  } else {
+    say();
+  }
+}
+
 function placeOf(key: string, control: HTMLElement): RowPlace {
   const card = control.closest("[aria-labelledby]");
 
@@ -162,19 +171,22 @@ function SwapButton({
   );
 }
 
+/** One undo is saved at a time: the row being saved is busy, and every other Undo waits for it. */
+type UndoProgress = "ready" | "saving" | "waiting";
+
 function UndoButton({
   alternativeName,
-  saving,
+  progress,
   controlRef,
   onPress,
-}: RowControlProps & { alternativeName: string; saving: boolean }) {
+}: RowControlProps & { alternativeName: string; progress: UndoProgress }) {
   return (
     <Button
-      aria-busy={saving || undefined}
-      aria-disabled={saving || undefined}
+      aria-busy={progress === "saving" || undefined}
+      aria-disabled={progress !== "ready" || undefined}
       className="px-2"
       onClick={(event) => {
-        if (!saving) onPress(event.currentTarget);
+        if (progress === "ready") onPress(event.currentTarget);
       }}
       ref={controlRef}
       size="sm"
@@ -338,12 +350,16 @@ export function useRecipeSwapping({
   const swapping = useRecipeSwap((outcome) => {
     if (!chooser) return;
     if (outcome.status === "saved") {
+      const { name } = chooser.chosen;
+
       chooserReturnFocus.current = focusTargetOf(
         chooser.place,
         controls.current,
       );
+      sayOnceFocused(chooserReturnFocus.current, () => {
+        announce(`Swapped to ${name}`);
+      });
       setChooserOpen(false);
-      announce(`Swapped to ${chooser.chosen.name}`);
       return;
     }
     setChooser({
@@ -413,7 +429,15 @@ export function useRecipeSwapping({
     });
   }
 
+  function undoProgressOf(key: string): UndoProgress {
+    if (!undoing.pending) return "ready";
+
+    return undo?.place.key === key ? "saving" : "waiting";
+  }
+
   function undoSwap(row: RecipeRowContext, control: HTMLElement) {
+    if (undoing.pending) return;
+
     setUndo({
       place: placeOf(rowKeyOf(row), control),
       line: null,
@@ -440,7 +464,7 @@ export function useRecipeSwapping({
             alternativeName={item.name}
             controlRef={registerControl(key)}
             onPress={(control) => undoSwap(row, control)}
-            saving={undoing.pending && undo?.place.key === key}
+            progress={undoProgressOf(key)}
           />
         );
       }

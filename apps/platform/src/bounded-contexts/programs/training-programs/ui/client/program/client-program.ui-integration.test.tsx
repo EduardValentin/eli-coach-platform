@@ -667,6 +667,17 @@ const SWAPPED_TO_TUNA = {
   placedRecipeId: "pilaf",
   alternativeId: "tuna-bowl",
 };
+const OMELETTE: NutritionItem = {
+  ...SWAPPABLE_PILAF,
+  id: "omelette",
+  name: "Veggie omelette",
+  alternatives: [TURKEY_WRAP],
+};
+const SWAPPED_TO_WRAP = {
+  day: "2026-12-28",
+  placedRecipeId: "omelette",
+  alternativeId: "turkey-wrap",
+};
 const DAY_PASSED = "This day has passed, so it can no longer be changed.";
 const PLAN_CHANGED =
   "Your plan has changed. Close this and look at the day again.";
@@ -803,9 +814,36 @@ function swapButton(): HTMLElement {
   return shownDay().getByRole("button", { name: "Swap Chicken pilaf" });
 }
 
-function undoButton(): HTMLElement {
+function undoOf(alternativeName: string): HTMLElement {
   return shownDay().getByRole("button", {
-    name: "Undo swap to Tuna rice bowl",
+    name: `Undo swap to ${alternativeName}`,
+  });
+}
+
+function undoButton(): HTMLElement {
+  return undoOf("Tuna rice bowl");
+}
+
+type MomentSaid = { chooserShown: boolean; focused: Element | null };
+
+/** What the page was like at the moment a status was said. */
+function momentSaid(message: string): Promise<MomentSaid> {
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      const statuses = screen.queryAllByRole("status", { hidden: true });
+      if (!statuses.some((status) => status.textContent === message)) return;
+
+      observer.disconnect();
+      resolve({
+        chooserShown: screen.queryByRole("dialog", { hidden: true }) !== null,
+        focused: document.activeElement,
+      });
+    });
+    observer.observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
   });
 }
 
@@ -1101,6 +1139,22 @@ describe("swapping a recipe on her Nutrition day", () => {
       await waitFor(() =>
         expect(announcements()).toContain("Swapped to Tuna rice bowl"),
       );
+    });
+
+    it("says what she swapped to only once the sheet has gone and focus is on the row's Undo", async () => {
+      // arrange
+      stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      const said = momentSaid("Swapped to Tuna rice bowl");
+
+      // act
+      await user.click(useButton(dialog));
+      const moment = await said;
+
+      // assert
+      expect(moment.chooserShown).toBe(false);
+      expect(moment.focused).toBe(undoButton());
     });
 
     it("sends the alternative she chose", async () => {
@@ -1444,6 +1498,50 @@ describe("swapping a recipe on her Nutrition day", () => {
       answer();
       await waitFor(() => expect(swapButton()).toBeVisible());
       expect(swapRequests).toHaveLength(1);
+    });
+
+    it("ignores Undo on another recipe while one undo is being saved, and reports that undo under its own row", async () => {
+      // arrange
+      let answer!: () => void;
+      const held = new Promise<void>((release) => {
+        answer = release;
+      });
+      answerSwaps("delete", async () => {
+        await held;
+
+        return HttpResponse.error();
+      });
+      const user = await renderServed(
+        programWithLunch({
+          items: [SWAPPABLE_PILAF, OMELETTE],
+          swaps: [SWAPPED_TO_TUNA, SWAPPED_TO_WRAP],
+        }),
+      );
+
+      // act
+      await user.click(undoOf("Tuna rice bowl"));
+      await user.click(undoOf("Turkey wrap"));
+
+      // assert
+      expect(undoOf("Tuna rice bowl")).toHaveAttribute("aria-busy", "true");
+      expect(undoOf("Turkey wrap")).not.toHaveAttribute("aria-busy");
+      expect(undoOf("Turkey wrap")).toHaveAttribute("aria-disabled", "true");
+      expect(undoOf("Turkey wrap")).toBeEnabled();
+
+      answer();
+      const problem = await shownDay().findByRole("alert");
+      expect(problem).toHaveTextContent(UNDO_FAILED);
+      expect(undoOf("Tuna rice bowl").closest("li")).toContainElement(problem);
+      expect(undoOf("Turkey wrap").closest("li")).not.toContainElement(problem);
+      await waitFor(() => expect(undoOf("Tuna rice bowl")).toHaveFocus());
+      expect(undoOf("Turkey wrap")).not.toHaveAttribute("aria-disabled");
+      expect(swapRequests).toEqual([
+        {
+          method: "DELETE",
+          version: "1",
+          body: { day: "2026-12-28", placedRecipeId: "pilaf" },
+        },
+      ]);
     });
 
     it("says under the row that it could not be undone, and keeps Undo", async () => {
