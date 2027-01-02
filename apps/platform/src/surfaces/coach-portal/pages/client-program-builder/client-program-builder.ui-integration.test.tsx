@@ -2162,6 +2162,24 @@ describe("the Meal plan in the program builder", () => {
       expect(pane("Luteal extras")).toBeNull();
     });
 
+    it("closes the extras when she goes straight to another phase", async () => {
+      // arrange
+      const user = await openLutealExtras(
+        phaseDraft({ changes: { menstrual: 100, luteal: 180 } }),
+      );
+      expect(pane("Luteal extras")).toBeInTheDocument();
+
+      // act
+      await showWeek(user, "Menstrual +100 kcal");
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+      expect(pane("Menstrual extras")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Menstrual extras" }),
+      ).toHaveAttribute("aria-expanded", "false");
+    });
+
     it("gives the place beside the draft to the extras or the check-in form, one at a time", async () => {
       // arrange
       answerLatestForm(LATEST_FORM);
