@@ -84,7 +84,7 @@ const COOKING_METHODS: readonly string[] = [
   "steamed",
 ];
 
-/** The food of the week: copies of the coach's recipes and foods, placed in a meal of one day. */
+/** The food of the plan: copies of the coach's recipes and foods, placed in a meal of one day or in a phase extra. */
 export class MealFilling {
   static itemsOf(plan: MealPlan, slot: MealSlot): PlacedItem[] {
     return (
