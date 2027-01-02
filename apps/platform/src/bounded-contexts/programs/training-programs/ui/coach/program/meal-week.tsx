@@ -2,16 +2,17 @@ import { ArrowDown, ArrowUp, Check, Copy, Plus } from "lucide-react";
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
-  useState,
   type ComponentPropsWithoutRef,
   type CSSProperties,
   type ReactNode,
-  type RefObject,
 } from "react";
 
-import { cn, SCROLL_AREA_FOCUS_RING_CLASS } from "~/shared/design-system/lib";
+import {
+  cn,
+  SCROLL_AREA_FOCUS_RING_CLASS,
+  useOverflowingContent,
+} from "~/shared/design-system/lib";
 import { Card, IconActionButton } from "~/shared/design-system/primitives";
 
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -69,31 +70,6 @@ const SCROLLING_WEEK = {
 /** The day's row header, which takes the focus when the day itself is what the coach is shown. */
 export function dayHeaderOf(day: Weekday): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-day-header="${day}"]`);
-}
-
-function useWiderThanCard(): {
-  scrollArea: RefObject<HTMLDivElement | null>;
-  week: RefObject<HTMLTableElement | null>;
-  isWider: boolean;
-} {
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const week = useRef<HTMLTableElement>(null);
-  const [isWider, setIsWider] = useState(false);
-
-  useLayoutEffect(() => {
-    const area = scrollArea.current;
-    if (!area || !week.current) return;
-    const measure = () => setIsWider(area.scrollWidth > area.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(area);
-    observer.observe(week.current);
-
-    return () => observer.disconnect();
-  }, []);
-
-  return { scrollArea, week, isWider };
 }
 
 function MealHeader({ meal }: { meal: Meal }) {
@@ -466,7 +442,8 @@ export function MealWeek(props: MealWeekProps) {
     mealPlan: { meals },
     dailyTargets,
   } = props;
-  const { scrollArea, week, isWider } = useWiderThanCard();
+  const { scrollArea, content, isOverflowing } =
+    useOverflowingContent<HTMLTableElement>("horizontal");
   const hasDailyCalories = (dailyTargets?.dailyCalories ?? null) !== null;
 
   return (
@@ -478,14 +455,14 @@ export function MealWeek(props: MealWeekProps) {
         className="relative scroll-pl-14 overflow-x-auto rounded-[inherit]"
         data-focus-inset
         ref={scrollArea}
-        {...(isWider ? SCROLLING_WEEK : {})}
+        {...(isOverflowing ? SCROLLING_WEEK : {})}
       >
         <table
           className={cn(
             "w-full table-fixed border-separate border-spacing-0",
             WEEK_MIN_WIDTH_CLASS,
           )}
-          ref={week}
+          ref={content}
           style={
             {
               "--meal-count": meals.length,

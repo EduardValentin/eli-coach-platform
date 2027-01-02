@@ -63,6 +63,7 @@ export { toggled } from "./toggled";
 export { useDisplayTimeZone } from "./use-display-time-zone";
 export { useIntervalWhileVisible } from "./use-interval-while-visible";
 export { useFragmentToken } from "./use-fragment-token";
+export { useOverflowingContent } from "./use-overflowing-content";
 export { useSearchParamsWriter } from "./use-search-params-writer";
 export { useStateCarriedByInAppNavigation } from "./use-state-carried-by-in-app-navigation";
 export { useTypedSearchText } from "./use-typed-search-text";

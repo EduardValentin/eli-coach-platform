@@ -6,7 +6,6 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -14,6 +13,7 @@ import {
 
 import { cn } from "../lib/cn";
 import { SCROLL_AREA_FOCUS_RING_CLASS } from "../lib/scroll-area-focus-ring";
+import { useOverflowingContent } from "../lib/use-overflowing-content";
 import { buttonVariants } from "../primitives/button";
 
 export type ShownHeader = { description?: string };
@@ -172,7 +172,8 @@ function KeyboardScrolledBody({
   endSpace,
 }: KeyboardScrolledBodyProps) {
   const title = useContext(SheetTitleContext);
-  const { scrollArea, content, isTaller } = useTallerThanBody();
+  const { scrollArea, content, isOverflowing } =
+    useOverflowingContent<HTMLDivElement>("vertical");
   const focusableRegion = {
     "aria-label": title,
     role: "region",
@@ -190,33 +191,12 @@ function KeyboardScrolledBody({
         className={cn("isolate", bodyClass(endSpace))}
         data-focus-inset
         ref={scrollArea}
-        {...(isTaller ? focusableRegion : {})}
+        {...(isOverflowing ? focusableRegion : {})}
       >
         <div ref={content}>{children}</div>
       </div>
     </div>
   );
-}
-
-function useTallerThanBody() {
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [isTaller, setIsTaller] = useState(false);
-
-  useLayoutEffect(() => {
-    const area = scrollArea.current;
-    if (!area || !content.current) return;
-    const measure = () => setIsTaller(area.scrollHeight > area.clientHeight);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(area);
-    observer.observe(content.current);
-
-    return () => observer.disconnect();
-  }, []);
-
-  return { scrollArea, content, isTaller };
 }
 
 type SheetDialogFooterProps = {
