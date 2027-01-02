@@ -3,6 +3,7 @@ import type {
   ListPlaceableNutritionUseCase,
   NutritionOwnership,
   PlaceableRecipeEntry,
+  ReadFoodAllergensByIdsUseCase,
   ReadFoodAllergensUseCase,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type {
@@ -20,6 +21,7 @@ type PlaceableNutritionFacadeAdapterOptions = {
   listPlaceableNutritionUseCase: ListPlaceableNutritionUseCase;
   nutritionOwnership: NutritionOwnership;
   readFoodAllergensUseCase: ReadFoodAllergensUseCase;
+  readFoodAllergensByIdsUseCase: ReadFoodAllergensByIdsUseCase;
   unitOfWork: UnitOfWork;
 };
 
@@ -49,6 +51,14 @@ export class PlaceableNutritionFacadeAdapter implements PlaceableNutritionFacade
         ownerAccountId: coachAccountId,
         foodIds,
       }),
+    );
+  }
+
+  async allergensOfFoodsByIds(
+    foodIds: readonly string[],
+  ): Promise<FoodAllergensDto[]> {
+    return this.options.unitOfWork(() =>
+      this.options.readFoodAllergensByIdsUseCase.execute(foodIds),
     );
   }
 

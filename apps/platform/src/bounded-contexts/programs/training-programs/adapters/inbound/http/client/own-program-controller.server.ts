@@ -6,8 +6,10 @@ import {
 import { z } from "zod";
 
 import {
+  createBadRequestResponse,
   createPrivateMediaResponse,
   parseByteRange,
+  readJsonRequestBody,
 } from "~/shared/http/index.server";
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
@@ -20,6 +22,10 @@ import type {
   ReadOwnProgramUseCase,
   ReadOwnRecipeUseCase,
   RequestedVersion,
+  SwapRecipeResult,
+  SwapRecipeUseCase,
+  UndoRecipeSwapResult,
+  UndoRecipeSwapUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   OwnProgramState,
@@ -51,6 +57,8 @@ type OwnProgramControllerOptions = {
   readOwnExerciseUseCase: ReadOwnExerciseUseCase;
   readOwnRecipeUseCase: ReadOwnRecipeUseCase;
   openOwnRecipePhotoUseCase: OpenOwnRecipePhotoUseCase;
+  swapRecipeUseCase: SwapRecipeUseCase;
+  undoRecipeSwapUseCase: UndoRecipeSwapUseCase;
   publicAppUrl: string;
   appBasePath: string;
 };
@@ -69,7 +77,24 @@ type RecipePhotoAddress = { recipeId?: string; photoId?: string };
 
 type FoundRecipe = Extract<OwnRecipeReading, { status: "recipe" }>;
 
+type RecipeSwapRefusal =
+  | Exclude<SwapRecipeResult, "swapped">
+  | Exclude<UndoRecipeSwapResult, "undone">;
+
+const RECIPE_SWAP_REQUEST_MAX_BYTES = 1024;
+
 const idSchema = z.uuid();
+
+const placedIdSchema = z.string().min(1).max(100);
+
+const recipeSwapUndoRequestSchema = z.object({
+  day: z.iso.date(),
+  placedRecipeId: placedIdSchema,
+});
+
+const recipeSwapRequestSchema = recipeSwapUndoRequestSchema.extend({
+  alternativeId: placedIdSchema,
+});
 
 export class OwnProgramController {
   constructor(private readonly options: OwnProgramControllerOptions) {}
@@ -220,6 +245,70 @@ export class OwnProgramController {
       : Response.json({ error: "unknown_version" }, { status: 404 });
   }
 
+  async swapRecipe(
+    args: ActionFunctionArgs,
+    version: string | undefined,
+  ): Promise<Response> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const versionNumber = versionNumberOf(version);
+
+    if (versionNumber === null) {
+      return this.notFoundResponse();
+    }
+
+    const swap = recipeSwapRequestSchema.safeParse(
+      await this.recipeSwapBodyOf(args.request),
+    );
+
+    if (!swap.success) {
+      return createBadRequestResponse("The swap could not be read.");
+    }
+
+    const result = await this.options.swapRecipeUseCase.execute({
+      authSubjectId: client.authSubjectId,
+      versionNumber,
+      ...swap.data,
+    });
+
+    return result === "swapped"
+      ? Response.json({ outcome: "swapped" })
+      : this.recipeSwapRefusalResponse(result);
+  }
+
+  async undoRecipeSwap(
+    args: ActionFunctionArgs,
+    version: string | undefined,
+  ): Promise<Response> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const versionNumber = versionNumberOf(version);
+
+    if (versionNumber === null) {
+      return this.notFoundResponse();
+    }
+
+    const swap = recipeSwapUndoRequestSchema.safeParse(
+      await this.recipeSwapBodyOf(args.request),
+    );
+
+    if (!swap.success) {
+      return createBadRequestResponse("The swap could not be read.");
+    }
+
+    const result = await this.options.undoRecipeSwapUseCase.execute({
+      authSubjectId: client.authSubjectId,
+      versionNumber,
+      ...swap.data,
+    });
+
+    return result === "undone"
+      ? Response.json({ outcome: "undone" })
+      : this.recipeSwapRefusalResponse(result);
+  }
+
   async openExerciseVideo(
     args: LoaderFunctionArgs,
     address: ExerciseVideoAddress,
@@ -291,6 +380,16 @@ export class OwnProgramController {
       photoPath:
         photoId === null ? null : ownRecipePhotoPath(libraryRecipeId, photoId),
     };
+  }
+
+  private recipeSwapBodyOf(request: Request): Promise<unknown> {
+    return readJsonRequestBody(request, {
+      maxBytes: RECIPE_SWAP_REQUEST_MAX_BYTES,
+    });
+  }
+
+  private recipeSwapRefusalResponse(reason: RecipeSwapRefusal): Response {
+    return Response.json({ outcome: "refused", reason }, { status: 409 });
   }
 
   private requestedVersionOf(version: string | undefined): RequestedVersion {

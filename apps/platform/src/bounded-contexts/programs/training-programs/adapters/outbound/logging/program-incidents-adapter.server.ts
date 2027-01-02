@@ -109,6 +109,38 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
     });
   }
 
+  recipeSwapped({
+    clientId,
+    versionNumber,
+    day,
+    placedRecipeId,
+    alternativeId,
+  }: Parameters<ProgramIncidentsPort["recipeSwapped"]>[0]) {
+    this.loggerPort.info("Recipe swapped.", {
+      clientId,
+      versionNumber,
+      day,
+      placedRecipeId,
+      alternativeId,
+      eventCategory: "program_recipe_swapped",
+    });
+  }
+
+  recipeSwapUndone({
+    clientId,
+    versionNumber,
+    day,
+    placedRecipeId,
+  }: Parameters<ProgramIncidentsPort["recipeSwapUndone"]>[0]) {
+    this.loggerPort.info("Recipe swap undone.", {
+      clientId,
+      versionNumber,
+      day,
+      placedRecipeId,
+      eventCategory: "program_recipe_swap_undone",
+    });
+  }
+
   ownFormulaSaved({
     formulaId,
   }: Parameters<ProgramIncidentsPort["ownFormulaSaved"]>[0]) {

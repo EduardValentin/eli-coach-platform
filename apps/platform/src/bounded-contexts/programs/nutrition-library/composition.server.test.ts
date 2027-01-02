@@ -277,6 +277,24 @@ describe("composeNutritionLibraryFacades", () => {
     expect(database.transaction).toHaveBeenCalledOnce();
   });
 
+  it("asks the foods table what foods hold by their ids alone inside a unit of work", async () => {
+    // arrange
+    const { database, recipePhotoStorePort } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({
+      database,
+      recipePhotoStorePort,
+    });
+
+    // act
+    const answer = handles.placeableNutritionFacade.allergensOfFoodsByIds([
+      FOOD_ID,
+    ]);
+
+    // assert
+    await expect(answer).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
   it("asks the foods table which of the placed foods are hers inside a unit of work before recording a version's usage", async () => {
     // arrange
     const { database, recipePhotoStorePort } = createHandles();

@@ -1,4 +1,5 @@
 import type { ClockPort } from "../clock-port";
+import type { AllergenFactsReading } from "./allergen-facts-reading";
 import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
@@ -8,11 +9,18 @@ import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
 import type { RecipeSwap } from "./recipe-swap";
+import type { RecipeSwapsPort } from "./recipe-swaps-port";
 import type { VersionNutrition } from "./version-nutrition";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 import type { WhatChangedDismissalsPort } from "./what-changed-dismissals-port";
 
 type ReadOwnProgramCommand = { authSubjectId: string };
+
+type VersionNutritionWithSwaps = {
+  versionNumber: number;
+  nutrition: VersionNutrition;
+  swaps: RecipeSwap[];
+};
 
 export type OwnProgramReading =
   | { status: "awaiting" }
@@ -27,11 +35,7 @@ export type OwnProgramReading =
       now: Date;
       versions: { number: number; publishedAt: Date; changeNote: string }[];
       whatChanged: WhatChanged | null;
-      nutrition: {
-        versionNumber: number;
-        nutrition: VersionNutrition;
-        swaps: RecipeSwap[];
-      }[];
+      nutrition: VersionNutritionWithSwaps[];
     };
 
 type ReadOwnProgramUseCaseOptions = {
@@ -39,6 +43,8 @@ type ReadOwnProgramUseCaseOptions = {
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
   whatChangedDismissalsPort: Pick<WhatChangedDismissalsPort, "isDismissed">;
+  allergenFactsReading: AllergenFactsReading;
+  recipeSwapsPort: Pick<RecipeSwapsPort, "listOf">;
   clockPort: ClockPort;
 };
 
@@ -90,10 +96,28 @@ export class ReadOwnProgramUseCase {
           publishedAt ? [{ number, publishedAt, changeNote }] : [],
         ),
       whatChanged: await this.undismissedWhatChanged(program),
-      nutrition: program
-        .nutritionByVersion()
-        .map((version) => ({ ...version, swaps: [] })),
+      nutrition: await this.nutritionOf(program),
     };
+  }
+
+  /** Each version's nutrition with the alternatives she is offered now and the swaps she made on it. */
+  private async nutritionOf(
+    program: Program,
+  ): Promise<VersionNutritionWithSwaps[]> {
+    const { allergenFactsReading, recipeSwapsPort } = this.options;
+    const facts = await allergenFactsReading.of(program);
+    const swaps = await recipeSwapsPort.listOf(program.id);
+
+    return program.nutritionByVersion(facts).map((version) => ({
+      ...version,
+      swaps: swaps
+        .filter(({ versionNumber }) => versionNumber === version.versionNumber)
+        .map(({ day, placedRecipeId, alternativeId }) => ({
+          day,
+          placedRecipeId,
+          alternativeId,
+        })),
+    }));
   }
 
   private async undismissedWhatChanged(

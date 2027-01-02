@@ -9,6 +9,7 @@ import {
   type NutritionOwnership,
   type FoodsReference,
   type NutritionOwnershipQuestion,
+  type ReadFoodAllergensByIdsUseCase,
   type ReadFoodAllergensUseCase,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
@@ -109,6 +110,7 @@ function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
   const listedFor: string[] = [];
   const questions: NutritionOwnershipQuestion[] = [];
   const allergensAskedOf: FoodsReference[] = [];
+  const allergensAskedByIds: (readonly string[])[] = [];
   let unitsOfWorkOpened = 0;
   let unitsOfWorkOpenWhenAsked = 0;
   const listPlaceableNutritionUseCase = {
@@ -138,6 +140,14 @@ function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
       ];
     },
   } as unknown as ReadFoodAllergensUseCase;
+  const readFoodAllergensByIdsUseCase = {
+    execute: async (foodIds: readonly string[]) => {
+      allergensAskedByIds.push(foodIds);
+      unitsOfWorkOpenWhenAsked = unitsOfWorkOpened;
+
+      return [{ foodId: OATS_ID, allergens: ["gluten"] }];
+    },
+  } as unknown as ReadFoodAllergensByIdsUseCase;
   const unitOfWork: UnitOfWork = async (work) => {
     unitsOfWorkOpened += 1;
 
@@ -149,11 +159,13 @@ function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
       listPlaceableNutritionUseCase,
       nutritionOwnership,
       readFoodAllergensUseCase,
+      readFoodAllergensByIdsUseCase,
       unitOfWork,
     }),
     listedFor,
     questions,
     allergensAskedOf,
+    allergensAskedByIds,
     unitsOfWorkOpened: () => unitsOfWorkOpened,
     unitsOfWorkOpenWhenAsked: () => unitsOfWorkOpenWhenAsked,
   };
@@ -321,6 +333,31 @@ describe("PlaceableNutritionFacadeAdapter", () => {
           foodIds: [OATS_ID, ARCHIVED_MILK_ID],
         },
       ]);
+      expect(unitsOfWorkOpenWhenAsked()).toBe(1);
+    });
+  });
+
+  describe("allergensOfFoodsByIds", () => {
+    it("asks what the named foods hold without an owner, inside a unit of work", async () => {
+      // arrange
+      const {
+        placeableNutritionFacadeAdapter,
+        allergensAskedOf,
+        allergensAskedByIds,
+        unitsOfWorkOpenWhenAsked,
+      } = placeableNutritionFacadeAdapterOver({ listing: NOTHING, hers: true });
+
+      // act
+      const allergens =
+        await placeableNutritionFacadeAdapter.allergensOfFoodsByIds([
+          OATS_ID,
+          ARCHIVED_MILK_ID,
+        ]);
+
+      // assert
+      expect(allergens).toEqual([{ foodId: OATS_ID, allergens: ["gluten"] }]);
+      expect(allergensAskedByIds).toEqual([[OATS_ID, ARCHIVED_MILK_ID]]);
+      expect(allergensAskedOf).toEqual([]);
       expect(unitsOfWorkOpenWhenAsked()).toBe(1);
     });
   });

@@ -25,6 +25,17 @@ export type PublishedWithWarnings = {
   warningCounts: Readonly<Record<string, number>>;
 };
 
+type RecipeSwapUndone = {
+  clientId: string;
+  versionNumber: number;
+  /** An ISO calendar day. */
+  day: string;
+  placedRecipeId: string;
+};
+
+/** Ids only: a recipe's name, or why an alternative is not offered, may tell of the client's allergies. */
+type RecipeSwapped = RecipeSwapUndone & { alternativeId: string };
+
 type DraftSaveRefusal = {
   clientId: string;
   reason: "unreadable" | Exclude<SaveProgramDraftResult["status"], "saved">;
@@ -41,6 +52,8 @@ export interface ProgramIncidentsPort {
   ): void;
   draftSaved(draft: SavedDraft): void;
   draftSaveRefused(refusal: DraftSaveRefusal): void;
+  recipeSwapped(swap: RecipeSwapped): void;
+  recipeSwapUndone(swap: RecipeSwapUndone): void;
   ownFormulaSaved(incident: { formulaId: string }): void;
   ownFormulaDeleted(incident: { formulaId: string }): void;
   ownFormulaCreationFailed(incident: { error: unknown }): void;

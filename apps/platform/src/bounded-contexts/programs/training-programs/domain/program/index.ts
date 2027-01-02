@@ -3,6 +3,7 @@ export { BlockEditing, type DayChoice } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
+export { AllergenFactsReading } from "./allergen-facts-reading";
 export { CalendarDay } from "./calendar-day";
 export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
@@ -234,6 +235,11 @@ export {
   type StoredRecipeSwap,
 } from "./recipe-swaps-port";
 export { type RecipeReading } from "./placed-recipe-reading";
+export { SwapDayReading } from "./swap-day";
+export {
+  SwapRecipeUseCase,
+  type SwapRecipeResult,
+} from "./swap-recipe-use-case";
 export { PlanCalendar } from "./plan-calendar";
 export {
   PlanUnderWay,
@@ -440,6 +446,10 @@ export {
   type NutritionMeal,
   type VersionNutrition,
 } from "./version-nutrition";
+export {
+  UndoRecipeSwapUseCase,
+  type UndoRecipeSwapResult,
+} from "./undo-recipe-swap-use-case";
 export { VersionOnDay, type VersionPublishDay } from "./version-on-day";
 export { WeekEditing } from "./week-editing";
 export { WeightSteps } from "./weight-steps";

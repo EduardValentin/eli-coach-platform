@@ -2173,6 +2173,8 @@ function createController(
       publicationWarningsNotCounted: vi.fn(),
       draftSaved,
       draftSaveRefused,
+      recipeSwapped: vi.fn(),
+      recipeSwapUndone: vi.fn(),
       ownFormulaSaved: vi.fn(),
       ownFormulaDeleted: vi.fn(),
       ownFormulaCreationFailed: vi.fn(),

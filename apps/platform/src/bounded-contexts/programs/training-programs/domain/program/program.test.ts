@@ -23,6 +23,7 @@ import {
   type DailyTargets,
   type OwnFormulaCopy,
 } from "./daily-targets";
+import type { AllergenFacts } from "./alternative-offer";
 import type { PlacedAlternative, PlacedRecipe } from "./meal-filling";
 import type { MealPlan } from "./meal-plan";
 import {
@@ -2175,6 +2176,50 @@ describe("Program alternatives", () => {
 
     // assert
     expect(foodIds).toEqual(["rice", "tahini"]);
+  });
+
+  describe("offersAlternative", () => {
+    const SESAME_ALLERGY: AllergenFacts = {
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: [],
+      },
+      foodAllergens: { rice: [], tahini: ["sesame"], beans: [] },
+    };
+    const OFFERED_CHOICE = {
+      versionNumber: 2,
+      weekday: "mon",
+      placedRecipeId: "porridge",
+      alternativeId: "new-rice",
+    } as const;
+
+    it("offers an alternative that is safe for her in place of the recipe placed on the weekday", () => {
+      // act
+      const offered = PROGRAM.offersAlternative(OFFERED_CHOICE, SESAME_ALLERGY);
+
+      // assert
+      expect(offered).toBe(true);
+    });
+
+    it.each([
+      ["an alternative unsafe for her", { alternativeId: "new-tahini" }],
+      ["a weekday the recipe is not placed on", { weekday: "tue" }],
+      ["an alternative of another version", { alternativeId: "old-rice" }],
+      ["a recipe the version does not place", { placedRecipeId: "new-rice" }],
+      ["the recipe itself as its alternative", { alternativeId: "porridge" }],
+      ["a draft", { versionNumber: 3, alternativeId: "drafted-beans" }],
+      ["a version the program does not have", { versionNumber: 9 }],
+    ] as const)("does not offer %s", (_case, asked) => {
+      // act
+      const offered = PROGRAM.offersAlternative(
+        { ...OFFERED_CHOICE, ...asked },
+        SESAME_ALLERGY,
+      );
+
+      // assert
+      expect(offered).toBe(false);
+    });
   });
 });
 

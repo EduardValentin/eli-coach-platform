@@ -36,6 +36,7 @@ import type {
   ClientLevel,
   ProgramLanguage,
   VersionStatus,
+  Weekday,
 } from "./vocabulary";
 
 export type ProgramSnapshot = {
@@ -105,6 +106,13 @@ export type VersionReading = {
 };
 
 type RecipeRequest = { placedRecipeId: string; versionNumber: number | null };
+
+type AlternativeChoice = {
+  versionNumber: number;
+  weekday: Weekday;
+  placedRecipeId: string;
+  alternativeId: string;
+};
 
 export type WhatChanged = { versionNumber: number; changeNote: string };
 
@@ -389,6 +397,30 @@ export class Program {
 
         return nutrition ? [{ versionNumber: number, nutrition }] : [];
       });
+  }
+
+  /** Whether a published or superseded version shows the client this alternative under the recipe, placed in a meal of the weekday. */
+  offersAlternative(
+    {
+      versionNumber,
+      weekday,
+      placedRecipeId,
+      alternativeId,
+    }: AlternativeChoice,
+    facts: AllergenFacts,
+  ): boolean {
+    const shown = this.nutritionByVersion(facts).find(
+      (version) => version.versionNumber === versionNumber,
+    );
+
+    return (shown?.nutrition.mealWeek[weekday] ?? [])
+      .flatMap((meal) => meal.items)
+      .some(
+        (item) =>
+          item.kind === "recipe" &&
+          item.id === placedRecipeId &&
+          item.alternatives.some(({ id }) => id === alternativeId),
+      );
   }
 
   /** The foods of the alternatives in published and superseded versions, each once. Never a draft's. */

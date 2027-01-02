@@ -31,6 +31,8 @@ const CLIENT_PROGRAM_API = "/api/client/program";
 
 const WHAT_CHANGED_DISMISSAL_SEGMENT = "what-changed-dismissal";
 
+const RECIPE_SWAPS_SEGMENT = "recipe-swaps";
+
 const OWN_WHAT_CHANGED_DISMISSAL = new RegExp(
   `${CLIENT_PROGRAM_API}/versions/[^/]+/${WHAT_CHANGED_DISMISSAL_SEGMENT}$`,
 );
@@ -100,6 +102,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
   ownRecipePhoto: `${CLIENT_PROGRAM_API}/recipes/:recipeId/photo/:photoId`,
   ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/${WHAT_CHANGED_DISMISSAL_SEGMENT}`,
+  ownRecipeSwap: `${CLIENT_PROGRAM_API}/versions/:version/${RECIPE_SWAPS_SEGMENT}`,
 } as const;
 
 export function programSetupPath(clientId: string): string {
@@ -198,6 +201,10 @@ export function ownRecipePhotoPath(recipeId: string, photoId: string): string {
 
 export function ownWhatChangedDismissalPath(versionNumber: number): string {
   return `${CLIENT_PROGRAM_API}/versions/${versionNumber}/${WHAT_CHANGED_DISMISSAL_SEGMENT}`;
+}
+
+export function ownRecipeSwapPath(versionNumber: number): string {
+  return `${CLIENT_PROGRAM_API}/versions/${versionNumber}/${RECIPE_SWAPS_SEGMENT}`;
 }
 
 /** True for the dismissal path of any version, whatever stands in front of it. */

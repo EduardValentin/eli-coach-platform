@@ -87,7 +87,7 @@ type ReadProgramDraftUseCaseOptions = {
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   clientNutritionPort: ClientNutritionPort;
   clientAllergensPort: ClientAllergensPort;
-  foodAllergensPort: FoodAllergensPort;
+  foodAllergensPort: Pick<FoodAllergensPort, "allergensOf">;
   clientCyclePort: ClientCyclePort;
   clientTimeZonePort: ClientTimeZonePort;
   zonedDaysPort: ZonedDaysPort;

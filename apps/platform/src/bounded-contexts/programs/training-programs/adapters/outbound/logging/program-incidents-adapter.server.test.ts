@@ -170,6 +170,64 @@ describe("ProgramIncidentsAdapter", () => {
     ]);
   });
 
+  it("logs a recipe swap by the ids of the client, version, day, recipe and alternative only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const swap = {
+      clientId: "client-1",
+      versionNumber: 2,
+      day: "2026-12-14",
+      placedRecipeId: "placed-pilaf",
+      alternativeId: "placed-tuna-bowl",
+    };
+
+    // act
+    programIncidentsAdapter.recipeSwapped({
+      ...swap,
+      ...{ name: "Tuna rice bowl", allergens: ["fish"] },
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toEqual([
+      ["Recipe swapped.", { ...swap, eventCategory: "program_recipe_swapped" }],
+    ]);
+  });
+
+  it("logs an undone recipe swap by the ids of the client, version, day and recipe only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const swap = {
+      clientId: "client-1",
+      versionNumber: 2,
+      day: "2026-12-14",
+      placedRecipeId: "placed-pilaf",
+    };
+
+    // act
+    programIncidentsAdapter.recipeSwapUndone({
+      ...swap,
+      ...{ alternativeId: "placed-tuna-bowl", name: "Chicken pilaf" },
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toEqual([
+      [
+        "Recipe swap undone.",
+        { ...swap, eventCategory: "program_recipe_swap_undone" },
+      ],
+    ]);
+  });
+
   it("warns of a refused draft save by her id and the reason", () => {
     // arrange
     const consoleWarn = vi
