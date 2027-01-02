@@ -98,6 +98,8 @@ type MealPanelProps = {
   presentation: SidePanelPresentation;
   /** Takes the focus when a meal or a copy is opened, or a meal's view changes. */
   titleRef: RefObject<HTMLDivElement | null>;
+  /** What a change to the meal plan ends elsewhere, said where she hears it. */
+  changeNewsOf: (update: (current: MealPlan) => MealPlan) => string[];
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onOpenMeal: (slot: MealSlot) => void;
   onOpenCopy: (source: CopySource) => void;
@@ -809,7 +811,7 @@ function isRecipe(item: PlacedItem): item is PlacedRecipe {
 
 type OpenedMealProps = Omit<
   MealPanelProps,
-  "open" | "presentation" | "titleRef" | "onClose"
+  "open" | "presentation" | "titleRef" | "onClose" | "changeNewsOf"
 > & {
   slot: MealSlot;
   meal: Meal;
@@ -948,6 +950,7 @@ export function MealPanel({
   client,
   presentation,
   titleRef,
+  changeNewsOf,
   onChange,
   onOpenMeal,
   onOpenCopy,
@@ -968,13 +971,14 @@ export function MealPanel({
   function copyTo(source: CopySource, days: readonly Weekday[]) {
     const copy = { days, newId: newBuilderId };
     const copied = new CopyWording(mealPlan, source).copied(days);
-    onChange((current) =>
+    const update = (current: MealPlan) =>
       source.kind === "meal"
         ? MealFilling.withMealCopied(current, source.slot, copy)
-        : MealFilling.withDayCopied(current, source.day, copy),
-    );
+        : MealFilling.withDayCopied(current, source.day, copy);
+    // The drawer is gone by the time these are heard, so the page says them.
+    changeNewsOf(update).forEach(announceOnPage);
+    onChange(update);
     close();
-    // The drawer is gone by the time this is heard, so the page says it.
     announceOnPage(copied);
   }
 
@@ -1019,7 +1023,10 @@ export function MealPanel({
         meal={meal}
         mealPlan={mealPlan}
         nutritionLibrary={nutritionLibrary}
-        onChange={onChange}
+        onChange={(update) => {
+          changeNewsOf(update).forEach(announce);
+          onChange(update);
+        }}
         onOpenCopy={onOpenCopy}
         onOpenMeal={onOpenMeal}
         slot={slot}

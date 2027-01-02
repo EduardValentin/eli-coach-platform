@@ -2,16 +2,17 @@ import { ArrowDown, ArrowUp, Check, Copy, Plus } from "lucide-react";
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
-  useState,
   type ComponentPropsWithoutRef,
   type CSSProperties,
   type ReactNode,
-  type RefObject,
 } from "react";
 
-import { cn } from "~/shared/design-system/lib";
+import {
+  cn,
+  SCROLL_AREA_FOCUS_RING_CLASS,
+  useOverflowingContent,
+} from "~/shared/design-system/lib";
 import { Card, IconActionButton } from "~/shared/design-system/primitives";
 
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -47,10 +48,6 @@ const TOTALS_WIDTH_IN_PHASE = "18.5rem";
 const DAY_COLUMN_CLASS =
   "sticky left-0 pr-1 pl-4 text-left text-sm font-semibold text-text-primary";
 
-/** The Day column stays above the scroll area and would cover its focus ring, so the card draws the ring over both. */
-const FOCUS_RING_CLASS =
-  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:-outline-offset-2 after:outline-focus-ring has-[>:focus-visible]:after:outline-2";
-
 /** The cell button fills its box by percentage. Chrome and Safari need a set height for that; in Firefox a set height keeps the row from growing with a long name. */
 const MEAL_CELL_BOX_CLASS = "h-22 p-1 supports-[-moz-appearance:none]:h-full";
 
@@ -78,31 +75,6 @@ const SCROLLING_WEEK = {
 /** The day's row header, which takes the focus when the day itself is what the coach is shown. */
 export function dayHeaderOf(day: Weekday): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-day-header="${day}"]`);
-}
-
-function useWiderThanCard(): {
-  scrollArea: RefObject<HTMLDivElement | null>;
-  week: RefObject<HTMLTableElement | null>;
-  isWider: boolean;
-} {
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const week = useRef<HTMLTableElement>(null);
-  const [isWider, setIsWider] = useState(false);
-
-  useLayoutEffect(() => {
-    const area = scrollArea.current;
-    if (!area || !week.current) return;
-    const measure = () => setIsWider(area.scrollWidth > area.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(area);
-    observer.observe(week.current);
-
-    return () => observer.disconnect();
-  }, []);
-
-  return { scrollArea, week, isWider };
 }
 
 function MealHeader({ meal }: { meal: Meal }) {
@@ -587,26 +559,30 @@ export function MealWeek(props: MealWeekProps) {
     dailyTargets,
     phaseWeek,
   } = props;
-  const { scrollArea, week, isWider } = useWiderThanCard();
+  const { scrollArea, content, isOverflowing } =
+    useOverflowingContent<HTMLTableElement>("horizontal");
   const hasDailyCalories = (dailyTargets?.dailyCalories ?? null) !== null;
   const baseTotalsWidth = hasDailyCalories
     ? TOTALS_WIDTH_WITH_DIFFERENCE
     : TOTALS_WIDTH;
 
   return (
-    <Card className={cn("overflow-hidden", FOCUS_RING_CLASS)} variant="panel">
+    <Card
+      className={cn("overflow-hidden", SCROLL_AREA_FOCUS_RING_CLASS)}
+      variant="panel"
+    >
       <div
         className="relative scroll-pl-14 overflow-x-auto rounded-[inherit]"
         data-focus-inset
         ref={scrollArea}
-        {...(isWider ? SCROLLING_WEEK : {})}
+        {...(isOverflowing ? SCROLLING_WEEK : {})}
       >
         <table
           className={cn(
             "w-full table-fixed border-separate border-spacing-0",
             WEEK_MIN_WIDTH_CLASS,
           )}
-          ref={week}
+          ref={content}
           style={
             {
               "--meal-count": meals.length,

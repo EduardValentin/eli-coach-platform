@@ -164,6 +164,7 @@ const CYCLE: DraftCycle = {
 const NUTRITION_FACTS = {
   ageYears: 34,
   weightKg: 64.2,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   heightCm: null,
   activityLevel: "Lightly active",
   healthFlags: {

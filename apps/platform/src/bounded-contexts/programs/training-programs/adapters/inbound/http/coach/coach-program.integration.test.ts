@@ -899,7 +899,7 @@ describe("a client's training program, from her profile", () => {
       expect(texts).toContain("Add block");
     });
 
-    it("is given her latest weight, profile facts, age, reported health reasons and meal habits, without her date of birth", async () => {
+    it("is given her latest weight and when it was recorded, profile facts, age, reported health reasons and meal habits, without her date of birth", async () => {
       // arrange
       const submission = regularSubmission();
       const clientId = await programs.approvedClient(ANA_CLIENT, {
@@ -930,6 +930,7 @@ describe("a client's training program, from her profile", () => {
 
       expect(nutritionFacts).toEqual({
         weightKg: 65.4,
+        weightRecordedAt: DAY_AFTER_ONBOARDING.toISOString(),
         heightCm: 165,
         ageYears: 32,
         activityLevel: "Mostly sitting",
@@ -1393,6 +1394,110 @@ describe("a client's training program, from her profile", () => {
         },
       ]);
     });
+
+    it("saves a dismissed weight beside her daily targets and reads it back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content } = await pageDataIn<{
+        content: { nutrition?: unknown };
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+    });
+
+    it.each([
+      [
+        "a weight of 0",
+        { weightKg: 0, recordedAt: "2026-12-27T08:00:00.000Z" },
+      ],
+      ["a date that is none", { weightKg: 68.1, recordedAt: "yesterday" }],
+    ])(
+      "refuses a dismissed weight with %s as not well formed and keeps the stored draft",
+      async (_case, dismissedWeight) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, {
+          dailyTargets: DAILY_TARGETS,
+          dismissedWeight,
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
+    it("saves the calories the week was last fitted to beside her daily targets and meals, and reads them back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        mealPlan: MEAL_PLAN,
+        refitFromCalories: 2160,
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content } = await pageDataIn<{
+        content: { nutrition?: unknown };
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+    });
+
+    it.each([
+      ["0 kcal", 0],
+      ["more than the most daily calories", 10000],
+      ["a fraction of a calorie", 2124.5],
+    ])(
+      "refuses a week last fitted to %s as not well formed and keeps the stored draft",
+      async (_case, refitFromCalories) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, {
+          dailyTargets: DAILY_TARGETS,
+          refitFromCalories,
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
 
     it("refuses two meals at one time and keeps the stored draft", async () => {
       // arrange

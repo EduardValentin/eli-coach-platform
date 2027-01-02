@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
-import type { ComponentProps, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { Button } from "~/shared/design-system/primitives";
 
@@ -11,6 +11,7 @@ import {
 
 import { MealWeek } from "./meal-week";
 import { MEALS_PANEL_TITLE } from "./meals-panel";
+import { NoticeStack } from "./nutrition-notices";
 import { OptionSelect } from "./option-select";
 import { extrasTitle, phaseWeekLabel, type PhaseWeek } from "./phase-week";
 
@@ -32,6 +33,8 @@ export type PhaseView = {
 type MealPlanPageProps = Omit<ComponentProps<typeof MealWeek>, "phaseWeek"> & {
   mealsPanel: MealsPanelToggle;
   phaseView: PhaseView;
+  /** Stand between the heading row and the week. */
+  notices?: ReactNode;
 };
 
 const BASE_WEEK = { value: "base", label: "Base week" } as const;
@@ -87,6 +90,7 @@ function WeekSelect({ weeks, shown, onShow }: PhaseView) {
 export function MealPlanPage({
   mealsPanel,
   phaseView,
+  notices,
   dailyTargets,
   ...week
 }: MealPlanPageProps) {
@@ -107,6 +111,7 @@ export function MealPlanPage({
         {shown?.takesExtras === false && <NoExtrasLine {...shown} />}
         {weeks.length > 0 && <WeekSelect {...phaseView} />}
       </div>
+      {notices && <NoticeStack>{notices}</NoticeStack>}
       <div className="mt-6">
         <MealWeek
           {...week}

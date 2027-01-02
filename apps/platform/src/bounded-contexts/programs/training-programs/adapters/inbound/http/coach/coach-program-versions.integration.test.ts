@@ -381,6 +381,28 @@ describe("starting a new version of a client's published program", () => {
       expect(await nutritionByVersionOf(clientId)).toEqual([first, changed]);
     });
 
+    it("starts the next draft with the weight she dismissed", async () => {
+      // arrange
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      };
+      const clientId = await publishedWithNutrition(nutrition);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        nutrition,
+        nutrition,
+      ]);
+    });
+
     it("starts the next draft with the own formula the published version was worked out with, and neither moves when the saved formula is changed and deleted", async () => {
       // arrange
       const formula = await programs.createdOwnFormula(

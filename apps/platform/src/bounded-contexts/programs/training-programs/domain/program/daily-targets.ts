@@ -64,6 +64,8 @@ export type MissingFact = "weight" | "height";
 
 type Target = Pick<DailyTargets, "adjustmentPercent" | "dailyCalories">;
 
+type FormulaInputs = Pick<DailyTargets, "facts" | "formulaVersion">;
+
 const FORMULA_VERSION_KCAL: Record<FormulaVersion, number> = {
   female: -161,
   male: 5,
@@ -119,6 +121,14 @@ export class DailyTargetsCalculation {
     delete recommended.ownFormula;
 
     return this.workedOut(recommended);
+  }
+
+  /** Only the weight moves: the height, the age and the formula version stay as saved, whatever her record says now. */
+  withWeight(targets: DailyTargets, weightKg: number): DailyTargets {
+    return this.workedOut(targets, {
+      facts: { ...targets.facts, weightKg },
+      formulaVersion: targets.formulaVersion,
+    });
   }
 
   withAdjustment(targets: DailyTargets, percent: number | null): DailyTargets {
@@ -262,12 +272,10 @@ export class DailyTargetsCalculation {
     };
   }
 
-  private workedOut(targets: DailyTargets): DailyTargets {
-    const facts = this.factsFor(targets);
-    const formulaVersion =
-      this.client.gender === "prefer_not_to_say"
-        ? targets.formulaVersion
-        : this.client.gender;
+  private workedOut(
+    targets: DailyTargets,
+    { facts, formulaVersion }: FormulaInputs = this.fromHerRecord(targets),
+  ): DailyTargets {
     const restingRateKcal = DailyTargetsCalculation.restingRateOf({
       facts,
       formulaVersion,
@@ -285,6 +293,16 @@ export class DailyTargetsCalculation {
       restingRateKcal,
       maintenanceKcal,
       ...DailyTargetsCalculation.targetAt(maintenanceKcal, targets),
+    };
+  }
+
+  private fromHerRecord(targets: DailyTargets): FormulaInputs {
+    return {
+      facts: this.factsFor(targets),
+      formulaVersion:
+        this.client.gender === "prefer_not_to_say"
+          ? targets.formulaVersion
+          : this.client.gender,
     };
   }
 

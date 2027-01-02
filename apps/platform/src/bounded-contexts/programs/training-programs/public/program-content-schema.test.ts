@@ -274,6 +274,47 @@ describe("programContentSchema", () => {
       "daily targets and the meals of the day",
       { dailyTargets: targetsAtTenBelow(), mealPlan: threeMeals() },
     ],
+    [
+      "daily targets and a dismissed weight",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      },
+    ],
+    [
+      "daily targets, meals and the calories the week was last fitted to",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        mealPlan: threeMeals(),
+        refitFromCalories: 2160,
+      },
+    ],
+    [
+      "phase extras beside a dismissed weight and the remembered calories",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        mealPlan: {
+          ...threeMeals(),
+          phaseExtras: [
+            {
+              id: "extra-1",
+              phase: "luteal",
+              name: "Extra snack",
+              time: "21:00",
+              items: [BANANA],
+            },
+          ],
+        },
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+        refitFromCalories: 2160,
+      },
+    ],
   ])(
     "reads back a nutrition part with %s as it was stored",
     (_case, nutrition) => {
@@ -454,6 +495,24 @@ describe("programContentSchema", () => {
           macroShares: { protein: 50, carbs: 50 },
         },
       },
+    ],
+    [
+      "an unknown key in the dismissed weight",
+      {
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+          heightCm: 180,
+        },
+      },
+    ],
+    [
+      "a dismissed weight without its date",
+      { dismissedWeight: { weightKg: 68.1 } },
+    ],
+    [
+      "calories the week was last fitted to that are not a number",
+      { refitFromCalories: "2160" },
     ],
     [
       "an unknown key in the cycle phases",

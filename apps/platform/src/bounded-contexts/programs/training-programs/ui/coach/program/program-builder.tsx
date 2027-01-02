@@ -835,6 +835,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             )}
             {mealsShow && (
               <MealsPanel
+                changeNewsOf={builder.mealPlanChangeNewsOf}
                 mealPlan={builder.mealPlan}
                 onChange={builder.updateMealPlan}
                 onClose={closeMeals}
@@ -844,6 +845,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             {shownMealPanel && (
               <MealPanel
                 arrival={arrival?.kind === "meal-item" ? arrival : null}
+                changeNewsOf={builder.mealPlanChangeNewsOf}
                 client={mealPanelClient}
                 dailyTargets={nutrition?.dailyTargets}
                 mealPlan={builder.mealPlan}
@@ -860,6 +862,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             {extrasShow && (
               <PhaseExtrasPanel
                 baseCalories={nutrition?.dailyTargets?.dailyCalories ?? null}
+                changeNewsOf={builder.mealPlanChangeNewsOf}
                 client={mealPanelClient}
                 mealPlan={builder.mealPlan}
                 nutritionLibrary={builder.nutritionLibrary}

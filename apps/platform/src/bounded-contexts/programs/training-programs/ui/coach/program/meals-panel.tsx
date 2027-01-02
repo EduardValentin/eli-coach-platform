@@ -35,6 +35,8 @@ const mealPlanEditing = new MealPlanEditing({ newId: newBuilderId });
 
 type MealsPanelProps = {
   mealPlan: MealPlan;
+  /** What a change to the meal plan ends elsewhere, said where she hears it. */
+  changeNewsOf: (update: (current: MealPlan) => MealPlan) => string[];
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onClose: () => void;
   presentation: SidePanelPresentation;
@@ -46,6 +48,7 @@ function placeOf({ meals }: MealPlan, mealId: string): number {
 
 export function MealsPanel({
   mealPlan,
+  changeNewsOf,
   onChange,
   onClose,
   presentation,
@@ -60,6 +63,10 @@ export function MealsPanel({
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
+  const change: MealsPanelProps["onChange"] = (update) => {
+    changeNewsOf(update).forEach(announce);
+    onChange(update);
+  };
 
   function timeTaker(mealId: string, time: string): Meal | undefined {
     const taker = MealPlanEditing.mealAt(mealPlan, time);
@@ -85,7 +92,7 @@ export function MealsPanel({
     mealRows.forgetRefusedTime(meal.id);
     const retimed = MealPlanEditing.retimed(mealPlan, meal.id, time);
     const place = placeOf(retimed, meal.id);
-    onChange((current) => MealPlanEditing.retimed(current, meal.id, time));
+    change((current) => MealPlanEditing.retimed(current, meal.id, time));
     mealRows.followRetimed(meal.id);
     if (place !== placeOf(mealPlan, meal.id)) {
       announce(
@@ -96,7 +103,7 @@ export function MealsPanel({
 
   function add() {
     const { plan, added } = mealPlanEditing.withNewMeal(mealPlan);
-    onChange(() => plan);
+    change(() => plan);
     focusLater(() => {
       const name = controlOf(added.id, "name");
       if (name instanceof HTMLInputElement) name.select();
@@ -110,7 +117,7 @@ export function MealsPanel({
     const place = placeOf(mealPlan, meal.id);
     const neighbour = meals[place + 1] ?? meals[place - 1];
     mealRows.dropQuestion();
-    onChange((current) => MealPlanEditing.without(current, meal.id));
+    change((current) => MealPlanEditing.without(current, meal.id));
     focusLater(() =>
       controlOf(neighbour.id, meals.length > 2 ? "remove" : "name"),
     );
@@ -175,7 +182,7 @@ export function MealsPanel({
                 }
                 onRemoveFocus={mealRows.onRemoveFocus}
                 onRename={(name) =>
-                  onChange((current) =>
+                  change((current) =>
                     MealPlanEditing.renamed(current, meal.id, name),
                   )
                 }

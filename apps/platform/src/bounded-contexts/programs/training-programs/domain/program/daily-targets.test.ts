@@ -1160,3 +1160,211 @@ describe("DailyTargetsCalculation.isWellFormed with an own formula", () => {
     expect(wellFormed).toBe(false);
   });
 });
+
+describe("DailyTargetsCalculation.withWeight", () => {
+  function storedAtTenBelow(): DailyTargets {
+    const calculation = calculationFor();
+
+    return calculation.withAdjustment(calculation.shown(undefined), -10);
+  }
+
+  it("works out the resting rate, the maintenance and the calories again at 68.1 kg and leaves the rest as saved", () => {
+    // arrange
+    const stored = storedAtTenBelow();
+
+    // act
+    const targets = calculationFor({ weightKg: 68.1 }).withWeight(stored, 68.1);
+
+    // assert
+    expect(stored).toMatchObject({
+      restingRateKcal: 1500,
+      maintenanceKcal: 2325,
+      dailyCalories: 2093,
+    });
+    expect(targets).toStrictEqual({
+      facts: { weightKg: 68.1, heightCm: 180, ageYears: 34 },
+      formulaVersion: "female",
+      restingRateKcal: 1475,
+      activityLevel: "Active",
+      maintenanceKcal: 2286,
+      adjustmentPercent: -10,
+      dailyCalories: 2057,
+      macroShares: { protein: 30, carbs: 40, fat: 30 },
+    });
+  });
+
+  it("keeps the saved height and age when her profile says 181 cm and 35 years now", () => {
+    // arrange
+    const stored = storedAtTenBelow();
+    const calculation = calculationFor({
+      weightKg: 68.1,
+      heightCm: 181,
+      ageYears: 35,
+    });
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toMatchObject({
+      facts: { weightKg: 68.1, heightCm: 180, ageYears: 34 },
+      restingRateKcal: 1475,
+      maintenanceKcal: 2286,
+      dailyCalories: 2057,
+    });
+  });
+
+  it("keeps the saved activity and macros when her profile and the starting split say otherwise", () => {
+    // arrange
+    const calculation = calculationFor();
+    const stored = DailyTargetsCalculation.withMacroShares(
+      calculation.withActivity(storedAtTenBelow(), "Lightly active"),
+      { protein: 35, carbs: 35, fat: 30 },
+    );
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toMatchObject({
+      restingRateKcal: 1475,
+      activityLevel: "Lightly active",
+      maintenanceKcal: 2028,
+      adjustmentPercent: -10,
+      dailyCalories: 1825,
+      macroShares: { protein: 35, carbs: 35, fat: 30 },
+    });
+  });
+
+  it("keeps the version she chose for a client who prefers not to say", () => {
+    // arrange
+    const calculation = calculationFor({ gender: "prefer_not_to_say" });
+    const stored = calculation.withFormulaVersion(
+      calculation.shown(undefined),
+      "male",
+    );
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: "male",
+      restingRateKcal: 1641,
+    });
+  });
+
+  it("keeps the saved female version when her record says male now", () => {
+    // arrange
+    const stored = storedAtTenBelow();
+    const calculation = calculationFor({ weightKg: 68.1, gender: "male" });
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toStrictEqual({
+      ...stored,
+      facts: { weightKg: 68.1, heightCm: 180, ageYears: 34 },
+      formulaVersion: "female",
+      restingRateKcal: 1475,
+      maintenanceKcal: 2286,
+      dailyCalories: 2057,
+    });
+  });
+
+  it("keeps the version chosen for her when she has since said her gender", () => {
+    // arrange
+    const undisclosed = calculationFor({ gender: "prefer_not_to_say" });
+    const stored = undisclosed.withFormulaVersion(
+      undisclosed.shown(undefined),
+      "male",
+    );
+
+    // act
+    const targets = calculationFor({ gender: "female" }).withWeight(
+      stored,
+      68.1,
+    );
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: "male",
+      restingRateKcal: 1641,
+    });
+  });
+
+  it("still follows her record on the next ordinary change after the suggestion is taken", () => {
+    // arrange
+    const calculation = calculationFor({ weightKg: 68.1, gender: "male" });
+    const taken = calculation.withWeight(storedAtTenBelow(), 68.1);
+
+    // act
+    const targets = calculation.withActivity(taken, "Active");
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: "male",
+      restingRateKcal: 1641,
+    });
+  });
+
+  it("keeps the copy of an own formula and works out the resting rate from it", () => {
+    // arrange
+    const calculation = calculationFor();
+    const stored = calculation.withOwnFormula(
+      storedAtTenBelow(),
+      HIGHER_FORMULA,
+    );
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toStrictEqual({
+      ...stored,
+      facts: { weightKg: 68.1, heightCm: 180, ageYears: 34 },
+      ownFormula: HIGHER_FORMULA,
+      restingRateKcal: 1675,
+      maintenanceKcal: 2596,
+      dailyCalories: 2336,
+    });
+  });
+
+  it("keeps the percentage that followed from typed calories and moves the calories", () => {
+    // arrange
+    const calculation = calculationFor();
+    const stored = calculation.withDailyCalories(
+      calculation.shown(undefined),
+      2163,
+    );
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toMatchObject({
+      maintenanceKcal: 2286,
+      adjustmentPercent: -6.97,
+      dailyCalories: 2127,
+    });
+  });
+
+  it.each<[string, () => DailyTargets]>([
+    ["a set adjustment", storedAtTenBelow],
+    [
+      "typed calories",
+      () => calculationFor().withDailyCalories(storedAtTenBelow(), 2163),
+    ],
+    [
+      "an own formula",
+      () => calculationFor().withOwnFormula(storedAtTenBelow(), HIGHER_FORMULA),
+    ],
+  ])("gives well formed targets from %s", (_case, stored) => {
+    // act
+    const targets = calculationFor().withWeight(stored(), 68.1);
+
+    // assert
+    expect(DailyTargetsCalculation.isWellFormed(targets)).toBe(true);
+  });
+});

@@ -2,10 +2,10 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { createRef, type ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ResponsiveSheetDialog } from "./responsive-sheet-dialog";
 import {
@@ -17,6 +17,8 @@ import {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(window, "matchMedia");
 });
 
@@ -48,6 +50,32 @@ function renderSheet(body: ReactNode) {
 
 function sheetFooter(): HTMLElement | null {
   return screen.getByRole("button", { name: "Publish" }).parentElement;
+}
+
+function layOutBody({ body, content }: { body: number; content: number }) {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(body);
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(
+    content,
+  );
+}
+
+function watchResizes() {
+  const measures = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly measure: () => void) {}
+      observe() {
+        measures.add(this.measure);
+      }
+      unobserve() {}
+      disconnect() {
+        measures.delete(this.measure);
+      }
+    },
+  );
+
+  return () => act(() => measures.forEach((measure) => measure()));
 }
 
 function renderInDialog(header: ReactNode) {
@@ -232,6 +260,90 @@ describe("SheetDialogBody", () => {
     expect(body).toHaveClass("px-5", "pt-5", "md:px-8", "md:pt-6");
     expect(body).not.toHaveClass("pb-6");
     expect(body).not.toHaveClass("md:pb-8");
+  });
+
+  it.each<Screen>(["desktop", "phone"])(
+    "is a focusable region named by the %s sheet's title while text read by keyboard overflows",
+    (shown) => {
+      // arrange
+      screenIs(shown);
+      layOutBody({ body: 400, content: 900 });
+
+      // act
+      renderSheet(
+        <SheetDialogBody scroll="keyboard">
+          <p>Monday</p>
+        </SheetDialogBody>,
+      );
+
+      // assert
+      const body = screen.getByRole("region", { name: "Publish" });
+      expect(body).toHaveAttribute("tabindex", "0");
+      expect(body).toHaveClass("overflow-y-auto");
+      expect(body).toContainElement(screen.getByText("Monday"));
+    },
+  );
+
+  it("stays out of the focus order while text read by keyboard fits", () => {
+    // arrange
+    screenIs("desktop");
+    layOutBody({ body: 400, content: 400 });
+
+    // act
+    renderSheet(
+      <SheetDialogBody scroll="keyboard">
+        <p>Monday</p>
+      </SheetDialogBody>,
+    );
+
+    // assert
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.getByText("Monday").closest("[tabindex='0']")).toBeNull();
+  });
+
+  it("joins and leaves the focus order as its text starts and stops overflowing", () => {
+    // arrange
+    const resize = watchResizes();
+    screenIs("desktop");
+    layOutBody({ body: 400, content: 400 });
+    renderSheet(
+      <SheetDialogBody scroll="keyboard">
+        <p>Monday</p>
+      </SheetDialogBody>,
+    );
+
+    // act
+    layOutBody({ body: 400, content: 900 });
+    resize();
+
+    // assert
+    expect(screen.getByRole("region", { name: "Publish" })).toBeInTheDocument();
+
+    // act
+    layOutBody({ body: 900, content: 900 });
+    resize();
+
+    // assert
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+
+  it("stays out of the focus order by default, even when it overflows", () => {
+    // arrange
+    screenIs("desktop");
+    layOutBody({ body: 400, content: 900 });
+
+    // act
+    renderSheet(
+      <SheetDialogBody>
+        <p>Fields</p>
+      </SheetDialogBody>,
+    );
+
+    // assert
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.getByText("Fields").parentElement).not.toHaveAttribute(
+      "tabindex",
+    );
   });
 });
 

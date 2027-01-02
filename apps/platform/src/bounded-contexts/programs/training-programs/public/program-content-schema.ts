@@ -306,6 +306,10 @@ export const programContentSchema = z.strictObject({
       dailyTargets: dailyTargetsSchema.optional(),
       mealPlan: mealPlanSchema.optional(),
       cyclePhases: cyclePhasesSchema.optional(),
+      dismissedWeight: z
+        .strictObject({ weightKg: z.number(), recordedAt: z.string() })
+        .optional(),
+      refitFromCalories: z.number().optional(),
     })
     .optional(),
 }) satisfies z.ZodType<ProgramContent>;

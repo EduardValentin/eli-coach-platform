@@ -40,6 +40,7 @@ const FACTS: DraftView["nutritionFacts"] = {
   ageYears: 34,
   heightCm: 180,
   weightKg: 70.6,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   activityLevel: "Active",
   healthFlags: {
     chronicCondition: false,
@@ -90,11 +91,13 @@ export async function renderOwnFormulasPage({
           cycle={NO_CYCLE}
           cyclePhases={undefined}
           facts={facts}
+          newWeight={null}
           onChange={(targets) => {
             onChange(targets);
             setStored(targets);
           }}
           onCyclePhasesChange={vi.fn()}
+          onDismissWeight={vi.fn()}
           ownFormulas={ownFormulas}
           stored={stored}
         />

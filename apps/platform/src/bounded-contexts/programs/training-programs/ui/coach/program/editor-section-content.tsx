@@ -2,11 +2,13 @@ import { buttonVariants } from "~/shared/design-system/primitives";
 import { ArrowRight } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
-import type {
-  LibraryPicks,
-  LibraryTarget,
-  MealSlot,
-  Weekday,
+import {
+  WeightSuggestion,
+  type LibraryPicks,
+  type LibraryTarget,
+  type MealSlot,
+  type NewWeight,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
@@ -19,6 +21,7 @@ import {
   type MealsPanelToggle,
   type PhaseView,
 } from "./meal-plan-page";
+import { RefitNotices } from "./nutrition-notices";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
@@ -50,6 +53,34 @@ type EditorSectionContentProps = {
   phaseView: PhaseView;
   onAddBlock: () => void;
 };
+
+/** None once the draft changed elsewhere, so its dialog gives way to the one that says so. */
+function newWeightIn(
+  { draft, saving }: BuilderState,
+  { nutritionFacts }: DraftView,
+): NewWeight | null {
+  return saving.state === "changed-elsewhere"
+    ? null
+    : WeightSuggestion.newWeightOf(draft.content.nutrition, nutritionFacts);
+}
+
+/** None while nothing stands, so the page leaves out the stack. None once the draft changed elsewhere, as with a new weight. */
+function refitNoticesIn(builder: BuilderState) {
+  const { refitOffer, refitUndo, saving } = builder;
+  if (saving.state === "changed-elsewhere") return null;
+  if (!refitOffer && !refitUndo) return null;
+
+  return (
+    <RefitNotices
+      mealPlan={builder.mealPlan}
+      offer={refitOffer}
+      onDismiss={builder.dismissRefit}
+      onRefit={builder.refitWeek}
+      onUndo={builder.undoRefit}
+      undo={refitUndo}
+    />
+  );
+}
 
 function ContinueToTexts({ clientId }: { clientId: string }) {
   const { search } = useLocation();
@@ -134,17 +165,24 @@ function StructureSection({
   }
 
   if (selected.kind === "daily-targets") {
+    const newWeight = newWeightIn(builder, view);
+
     return (
       <DailyTargetsPage
         client={view.client}
         cycle={view.cycle}
         cyclePhases={draft.content.nutrition?.cyclePhases}
         facts={view.nutritionFacts}
+        newWeight={newWeight}
+        notices={refitNoticesIn(builder)}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
         ownFormulas={view.ownFormulas}
         onCyclePhasesChange={(cyclePhases) =>
           builder.updateCyclePhases(() => cyclePhases)
         }
+        onDismissWeight={() => {
+          if (newWeight) builder.dismissWeight(newWeight);
+        }}
         stored={draft.content.nutrition?.dailyTargets}
       />
     );
@@ -157,6 +195,7 @@ function StructureSection({
         dailyTargets={draft.content.nutrition?.dailyTargets}
         mealPlan={builder.mealPlan}
         mealsPanel={mealsPanel}
+        notices={refitNoticesIn(builder)}
         onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}

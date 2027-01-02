@@ -137,10 +137,16 @@ export type Block = {
   missedDayNote: string;
 };
 
+/** Measurement entries are never edited or deleted, so a weight and its date name one entry. */
+export type DismissedWeight = { weightKg: number; recordedAt: string };
+
 export type Nutrition = {
   dailyTargets?: DailyTargets;
   mealPlan?: MealPlan;
   cyclePhases?: CyclePhaseTargets;
+  dismissedWeight?: DismissedWeight;
+  /** The daily calories the week's portions were last fitted to. */
+  refitFromCalories?: number;
 };
 
 export type ProgramContent = {

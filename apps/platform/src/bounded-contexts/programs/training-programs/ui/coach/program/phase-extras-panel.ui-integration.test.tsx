@@ -180,11 +180,13 @@ function bananas(count: number): PlacedFood[] {
 type PanelStart = {
   phaseExtras?: PhaseExtra[];
   presentation?: SidePanelPresentation;
+  changeNews?: string[];
 };
 
 function renderPanel({
   phaseExtras = [SNACK_WITH_YOGURT],
   presentation = "pane",
+  changeNews = [],
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onClose = vi.fn();
@@ -199,6 +201,7 @@ function renderPanel({
     return (
       <PhaseExtrasPanel
         baseCalories={2160}
+        changeNewsOf={() => changeNews}
         client={CLIENT}
         mealPlan={mealPlan}
         nutritionLibrary={LIBRARY}
@@ -812,6 +815,30 @@ describe("the items of an extra", () => {
     expect(storedExtras()).toEqual([extraOf()]);
     expect(addItemButton("Extra snack")).toHaveFocus();
   });
+});
+
+describe("what a change to the extras ends elsewhere", () => {
+  it.each(PRESENTATIONS)(
+    "is said before the change's own message in the %s",
+    async (presentation) => {
+      // arrange
+      const { user } = renderPanel({
+        phaseExtras: [EMPTY_LATE_BITE],
+        presentation,
+        changeNews: ["Refit can no longer be undone"],
+      });
+
+      // act
+      await user.click(removeButton("Late bite"));
+
+      // assert
+      expect(
+        await screen.findByText(
+          "Refit can no longer be undone. Late bite removed",
+        ),
+      ).toHaveRole("status");
+    },
+  );
 });
 
 describe("removing an extra", () => {

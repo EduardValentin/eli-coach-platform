@@ -25,6 +25,7 @@ type ReadClientNutritionFactsUseCaseOptions = {
 export type ClientNutritionFacts = {
   clientId: string;
   weightKg: number | null;
+  weightRecordedAt: string | null;
   heightCm: number | null;
   activityLevel: CoachingFactsSnapshot["activityLevel"];
   healthFlags: ReportedHealthFlags;
@@ -51,12 +52,14 @@ export class ReadClientNutritionFactsUseCase {
       this.options.clientProfilesPort.findByClientId(clientId),
       this.options.clientMeasurementsSourcePort.listByClientId(clientId),
     ]);
+    const latestMeasurement = latestMeasurementOf(measurements);
     const coaching = profile?.toSnapshot().coaching;
     const approvedAnswers = review.approvedAt ? submission?.answers : undefined;
 
     return {
       clientId,
-      weightKg: latestMeasurementOf(measurements)?.weightKg ?? null,
+      weightKg: latestMeasurement?.weightKg ?? null,
+      weightRecordedAt: latestMeasurement?.recordedAt.toISOString() ?? null,
       heightCm: coaching?.heightCm ?? null,
       activityLevel: coaching?.activityLevel ?? null,
       healthFlags: approvedAnswers

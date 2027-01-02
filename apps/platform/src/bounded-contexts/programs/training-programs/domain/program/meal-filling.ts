@@ -165,14 +165,25 @@ export class MealFilling {
   }
 
   static scaledTo(recipe: PlacedRecipe, servings: number): PlacedRecipe {
+    const ratio = {
+      from: Math.round(MealFilling.servingsOf(recipe) * 100),
+      to: Math.round(servings * 100),
+    };
+
     return {
       ...recipe,
       servings,
       ingredients: recipe.ingredients.map((ingredient) => ({
         ...ingredient,
-        grams: MealFilling.gramsScaledTo(recipe, ingredient.grams, servings),
+        grams: MealFilling.gramsAt(ingredient.grams, ratio),
       })),
     };
+  }
+
+  static gramsAt(grams: number, ratio: { from: number; to: number }): number {
+    const scaled = Math.round((grams * ratio.to) / ratio.from);
+
+    return Math.min(Math.max(scaled, 1), MOST_GRAMS);
   }
 
   static withRecipe(plan: MealPlan, recipe: PlacedRecipe): MealPlan {
@@ -387,19 +398,6 @@ export class MealFilling {
         index === position ? change(ingredient) : ingredient,
       ),
     }));
-  }
-
-  private static gramsScaledTo(
-    recipe: PlacedRecipe,
-    grams: number,
-    servings: number,
-  ): number {
-    const scaled = Math.round(
-      (grams * Math.round(servings * 100)) /
-        Math.round(MealFilling.servingsOf(recipe) * 100),
-    );
-
-    return Math.min(Math.max(scaled, 1), MOST_GRAMS);
   }
 
   private static withSlotsCopied(

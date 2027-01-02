@@ -39,14 +39,14 @@ const PROFILE = ClientProfile.reconstitute({
   updatedAt: APPROVED_AT,
 });
 
-const NOVEMBER_ENTRY: MeasurementEntry = {
-  recordedAt: new Date("2026-11-01T08:00:00.000Z"),
+const MID_DECEMBER_ENTRY: MeasurementEntry = {
+  recordedAt: new Date("2026-12-14T08:00:00.000Z"),
   weightKg: 72,
   waistCm: 78,
 };
 
-const DECEMBER_ENTRY: MeasurementEntry = {
-  recordedAt: new Date("2026-12-01T08:00:00.000Z"),
+const LATE_DECEMBER_ENTRY: MeasurementEntry = {
+  recordedAt: new Date("2026-12-27T08:00:00.000Z"),
   weightKg: 70.6,
   waistCm: 77,
 };
@@ -128,10 +128,10 @@ function readClientNutritionFactsUseCaseOver({
 
 describe("ReadClientNutritionFactsUseCase", () => {
   it.each([
-    ["oldest first", [NOVEMBER_ENTRY, DECEMBER_ENTRY]],
-    ["newest first", [DECEMBER_ENTRY, NOVEMBER_ENTRY]],
+    ["oldest first", [MID_DECEMBER_ENTRY, LATE_DECEMBER_ENTRY]],
+    ["newest first", [LATE_DECEMBER_ENTRY, MID_DECEMBER_ENTRY]],
   ])(
-    "answers her latest measured weight, not an earlier one, listed %s",
+    "answers her latest measured weight and when it was recorded, not an earlier one, listed %s",
     async (_order, measurements) => {
       // arrange
       const readClientNutritionFactsUseCase =
@@ -144,13 +144,14 @@ describe("ReadClientNutritionFactsUseCase", () => {
       expect(facts).toMatchObject({
         clientId: "client-1",
         weightKg: 70.6,
+        weightRecordedAt: "2026-12-27T08:00:00.000Z",
         heightCm: 168,
         activityLevel: "Lightly active",
       });
     },
   );
 
-  it("answers no weight without a measurement, and no height or activity level without a profile", async () => {
+  it("answers no weight or recording date without a measurement, and no height or activity level without a profile", async () => {
     // arrange
     const readClientNutritionFactsUseCase = readClientNutritionFactsUseCaseOver(
       { measurements: [], profile: null },
@@ -162,6 +163,7 @@ describe("ReadClientNutritionFactsUseCase", () => {
     // assert
     expect(facts).toMatchObject({
       weightKg: null,
+      weightRecordedAt: null,
       heightCm: null,
       activityLevel: null,
     });

@@ -67,6 +67,8 @@ type PhaseExtrasPanelProps = {
   presentation: SidePanelPresentation;
   /** Takes the focus when the panel opens, or shows the picker or the alternatives. */
   titleRef: RefObject<HTMLDivElement | null>;
+  /** What a change to the meal plan ends elsewhere, said where she hears it. */
+  changeNewsOf: (update: (current: MealPlan) => MealPlan) => string[];
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onClose: () => void;
 };
@@ -120,6 +122,7 @@ export function PhaseExtrasPanel({
   client,
   presentation,
   titleRef,
+  changeNewsOf,
   onChange,
   onClose,
 }: PhaseExtrasPanelProps) {
@@ -135,6 +138,10 @@ export function PhaseExtrasPanel({
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
+  const change: PhaseExtrasPanelProps["onChange"] = (update) => {
+    changeNewsOf(update).forEach(announce);
+    onChange(update);
+  };
 
   function timeTaker(extraId: string, time: string): PhaseExtra | undefined {
     const extra = extras.find(({ id }) => id === extraId);
@@ -177,7 +184,7 @@ export function PhaseExtrasPanel({
     const result = phaseExtras.withNew(mealPlan, phase);
     if (!result) return;
     const { plan, added } = result;
-    onChange(() => plan);
+    change(() => plan);
     focusLater(() => {
       const name = controlOf(added.id, "name");
       if (name instanceof HTMLInputElement) name.select();
@@ -199,7 +206,7 @@ export function PhaseExtrasPanel({
       PhaseExtras.retimed(mealPlan, extra.id, time),
       phase,
     ).findIndex(({ id }) => id === extra.id);
-    onChange((current) => PhaseExtras.retimed(current, extra.id, time));
+    change((current) => PhaseExtras.retimed(current, extra.id, time));
     extraRows.followRetimed(extra.id);
     if (order !== extras.indexOf(extra)) {
       announce(
@@ -212,7 +219,7 @@ export function PhaseExtrasPanel({
     const order = extras.indexOf(extra);
     const neighbour = extras[order + 1] ?? extras[order - 1];
     extraRows.dropQuestion();
-    onChange((current) => PhaseExtras.without(current, extra.id));
+    change((current) => PhaseExtras.without(current, extra.id));
     focusLater(() =>
       neighbour ? controlOf(neighbour.id, "name") : addExtraButton.current,
     );
@@ -225,13 +232,13 @@ export function PhaseExtrasPanel({
   }
 
   function place(extra: PhaseExtra, item: PlacedItem) {
-    onChange((current) => PhaseExtras.withItem(current, extra.id, item));
+    change((current) => PhaseExtras.withItem(current, extra.id, item));
     showExtra(extra.id);
     announce(`${item.name} added`);
   }
 
   function addAlternative(to: PlacedRecipe, alternative: PlacedAlternative) {
-    onChange((current) =>
+    change((current) =>
       MealFilling.withAlternative(current, to.id, alternative),
     );
     announce(`${alternative.name} added as an alternative to ${to.name}`);
@@ -323,7 +330,7 @@ export function PhaseExtrasPanel({
                     onRemove={() => askOrRemove(extra)}
                     onRemoveFocus={extraRows.onRemoveFocus}
                     onRename={(name) =>
-                      onChange((current) =>
+                      change((current) =>
                         PhaseExtras.renamed(current, extra.id, name),
                       )
                     }
@@ -355,7 +362,7 @@ export function PhaseExtrasPanel({
                       )
                     }
                     label={`Recipes and foods of ${extra.name}`}
-                    onChange={onChange}
+                    onChange={change}
                     onOpenAlternatives={(itemId, shown) =>
                       show({ kind: "alternatives", itemId, list: shown })
                     }

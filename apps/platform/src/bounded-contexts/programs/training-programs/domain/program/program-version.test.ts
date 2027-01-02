@@ -537,6 +537,24 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
         cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 } },
       },
     ],
+    [
+      "a dismissed weight beside daily targets",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      },
+    ],
+    [
+      "the calories the week was last fitted to beside daily targets",
+      { dailyTargets: targetsAtTenBelow(), refitFromCalories: 2160 },
+    ],
+    [
+      "the most daily calories as the calories the week was last fitted to",
+      { dailyTargets: targetsAtTenBelow(), refitFromCalories: 9999 },
+    ],
   ])("is well formed with %s", (_case, nutrition) => {
     // arrange
     const content: ProgramContent = { ...suggestedContent(), nutrition };
@@ -592,6 +610,35 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
         dailyTargets: targetsAtTenBelow(),
         cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 1.5 } },
       },
+    ],
+    [
+      "a dismissed weight of 0 beside daily targets that add up",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: {
+          weightKg: 0,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      },
+    ],
+    [
+      "a dismissed weight whose date is none",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: { weightKg: 68.1, recordedAt: "yesterday" },
+      },
+    ],
+    [
+      "a week last fitted to 0 kcal beside daily targets that add up",
+      { dailyTargets: targetsAtTenBelow(), refitFromCalories: 0 },
+    ],
+    [
+      "a week last fitted to more than the most daily calories",
+      { dailyTargets: targetsAtTenBelow(), refitFromCalories: 10000 },
+    ],
+    [
+      "a week last fitted to a fraction of a calorie",
+      { dailyTargets: targetsAtTenBelow(), refitFromCalories: 2124.5 },
     ],
   ])("is not well formed with %s", (_case, nutrition) => {
     // arrange

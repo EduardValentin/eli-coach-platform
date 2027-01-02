@@ -31,6 +31,7 @@ type ClientMealHabitsDto = {
 export type ClientNutritionFactsDto = {
   clientId: string;
   weightKg: number | null;
+  weightRecordedAt: string | null;
   heightCm: number | null;
   activityLevel:
     "Mostly sitting" | "Lightly active" | "Active" | "Very active" | null;

@@ -138,6 +138,7 @@ const HEALTH_FLAGS = {
 const NUTRITION_FACTS: ClientNutritionFacts = {
   dateOfBirth: "1992-05-14",
   weightKg: 64.2,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   heightCm: 168,
   activityLevel: "Lightly active",
   healthFlags: HEALTH_FLAGS,
@@ -427,6 +428,7 @@ describe("ReadProgramDraftUseCase", () => {
       nutritionFacts: {
         ageYears: 34,
         weightKg: 64.2,
+        weightRecordedAt: "2026-11-20T08:00:00.000Z",
         heightCm: 168,
         activityLevel: "Lightly active",
         healthFlags: HEALTH_FLAGS,
@@ -685,6 +687,7 @@ describe("ReadProgramDraftUseCase", () => {
       factsOf: async () => ({
         ...NUTRITION_FACTS,
         weightKg: null,
+        weightRecordedAt: null,
         heightCm: null,
         activityLevel: null,
       }),
@@ -699,7 +702,12 @@ describe("ReadProgramDraftUseCase", () => {
     // assert
     expect(reading).toMatchObject({
       status: "draft",
-      nutritionFacts: { weightKg: null, heightCm: null, activityLevel: null },
+      nutritionFacts: {
+        weightKg: null,
+        weightRecordedAt: null,
+        heightCm: null,
+        activityLevel: null,
+      },
     });
   });
 

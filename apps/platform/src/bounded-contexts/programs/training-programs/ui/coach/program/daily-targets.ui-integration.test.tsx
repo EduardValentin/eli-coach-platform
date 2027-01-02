@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -10,23 +11,34 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef, useState } from "react";
+import {
+  createRef,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
   DailyTargetsCalculation,
   NO_CALORIE_CHANGES,
+  WeightSuggestion,
   type CyclePhaseTargets,
   type DailyTargets,
+  type DismissedWeight,
   type OwnFormulaCopy,
   type PhaseCalorieChanges,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { stubBrowserApis } from "~test-support/program-session-harness";
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 
 import { DailyTargetsPage } from "./daily-targets";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import { FormulaSelect } from "./formula-select";
+import { RefitNotices } from "./nutrition-notices";
+import { PlaceHeadingContext } from "./place-heading";
 import type { DraftView } from "./use-builder-state";
 
 type Client = DraftView["client"];
@@ -53,6 +65,7 @@ const FACTS: Facts = {
   ageYears: 34,
   heightCm: 180,
   weightKg: 70.6,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   activityLevel: "Active",
   healthFlags: NO_FLAGS,
   mealHabits: null,
@@ -117,6 +130,7 @@ type Arrangement = {
   ownFormulas?: OwnFormulaView[];
   cycle?: Partial<Cycle>;
   calorieChanges?: Partial<PhaseCalorieChanges>;
+  notices?: ReactNode;
 };
 
 function HeldPage({
@@ -126,8 +140,10 @@ function HeldPage({
   initial,
   ownFormulas,
   initialPhases,
+  notices,
   onChange,
   onCyclePhasesChange,
+  onDismissWeight,
 }: {
   client: Client;
   facts: Facts;
@@ -135,30 +151,49 @@ function HeldPage({
   initial: DailyTargets | undefined;
   ownFormulas: OwnFormulaView[];
   initialPhases: CyclePhaseTargets | undefined;
+  notices: ReactNode;
   onChange: (targets: DailyTargets) => void;
   onCyclePhasesChange: (cyclePhases: CyclePhaseTargets) => void;
+  onDismissWeight: () => void;
 }) {
   const [stored, setStored] = useState(initial);
   const [cyclePhases, setCyclePhases] = useState(initialPhases);
+  const [dismissedWeight, setDismissedWeight] = useState<DismissedWeight>();
+  const placeHeading = useRef<HTMLHeadingElement>(null);
+  const newWeight = WeightSuggestion.newWeightOf(
+    { dailyTargets: stored, dismissedWeight },
+    facts,
+  );
 
   return (
     <EditorAnnouncerProvider>
-      <DailyTargetsPage
-        client={client}
-        cycle={cycle}
-        cyclePhases={cyclePhases}
-        facts={facts}
-        onChange={(targets) => {
-          onChange(targets);
-          setStored(targets);
-        }}
-        ownFormulas={ownFormulas}
-        onCyclePhasesChange={(next) => {
-          onCyclePhasesChange(next);
-          setCyclePhases(next);
-        }}
-        stored={stored}
-      />
+      <PlaceHeadingContext.Provider value={placeHeading}>
+        <h1 ref={placeHeading} tabIndex={-1}>
+          Nutrition
+        </h1>
+        <DailyTargetsPage
+          client={client}
+          cycle={cycle}
+          cyclePhases={cyclePhases}
+          facts={facts}
+          newWeight={newWeight}
+          notices={notices}
+          onChange={(targets) => {
+            onChange(targets);
+            setStored(targets);
+          }}
+          ownFormulas={ownFormulas}
+          onCyclePhasesChange={(next) => {
+            onCyclePhasesChange(next);
+            setCyclePhases(next);
+          }}
+          onDismissWeight={() => {
+            onDismissWeight();
+            if (newWeight) setDismissedWeight(newWeight);
+          }}
+          stored={stored}
+        />
+      </PlaceHeadingContext.Provider>
     </EditorAnnouncerProvider>
   );
 }
@@ -194,12 +229,14 @@ function renderPage({
   ownFormulas = [LOW_ENERGY_DAYS, STRENGTH_CLIENTS],
   cycle = {},
   calorieChanges,
+  notices,
 }: Arrangement = {}) {
   const client = { ...MARA, gender };
   const facts = { ...FACTS, ...known };
   const onChange = vi.fn<(targets: DailyTargets) => void>();
   const chosen = ownFormula && chosenWith(client, facts, ownFormula);
   const onCyclePhasesChange = vi.fn<(cyclePhases: CyclePhaseTargets) => void>();
+  const onDismissWeight = vi.fn<() => void>();
   render(
     <HeldPage
       client={client}
@@ -215,13 +252,20 @@ function renderPage({
           calorieChanges: { ...NO_CALORIE_CHANGES, ...calorieChanges },
         }
       }
+      notices={notices}
       onChange={onChange}
       ownFormulas={ownFormulas}
       onCyclePhasesChange={onCyclePhasesChange}
+      onDismissWeight={onDismissWeight}
     />,
   );
 
-  return { onChange, onCyclePhasesChange, user: userEvent.setup() };
+  return {
+    onChange,
+    onCyclePhasesChange,
+    onDismissWeight,
+    user: userEvent.setup(),
+  };
 }
 
 function adjustmentField(): HTMLElement {
@@ -1716,5 +1760,489 @@ describe("the Cycle phases card", () => {
     expect(
       screen.queryByRole("list", { name: "Warnings" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("a new weight", () => {
+  const NEWER_WEIGHT = {
+    weightKg: 68.1,
+    weightRecordedAt: "2026-12-27T08:00:00.000Z",
+  };
+  const TEN_PERCENT_BELOW = adjustedBy(-10);
+
+  function adjustedBy(percent: number): DailyTargets {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS,
+      gender: MARA.gender,
+    });
+
+    return calculation.withAdjustment(calculation.shown(undefined), percent);
+  }
+
+  function renderWithNewWeight(arrangement: Arrangement = {}) {
+    return renderPage({
+      facts: NEWER_WEIGHT,
+      stored: TEN_PERCENT_BELOW,
+      ...arrangement,
+    });
+  }
+
+  function notice(): HTMLElement {
+    return screen.getByRole("group", { name: "New weight" });
+  }
+
+  function openControl(): HTMLElement {
+    return within(notice()).getByRole("button", {
+      name: "See suggested targets",
+    });
+  }
+
+  function dismissControl(): HTMLElement {
+    return within(notice()).getByRole("button", {
+      name: "Dismiss suggested targets",
+    });
+  }
+
+  async function openDialog(user: User): Promise<HTMLElement> {
+    await user.click(openControl());
+
+    return screen.findByRole("dialog", { name: "New weight" });
+  }
+
+  async function dialogCloses() {
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  }
+
+  function figuresIn(element: HTMLElement): (string | null)[] {
+    return within(element)
+      .getAllByRole("definition")
+      .map((figure) => figure.textContent);
+  }
+
+  function dialogRow(dialog: HTMLElement, label: string): HTMLElement {
+    return within(dialog).getByText(label).parentElement as HTMLElement;
+  }
+
+  it("names its date and both weights, with the arrow in words for a screen reader", () => {
+    // arrange, act
+    renderWithNewWeight();
+
+    // assert
+    expect(notice()).toHaveTextContent("New weight on 27 December:");
+    expect(within(notice()).getByText("70.6 to 68.1 kg")).toBeInTheDocument();
+    expect(within(notice()).getByText("70.6 → 68.1 kg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("is not named while the targets use her latest weight", () => {
+    // arrange, act
+    renderPage({ stored: TEN_PERCENT_BELOW });
+
+    // assert
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the current and the suggested targets together, and what the suggestion follows from", async () => {
+    // arrange
+    const { user } = renderWithNewWeight();
+
+    // act
+    const dialog = await openDialog(user);
+
+    // assert
+    expect(
+      within(dialog).getByRole("heading", { level: 2, name: "New weight" }),
+    ).toHaveFocus();
+    expect(dialogRow(dialog, "27 December")).toHaveTextContent(
+      "70.6 to 68.1 kg",
+    );
+    expect(
+      figuresIn(
+        within(dialog).getByRole("region", { name: "Current targets" }),
+      ),
+    ).toEqual(["2,093", "157g", "209g", "70g"]);
+    expect(
+      figuresIn(
+        within(dialog).getByRole("region", { name: "Suggested targets" }),
+      ),
+    ).toEqual(["2,057", "154g", "206g", "69g"]);
+    expect(dialogRow(dialog, "Resting rate")).toHaveTextContent("1,475 kcal");
+    expect(dialogRow(dialog, "Maintenance")).toHaveTextContent("2,286 kcal");
+    expect(dialogRow(dialog, "Adjustment")).toHaveTextContent("10% below");
+  });
+
+  it.each([
+    { percent: 10, text: "10% above" },
+    { percent: 0, text: "0%" },
+    { percent: null, text: "Not known" },
+  ])("reads an adjustment of $percent as $text", async ({ percent, text }) => {
+    // arrange
+    const stored =
+      percent === null
+        ? { ...TEN_PERCENT_BELOW, adjustmentPercent: null, dailyCalories: null }
+        : adjustedBy(percent);
+    const { user } = renderWithNewWeight({ stored });
+
+    // act
+    const dialog = await openDialog(user);
+
+    // assert
+    expect(
+      within(dialogRow(dialog, "Adjustment")).getByText(text),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      way: "Cancel",
+      leave: (user: User) =>
+        user.click(screen.getByRole("button", { name: "Cancel" })),
+    },
+    {
+      way: "the close button",
+      leave: (user: User) =>
+        user.click(screen.getByRole("button", { name: "Close" })),
+    },
+    { way: "Escape", leave: (user: User) => user.keyboard("{Escape}") },
+  ])(
+    "changes nothing on $way and hands focus back to the notice",
+    async ({ leave }) => {
+      // arrange
+      const { onChange, onDismissWeight, user } = renderWithNewWeight();
+      await openDialog(user);
+
+      // act
+      await leave(user);
+
+      // assert
+      await dialogCloses();
+      await waitFor(() => expect(openControl()).toHaveFocus());
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onDismissWeight).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is taken with the adjustment and the macro shares as they were", async () => {
+    // arrange
+    const { onChange, onDismissWeight, user } = renderWithNewWeight();
+    await openDialog(user);
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await dialogCloses();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...TEN_PERCENT_BELOW,
+      facts: { ...TEN_PERCENT_BELOW.facts, weightKg: 68.1 },
+      restingRateKcal: 1475,
+      maintenanceKcal: 2286,
+      dailyCalories: 2057,
+    });
+    expect(onDismissWeight).not.toHaveBeenCalled();
+    expect(screen.getByText("68.1 kg")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toHaveFocus(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Suggested targets in use$/,
+      ),
+    );
+  });
+
+  it("hands focus on from the phone's sheet, left or taken", async () => {
+    // arrange
+    stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+    const { user } = renderWithNewWeight();
+    const sheet = await openDialog(user);
+    expect(within(sheet).getByTestId("sheet-handle")).toBeInTheDocument();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await dialogCloses();
+    await waitFor(() => expect(openControl()).toHaveFocus());
+
+    // act
+    await openDialog(user);
+    await user.click(
+      screen.getByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await dialogCloses();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("names a warning the suggested targets bring", async () => {
+    // arrange
+    const { user } = renderWithNewWeight({
+      cycle: ADAPTED_CYCLE,
+      calorieChanges: { luteal: -590 },
+    });
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+    await openDialog(user);
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Suggested targets in use. Calories in the luteal phase are below the resting rate.",
+      ),
+    );
+  });
+
+  it("is announced as in use when an ordinary edit takes it, before a warning the edit brings", async () => {
+    // arrange
+    const { user } = renderWithNewWeight();
+
+    // act
+    await enter(user, caloriesField(), "1400");
+
+    // assert
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^New weight in use\. Daily calories are 75 kcal below the resting rate\.$/,
+      ),
+    );
+  });
+
+  it("stands unannounced through a change of the macro shares, which does not take it", async () => {
+    // arrange
+    const { onChange, user } = renderWithNewWeight();
+
+    // act
+    await enter(user, shareField("Protein"), "25");
+    await enter(user, shareField("Carbs"), "45");
+
+    // assert
+    expect(onChange).toHaveBeenCalled();
+    expect(notice()).toBeInTheDocument();
+    await act(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      "New weight in use",
+    );
+  });
+
+  it("goes when dismissed, leaving the targets as they were", async () => {
+    // arrange
+    const { onChange, onDismissWeight, user } = renderWithNewWeight();
+
+    // act
+    await user.click(dismissControl());
+
+    // assert
+    expect(onDismissWeight).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Suggested targets dismissed",
+      ),
+    );
+  });
+
+  it("hands focus to the next notice when dismissed", async () => {
+    // arrange
+    const { user } = renderWithNewWeight({
+      notices: <button type="button">Next notice</button>,
+    });
+
+    // act
+    await user.click(dismissControl());
+
+    // assert
+    expect(screen.getByRole("button", { name: "Next notice" })).toHaveFocus();
+  });
+});
+
+describe("the week refit on Daily targets", () => {
+  const NEWER_WEIGHT = {
+    weightKg: 68.1,
+    weightRecordedAt: "2026-12-27T08:00:00.000Z",
+  };
+
+  function tenPercentBelow(): DailyTargets {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS,
+      gender: MARA.gender,
+    });
+
+    return calculation.withAdjustment(calculation.shown(undefined), -10);
+  }
+
+  function refitNotices(
+    standing: Pick<ComponentProps<typeof RefitNotices>, "offer" | "undo">,
+  ) {
+    return (
+      <RefitNotices
+        {...standing}
+        mealPlan={{ meals: [] }}
+        onDismiss={vi.fn()}
+        onRefit={vi.fn()}
+        onUndo={vi.fn()}
+      />
+    );
+  }
+
+  function noticeNames(): (string | null)[] {
+    return screen
+      .getAllByRole("group")
+      .map((notice) => notice.getAttribute("aria-label"));
+  }
+
+  it("is offered under the heading, naming both daily calories", () => {
+    // arrange, act
+    renderPage({
+      notices: refitNotices({ offer: { from: 2160, to: 2124 }, undo: null }),
+    });
+
+    // assert
+    const offer = screen.getByRole("group", { name: "Daily calories changed" });
+    expect(within(offer).getByText("2,160 to 2,124 kcal")).toHaveClass(
+      "sr-only",
+    );
+    expect(
+      within(offer).getByRole("button", { name: "Refit the week" }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole("heading", { level: 2, name: "Daily targets" })
+        .compareDocumentPosition(offer),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      offer.compareDocumentPosition(
+        screen.getByRole("heading", { level: 3, name: "Calories" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("stands after the new weight, with a week refitted earlier last", () => {
+    // arrange, act
+    renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2124, to: 2093 },
+        undo: { to: 2124 },
+      }),
+    });
+
+    // assert
+    expect(noticeNames()).toEqual([
+      "New weight",
+      "Daily calories changed",
+      "Week refitted",
+    ]);
+  });
+
+  it("takes the focus when the new weight above it is dismissed", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2124, to: 2093 },
+        undo: { to: 2124 },
+      }),
+    });
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Dismiss suggested targets" }),
+    );
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: "Refit the week" }),
+    ).toHaveFocus();
+  });
+
+  it("takes the focus once the suggested targets are in use", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2093, to: 2057 },
+        undo: { to: 2093 },
+      }),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Refit the week" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("leaves the focus on the place heading when the suggested targets bring no offer", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({ offer: null, undo: { to: 2093 } }),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toHaveFocus(),
+    );
   });
 });

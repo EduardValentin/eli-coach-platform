@@ -27,6 +27,7 @@ export class ClientsClientNutritionAdapter implements ClientNutritionPort {
     return {
       dateOfBirth: identity.dateOfBirth,
       weightKg: facts.weightKg,
+      weightRecordedAt: facts.weightRecordedAt,
       heightCm: facts.heightCm,
       activityLevel: facts.activityLevel,
       healthFlags: facts.healthFlags,

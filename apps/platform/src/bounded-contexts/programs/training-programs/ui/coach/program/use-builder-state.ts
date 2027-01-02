@@ -14,6 +14,8 @@ import {
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
+  WeekRefit,
+  WeightSuggestion,
   textOf,
   textsInLanguage,
   withStandardText,
@@ -24,7 +26,9 @@ import {
   type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
+  type NewWeight,
   type PlaceRefusal,
+  type ProgramContent,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
@@ -52,6 +56,14 @@ import type { DatedPlan, PlanDating, PlanStandings } from "./plan-standings";
 import { useHydrated } from "./use-hydrated";
 
 export type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
+
+type Nutrition = NonNullable<ProgramContent["nutrition"]>;
+
+/** What a refit replaced, kept only in the builder so Undo can put it back. */
+type RefitUndo = {
+  to: number;
+  before: Pick<Nutrition, "mealPlan" | "refitFromCalories">;
+};
 
 function planDatingOf(
   published: PublishedPlanView,
@@ -225,6 +237,12 @@ export function useBuilderState(view: DraftView) {
   if (mealPanel && !canStayOpen(mealPlan, mealPanel)) {
     setMealPanel(null);
   }
+  const refitOffer = WeekRefit.offerOf(draft.content.nutrition);
+  const [refitUndo, setRefitUndo] = useState<RefitUndo | null>(null);
+  // The meals it holds belong to a draft that no longer counts.
+  if (refitUndo && saving.state === "changed-elsewhere") {
+    setRefitUndo(null);
+  }
   // A builder that opened by default stays where it is when a restore brings
   // back the block she is in.
   const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
@@ -292,47 +310,101 @@ export function useBuilderState(view: DraftView) {
     }));
   }
 
-  function updateDailyTargets(
-    update: (current: DailyTargets | undefined) => DailyTargets,
-  ) {
+  function changeNutrition(update: (current: Nutrition) => Nutrition) {
     change((current) => ({
       ...current,
       content: {
         ...current.content,
-        nutrition: {
-          ...current.content.nutrition,
-          dailyTargets: update(current.content.nutrition?.dailyTargets),
-        },
+        nutrition: update(current.content.nutrition ?? {}),
       },
     }));
+  }
+
+  function updateDailyTargets(
+    update: (current: DailyTargets | undefined) => DailyTargets,
+  ) {
+    const withTargets = (current: Nutrition) =>
+      WeekRefit.afterTargetsChange(current, {
+        ...current,
+        dailyTargets: update(current.dailyTargets),
+      });
+    const offered = refitOffer !== null;
+    const offeredNext =
+      WeekRefit.offerOf(withTargets(draft.content.nutrition ?? {})) !== null;
+    changeNutrition(withTargets);
+    if (offeredNext && !offered) announce("Refit the week offered");
+    if (offered && !offeredNext) announce("Refit the week no longer offered");
+  }
+
+  function dismissWeight(weight: NewWeight) {
+    changeNutrition((current) => WeightSuggestion.dismissed(current, weight));
+  }
+
+  function refitWeek() {
+    const nutrition = draft.content.nutrition;
+    const offer = WeekRefit.offerOf(nutrition);
+    if (!nutrition || !offer) return;
+    setRefitUndo({
+      to: offer.to,
+      before: {
+        mealPlan: nutrition.mealPlan,
+        refitFromCalories: nutrition.refitFromCalories,
+      },
+    });
+    changeNutrition(WeekRefit.applied);
+  }
+
+  function undoRefit() {
+    if (!refitUndo) return;
+    const { before } = refitUndo;
+    setRefitUndo(null);
+    changeNutrition((current) => ({ ...current, ...before }));
+  }
+
+  function dismissRefit() {
+    changeNutrition(WeekRefit.withoutOffer);
   }
 
   function updateCyclePhases(
     update: (current: CyclePhaseTargets | undefined) => CyclePhaseTargets,
   ) {
+    changeNutrition((current) => ({
+      ...current,
+      cyclePhases: update(current.cyclePhases),
+    }));
+  }
+
+  function withMealPlan(
+    current: BuilderDraft,
+    update: (current: MealPlan) => MealPlan,
+  ): Nutrition {
+    return WeekRefit.afterMealPlanChange({
+      ...current.content.nutrition,
+      mealPlan: update(mealPlanOf(current)),
+    });
+  }
+
+  function updateMealPlan(update: (current: MealPlan) => MealPlan) {
+    setRefitUndo(null);
     change((current) => ({
       ...current,
       content: {
         ...current.content,
-        nutrition: {
-          ...current.content.nutrition,
-          cyclePhases: update(current.content.nutrition?.cyclePhases),
-        },
+        nutrition: withMealPlan(current, update),
       },
     }));
   }
 
-  function updateMealPlan(update: (current: MealPlan) => MealPlan) {
-    change((current) => ({
-      ...current,
-      content: {
-        ...current.content,
-        nutrition: {
-          ...current.content.nutrition,
-          mealPlan: update(mealPlanOf(current)),
-        },
-      },
-    }));
+  function mealPlanChangeNewsOf(
+    update: (current: MealPlan) => MealPlan,
+  ): string[] {
+    const news: string[] = [];
+    if (refitUndo) news.push("Refit can no longer be undone");
+    if (refitOffer && !WeekRefit.offerOf(withMealPlan(draft, update))) {
+      news.push("Refit the week no longer offered");
+    }
+
+    return news;
   }
 
   function changeSettings(patch: SettingsPatch) {
@@ -392,8 +464,15 @@ export function useBuilderState(view: DraftView) {
     resetText,
     updateBlocks,
     updateDailyTargets,
+    dismissWeight,
+    refitOffer,
+    refitUndo: refitUndo && { to: refitUndo.to },
+    refitWeek,
+    undoRefit,
+    dismissRefit,
     updateCyclePhases,
     mealPlan,
+    mealPlanChangeNewsOf,
     updateMealPlan,
     nutritionLibrary: view.nutritionLibrary,
     clientAllergens: view.clientAllergens,

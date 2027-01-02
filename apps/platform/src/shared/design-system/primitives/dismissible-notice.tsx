@@ -3,6 +3,7 @@ import type { ComponentPropsWithoutRef } from "react";
 
 import { cn } from "../lib/cn";
 import { Button } from "./button";
+import { NOTICE_SURFACE_CLASS } from "./notice-surface";
 
 type DismissibleNoticeProps = Omit<ComponentPropsWithoutRef<"div">, "role"> & {
   body?: "paragraph" | "paragraphs";
@@ -19,7 +20,8 @@ export function DismissibleNotice({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-control border border-border-subtle bg-surface-base px-4 py-3 text-left",
+        "flex items-start gap-3 text-left",
+        NOTICE_SURFACE_CLASS,
         className,
       )}
       role="status"

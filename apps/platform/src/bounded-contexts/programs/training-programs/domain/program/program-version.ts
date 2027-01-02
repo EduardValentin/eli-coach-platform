@@ -20,6 +20,7 @@ import {
 import type { GuideTexts } from "./program-texts";
 import { RowWeeks } from "./row-weeks";
 import type { BlockType, VersionStatus } from "./vocabulary";
+import { WeightSuggestion } from "./weight-suggestion";
 
 export type ProgramVersionSnapshot = {
   number: number;
@@ -221,13 +222,19 @@ export class ProgramVersion {
     dailyTargets,
     mealPlan,
     cyclePhases,
+    dismissedWeight,
+    refitFromCalories,
   }: Nutrition): boolean {
     return (
       (dailyTargets === undefined ||
         DailyTargetsCalculation.isWellFormed(dailyTargets)) &&
       (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan)) &&
       (cyclePhases === undefined ||
-        CyclePhaseTargeting.isWellFormed(cyclePhases))
+        CyclePhaseTargeting.isWellFormed(cyclePhases)) &&
+      (dismissedWeight === undefined ||
+        WeightSuggestion.isWellFormed(dismissedWeight)) &&
+      (refitFromCalories === undefined ||
+        DailyTargetsCalculation.allowsDailyCalories(refitFromCalories))
     );
   }
 
