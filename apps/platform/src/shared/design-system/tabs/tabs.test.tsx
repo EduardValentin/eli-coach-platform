@@ -242,3 +242,73 @@ describe("rail tabs", () => {
     );
   });
 });
+
+function renderViewSwitch() {
+  const user = userEvent.setup();
+
+  render(
+    <Tabs defaultValue="training" variant="raised">
+      <TabsList aria-label="Program view">
+        <TabsTrigger value="training">Training</TabsTrigger>
+        <TabsTrigger value="nutrition">Nutrition</TabsTrigger>
+      </TabsList>
+      <TabsContent value="training">Lower body</TabsContent>
+      <TabsContent value="nutrition">Breakfast</TabsContent>
+    </Tabs>,
+  );
+
+  return user;
+}
+
+describe("raised tabs", () => {
+  it("moves between views from the keyboard", async () => {
+    // arrange
+    const user = renderViewSwitch();
+
+    // act
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+
+    // assert
+    expect(screen.getByRole("tab", { name: "Nutrition" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Breakfast")).toBeInTheDocument();
+  });
+
+  it("splits a full-width muted track into two equal halves", () => {
+    // arrange, act
+    renderViewSwitch();
+
+    // assert
+    const track = screen.getByRole("tablist");
+    expect(track).toHaveClass(
+      "grid",
+      "w-full",
+      "grid-cols-2",
+      "h-(--size-control-lg)",
+      "rounded-control",
+      "bg-surface-muted",
+      "p-1",
+    );
+    expect(track).not.toHaveClass("border");
+    expect(track).not.toHaveClass("bg-surface-neutral");
+  });
+
+  it("lifts the selected view in white with brand text, never the portal's interaction colour", () => {
+    // arrange, act
+    renderViewSwitch();
+
+    // assert
+    const view = screen.getByRole("tab", { name: "Training" });
+    expect(view).toHaveClass(
+      "data-[state=active]:bg-surface-base",
+      "data-[state=active]:text-brand-primary-hover",
+      "data-[state=active]:shadow-card",
+      "hover:text-brand-primary-hover",
+    );
+    expect(view).not.toHaveClass("data-[state=active]:bg-primary");
+    expect(view).not.toHaveClass("hover:text-primary");
+  });
+});

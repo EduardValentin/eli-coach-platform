@@ -19,21 +19,20 @@ import {
   DailyTargetsCalculation,
   MealFilling,
   MealTotals,
-  readDay,
   WEEKDAY_LABELS,
   WEEKDAYS,
   weekdayAbbreviation,
   type DailyTargets,
-  type DayReading,
   type Macro,
   type Meal,
   type MealPlan,
   type MealSlot,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { CopyWording } from "./copy-wording";
-import { formatCalories } from "./target-figures";
+import { readDay, type DayReading } from "./meal-totals";
 
 const WEEK_MIN_WIDTH_CLASS =
   "min-w-[calc(3.5rem+var(--meal-count)*8.5rem+var(--totals-width))] sm:min-w-[calc(3.5rem+var(--meal-count)*5.25rem+var(--totals-width))]";

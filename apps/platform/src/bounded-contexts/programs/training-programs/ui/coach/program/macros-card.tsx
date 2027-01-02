@@ -15,11 +15,12 @@ import {
   type MacroAmount,
   type MacroShares,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { useEditorAnnouncer } from "./editor-announcer";
 import { MACRO_FILL_CLASS, MacroSplitBar } from "./macro-split-bar";
 import { useRowTextField } from "./row-text-field";
-import { formatCalories, parseShare } from "./target-figures";
+import { parseShare } from "./target-figures";
 import { UnknownFigure } from "./unknown-figure";
 
 type MacrosCardProps = {

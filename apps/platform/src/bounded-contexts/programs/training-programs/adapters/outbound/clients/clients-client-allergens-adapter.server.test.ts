@@ -8,53 +8,75 @@ import type { ClientAllergens } from "~/bounded-contexts/programs/training-progr
 
 import { ClientsClientAllergensAdapter } from "./clients-client-allergens-adapter.server";
 
-type Translation = { answered: ClientAllergensDto; expected: ClientAllergens };
+const CLIENT_ID = "client-1";
+
+type Case = {
+  case: string;
+  answer: ClientAllergensDto;
+  allergens: ClientAllergens;
+};
+
+const CASES: Case[] = [
+  {
+    case: "not asked while her answers are not approved",
+    answer: { clientId: CLIENT_ID, status: "not-approved" },
+    allergens: { status: "not-asked" },
+  },
+  {
+    case: "not asked when she was not asked",
+    answer: { clientId: CLIENT_ID, status: "not-asked" },
+    allergens: { status: "not-asked" },
+  },
+  {
+    case: "none when she has none",
+    answer: { clientId: CLIENT_ID, status: "none" },
+    allergens: { status: "none" },
+  },
+  {
+    case: "her listed allergens and those in her own words",
+    answer: {
+      clientId: CLIENT_ID,
+      status: "recorded",
+      known: ["sesame"],
+      inOwnWords: ["kiwi"],
+    },
+    allergens: {
+      status: "recorded",
+      known: ["sesame"],
+      inOwnWords: ["kiwi"],
+    },
+  },
+  {
+    case: "recorded without listed allergens when all are in her own words",
+    answer: {
+      clientId: CLIENT_ID,
+      status: "recorded",
+      known: [],
+      inOwnWords: ["kiwi"],
+    },
+    allergens: { status: "recorded", known: [], inOwnWords: ["kiwi"] },
+  },
+];
 
 describe("ClientsClientAllergensAdapter.allergensOf", () => {
-  it.each<Translation>([
-    {
-      answered: { clientId: "client-1", status: "not-approved" },
-      expected: { status: "not-asked" },
-    },
-    {
-      answered: { clientId: "client-1", status: "not-asked" },
-      expected: { status: "not-asked" },
-    },
-    {
-      answered: { clientId: "client-1", status: "none" },
-      expected: { status: "none" },
-    },
-    {
-      answered: {
-        clientId: "client-1",
-        status: "recorded",
-        known: ["sesame"],
-        inOwnWords: ["kiwi"],
-      },
-      expected: {
-        status: "recorded",
-        known: ["sesame"],
-        inOwnWords: ["kiwi"],
-      },
-    },
-  ])(
-    "translates $answered.status to $expected.status for the client it was given, without her id",
-    async ({ answered, expected }) => {
+  it.each(CASES)(
+    "answers $case, asking for the client it was given",
+    async ({ answer, allergens }) => {
       // arrange
       const allergensOf = vi.fn<ClientCoachingFacade["allergensOf"]>(
-        async () => answered,
+        async () => answer,
       );
       const clientsClientAllergensAdapter = new ClientsClientAllergensAdapter({
         allergensOf,
       });
 
       // act
-      const allergens =
-        await clientsClientAllergensAdapter.allergensOf("client-1");
+      const answered =
+        await clientsClientAllergensAdapter.allergensOf(CLIENT_ID);
 
       // assert
-      expect(allergens).toEqual(expected);
-      expect(allergensOf).toHaveBeenCalledWith("client-1");
+      expect(answered).toEqual(allergens);
+      expect(allergensOf).toHaveBeenCalledWith(CLIENT_ID);
     },
   );
 });

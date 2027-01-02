@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ALLERGENS as CLIENT_ALLERGENS } from "~/bounded-contexts/clients/client-profile/domain/client-profile/allergens";
 import { ALLERGENS as FOOD_ALLERGENS } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition/nutrition";
 
+import type { ClientAllergens } from "./client-allergens-port";
 import type {
   FilledMeal,
   MealPlan,
@@ -13,7 +14,6 @@ import type {
 } from "./meal-filling";
 import {
   NutritionWarnings,
-  type ClientAllergens,
   type NutritionWarning,
   type NutritionWarningFacts,
 } from "./nutrition-warnings";
@@ -22,7 +22,7 @@ import type { Weekday } from "./vocabulary";
 const NO_ALLERGENS: ClientAllergens = { status: "none" };
 const SESAME_AND_MILK: ClientAllergens = {
   status: "recorded",
-  known: ["sesame", "milk"],
+  known: ["milk", "sesame"],
   inOwnWords: [],
 };
 
@@ -209,7 +209,7 @@ describe("NutritionWarnings", () => {
     ).toEqual([{ code: "day-off-target", day: "tue", difference: -1 }]);
   });
 
-  it("names the client's allergens a placed food carries, in the food's order", () => {
+  it("names the client's allergens a placed food carries, in the client's order", () => {
     const warnings = warningsOf({
       clientAllergens: SESAME_AND_MILK,
       foodAllergens: { yogurt: ["milk", "sesame", "egg"] },

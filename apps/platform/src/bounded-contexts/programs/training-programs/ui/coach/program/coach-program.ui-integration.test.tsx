@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -48,7 +49,9 @@ import {
   openedVersions,
   spokenText,
   viewerIsIn,
+  weekHeading,
 } from "~test-support/program-reader";
+import { notesOnlyNutrition } from "~test-support/version-nutrition";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 
@@ -60,6 +63,16 @@ const JANE = {
 } as const;
 
 const PUBLISHED = examplePublishedPage();
+
+const NUTRITION_OF_VERSION_ONE = {
+  versionNumber: 1,
+  nutrition: notesOnlyNutrition("Eat well."),
+};
+
+const WITH_NUTRITION: PublishedPage = {
+  ...PUBLISHED,
+  nutrition: [NUTRITION_OF_VERSION_ONE],
+};
 
 beforeEach(() => {
   viewerIsIn("Europe/Bucharest");
@@ -200,6 +213,93 @@ describe("the coach's program page once version 1 is published", () => {
         .getAllByRole("term")
         .map((term) => term.parentElement?.textContent),
     ).toEqual(["PlanEnded 18 February"]);
+  });
+});
+
+describe("the switch between Training and Nutrition", () => {
+  it("is absent while no version has nutrition, even when the address asks for it", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED, "?view=nutrition");
+
+    // assert
+    expect(screen.queryByRole("tab", { name: "Nutrition" })).toBeNull();
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Full Body B");
+  });
+
+  it("is absent when only an older version has nutrition", async () => {
+    // arrange, act
+    await renderPage(
+      {
+        ...withVersionThreeDrafted(PUBLISHED),
+        nutrition: [NUTRITION_OF_VERSION_ONE],
+      },
+      "?view=nutrition",
+    );
+
+    // assert
+    expect(screen.queryByRole("tab", { name: "Nutrition" })).toBeNull();
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Full Body B");
+  });
+
+  it("stands above the week card and opens on Training", async () => {
+    // arrange, act
+    await renderPage(WITH_NUTRITION);
+
+    // assert
+    const views = screen.getByRole("tablist", { name: "View" });
+    expect(
+      within(views)
+        .getAllByRole("tab")
+        .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]),
+    ).toEqual([
+      ["Training", "true"],
+      ["Nutrition", "false"],
+    ]);
+    expect(
+      views.compareDocumentPosition(weekHeading()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Full Body B");
+  });
+
+  it("shows Nutrition from the keyboard, in place of the day's training, and keeps the week and the day", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(WITH_NUTRITION, "?week=3&day=mon");
+    const training = screen.getByRole("tab", { name: "Training" });
+    act(() => training.focus());
+
+    // act
+    await user.keyboard("{ArrowRight}");
+
+    // assert
+    const nutrition = screen.getByRole("tab", { name: "Nutrition" });
+    expect(nutrition).toHaveFocus();
+    expect(nutrition).toHaveAttribute("aria-selected", "true");
+    expect(training).toHaveAttribute("aria-selected", "false");
+    expect(screen.queryByRole("heading", { name: "Full Body A" })).toBeNull();
+    expect(weekHeading()).toHaveTextContent("Plan week 3 of 11");
+    expect(
+      screen.getByRole("tab", { name: /^Monday 21 December/ }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("stays while a draft of the next version exists", async () => {
+    // arrange, act
+    await renderPage({
+      ...withVersionThreeDrafted(PUBLISHED),
+      nutrition: [{ ...NUTRITION_OF_VERSION_ONE, versionNumber: 2 }],
+    });
+
+    // assert
+    expect(screen.getByRole("tab", { name: "Nutrition" })).toBeVisible();
   });
 });
 

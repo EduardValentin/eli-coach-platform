@@ -8,6 +8,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { examplePublishedPage } from "~test-support/published-program-page";
+import { notesOnlyNutrition } from "~test-support/version-nutrition";
 
 import { programReadingOf } from "./program-reading";
 import { ProgramViewer } from "./program-viewer";
@@ -110,6 +111,69 @@ describe("the week and day chosen on a program page", () => {
   });
 });
 
+describe("the view chosen on a program page", () => {
+  it.each([
+    ["nutrition", "?view=nutrition", "Nutrition"],
+    ["training when the view is unknown", "?view=other", "Training"],
+    ["training when the view is empty", "?view=", "Training"],
+    ["training when no view is named", "", "Training"],
+  ])("opens on %s", async (_case, search, selected) => {
+    // arrange, act
+    await renderViewer(`${PAGE_PATH}${search}`);
+
+    // assert
+    expect(
+      within(screen.getByRole("tablist", { name: "View" })).getByRole("tab", {
+        selected: true,
+      }),
+    ).toHaveAccessibleName(selected);
+  });
+
+  it("is written into the address in place, keeping the week and the day", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const pageRouter = await renderViewer(`${PAGE_PATH}?week=3&day=mon`);
+    const entries = window.history.length;
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Nutrition" }));
+
+    // assert
+    expect(window.location.search).toBe("?week=3&day=mon&view=nutrition");
+    expect(window.history.length).toBe(entries);
+    expect(pageRouter.state.location.search).toBe("?week=3&day=mon");
+  });
+
+  it("leaves the address when training is chosen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderViewer(`${PAGE_PATH}?week=3&day=mon&view=nutrition`);
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Training" }));
+
+    // assert
+    expect(window.location.search).toBe("?week=3&day=mon");
+  });
+
+  it("stays when another week and day are chosen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderViewer(`${PAGE_PATH}?view=nutrition`);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("tab", { name: /^Monday 21 December/ }));
+
+    // assert
+    expect(window.location.search).toBe("?view=nutrition&week=3&day=mon");
+    expect(screen.getByRole("tab", { name: "Nutrition" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+});
+
 describe("a week chosen from the plan's timeline", () => {
   it.each([
     ["an unwritten block from a written one", "", 11],
@@ -170,7 +234,12 @@ describe("This week", () => {
 });
 
 function ProgramPage() {
-  const page = examplePublishedPage({ now: WEDNESDAY_16_DECEMBER });
+  const page = {
+    ...examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+    nutrition: [
+      { versionNumber: 1, nutrition: notesOnlyNutrition("Eat well.") },
+    ],
+  };
 
   return (
     <ProgramViewer

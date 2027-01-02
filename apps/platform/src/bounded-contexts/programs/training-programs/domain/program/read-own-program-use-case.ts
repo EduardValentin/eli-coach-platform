@@ -7,6 +7,7 @@ import { contentForClient, type ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
+import type { VersionNutrition } from "./version-nutrition";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 import type { WhatChangedDismissalsPort } from "./what-changed-dismissals-port";
 
@@ -25,6 +26,7 @@ export type OwnProgramReading =
       now: Date;
       versions: { number: number; publishedAt: Date; changeNote: string }[];
       whatChanged: WhatChanged | null;
+      nutrition: { versionNumber: number; nutrition: VersionNutrition }[];
     };
 
 type ReadOwnProgramUseCaseOptions = {
@@ -83,6 +85,7 @@ export class ReadOwnProgramUseCase {
           publishedAt ? [{ number, publishedAt, changeNote }] : [],
         ),
       whatChanged: await this.undismissedWhatChanged(program),
+      nutrition: program.nutritionByVersion(),
     };
   }
 

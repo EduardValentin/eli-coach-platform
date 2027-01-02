@@ -61,6 +61,7 @@ const PUBLISHED = (() => {
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
     whatChanged: null,
+    nutrition: [],
   };
 })();
 
@@ -478,6 +479,7 @@ function publishedIn(language: "en" | "ro") {
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
     whatChanged: null,
+    nutrition: [],
   };
 }
 
@@ -529,6 +531,7 @@ function publishedWithWeightTypedInWeek3() {
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
     whatChanged: null,
+    nutrition: [],
   };
 }
 

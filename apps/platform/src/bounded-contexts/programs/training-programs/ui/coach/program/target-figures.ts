@@ -1,4 +1,5 @@
 import { DailyTargetsCalculation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 /** What a field holds; no amount is an empty field, which clears the target. */
 export type Figure = { amount: number | null };
@@ -44,10 +45,6 @@ export function parseShare(text: string): number | null {
   const share = Number(trimmed);
 
   return share <= 100 ? share : null;
-}
-
-export function formatCalories(kcal: number | null): string {
-  return kcal === null ? "" : kcal.toLocaleString("en-US");
 }
 
 export function formatCalorieChange(kcal: number): string {

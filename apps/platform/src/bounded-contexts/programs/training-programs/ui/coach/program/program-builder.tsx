@@ -779,6 +779,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             {shownMealPanel && (
               <MealPanel
                 arrival={arrival?.kind === "meal-item" ? arrival : null}
+                client={{
+                  firstName: view.client.firstName,
+                  allergens: view.clientAllergens,
+                }}
                 dailyTargets={draft.content.nutrition?.dailyTargets}
                 mealPlan={builder.mealPlan}
                 nutritionLibrary={builder.nutritionLibrary}

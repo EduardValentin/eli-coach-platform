@@ -246,6 +246,7 @@ export class CoachProgramController {
           },
           versions: presentVersionRows(reading.versions),
           nextVersion: presentNextVersion(reading),
+          nutrition: reading.nutrition,
         };
     }
   }

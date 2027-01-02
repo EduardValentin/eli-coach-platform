@@ -1,13 +1,19 @@
+import { MealFilling, type PlacedItem } from "./meal-filling";
 import type { ProgramContent } from "./program-content";
 
-/** The library foods and recipes one content's meals were copied from, the foods inside placed recipes included. */
+/** The library foods and recipes one content's meals were copied from, the alternatives of placed recipes and the foods inside recipes included. */
 export class PlacedNutritionIds {
   static usedBy(content: ProgramContent): {
     foodIds: string[];
     recipeIds: string[];
   } {
     const items = (content.nutrition?.mealPlan?.filledMeals ?? []).flatMap(
-      (filled) => filled.items,
+      (filled) =>
+        filled.items.flatMap((item): PlacedItem[] =>
+          item.kind === "recipe"
+            ? [item, ...MealFilling.alternativesOf(item)]
+            : [item],
+        ),
     );
     const foodIds = items.flatMap((item) =>
       item.kind === "food"

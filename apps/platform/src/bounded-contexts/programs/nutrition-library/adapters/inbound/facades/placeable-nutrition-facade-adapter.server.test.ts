@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   Food,
   Recipe,
+  type Allergen,
   type ListPlaceableNutritionResult,
   type ListPlaceableNutritionUseCase,
   type NutritionOwnership,
@@ -203,6 +204,7 @@ describe("PlaceableNutritionFacadeAdapter", () => {
                 protein: 16.9,
                 carb: 66.3,
                 fat: 6.9,
+                allergens: ["gluten"],
               },
               {
                 foodId: ARCHIVED_MILK_ID,
@@ -213,6 +215,7 @@ describe("PlaceableNutritionFacadeAdapter", () => {
                 protein: 3.3,
                 carb: 4.7,
                 fat: 3.6,
+                allergens: ["milk"],
               },
             ],
           },
@@ -224,6 +227,56 @@ describe("PlaceableNutritionFacadeAdapter", () => {
       });
       expect(listedFor).toEqual([COACH_ACCOUNT_ID]);
     });
+
+    it.each<{
+      food: string;
+      allergens: Allergen[] | null;
+      archivedAt: Date | null;
+    }>([
+      { food: "an unchecked food", allergens: null, archivedAt: null },
+      { food: "a checked food without any", allergens: [], archivedAt: null },
+      {
+        food: "a food with some",
+        allergens: ["gluten", "milk"],
+        archivedAt: null,
+      },
+      { food: "an archived food", allergens: ["gluten"], archivedAt: AT },
+      { food: "an unchecked archived food", allergens: null, archivedAt: AT },
+    ])(
+      "gives a recipe's ingredient the allergens of $food",
+      async ({ allergens, archivedAt }) => {
+        // arrange
+        const food = Food.reconstitute({
+          ...OATS.toSnapshot(),
+          allergens,
+          archivedAt,
+        });
+        const { placeableNutritionFacadeAdapter } =
+          placeableNutritionFacadeAdapterOver({
+            listing: {
+              ...NOTHING,
+              recipes: [
+                {
+                  recipe: PORRIDGE,
+                  ingredients: [{ food, grams: 40, method: "boiled" }],
+                },
+              ],
+            },
+            hers: true,
+          });
+
+        // act
+        const { recipes } =
+          await placeableNutritionFacadeAdapter.listPlaceable(COACH_ACCOUNT_ID);
+
+        // assert
+        expect(recipes).toEqual([
+          expect.objectContaining({
+            ingredients: [expect.objectContaining({ allergens })],
+          }),
+        ]);
+      },
+    );
 
     it("reads inside a unit of work, so it joins the caller's", async () => {
       // arrange

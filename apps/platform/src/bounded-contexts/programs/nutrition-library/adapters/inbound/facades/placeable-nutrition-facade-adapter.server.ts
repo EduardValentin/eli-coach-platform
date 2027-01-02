@@ -125,6 +125,7 @@ export class PlaceableNutritionFacadeAdapter implements PlaceableNutritionFacade
           protein: snapshot.protein,
           carb: snapshot.carb,
           fat: snapshot.fat,
+          allergens: snapshot.allergens && [...snapshot.allergens],
         };
       }),
     };

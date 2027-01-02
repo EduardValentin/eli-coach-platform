@@ -37,7 +37,13 @@ export type PlacedRecipe = {
   instructions: string;
   ingredients: PlacedIngredient[];
   servings?: number;
+  alternatives?: PlacedAlternative[];
 };
+
+export type PlacedAlternative = Omit<
+  PlacedRecipe,
+  "alternatives" | "servings" | "ingredients"
+> & { ingredients: Omit<PlacedIngredient, "locked">[] };
 
 export type PlacedItem = PlacedRecipe | PlacedFood;
 type IngredientPlace = { itemId: string; position: number };
@@ -48,6 +54,7 @@ export type MealPlan = { meals: Meal[]; filledMeals?: FilledMeal[] };
 export type MealCopy = { days: readonly Weekday[]; newId: () => string };
 
 export const MOST_ITEMS_IN_A_MEAL = 8;
+export const MOST_ALTERNATIVES = 5;
 export const MOST_GRAMS = 99_999;
 export const LEAST_SERVINGS = 0.1;
 export const MOST_SERVINGS = 20;
@@ -184,6 +191,45 @@ export class MealFilling {
     );
   }
 
+  static alternativesOf(recipe: PlacedRecipe): PlacedAlternative[] {
+    return recipe.alternatives ?? [];
+  }
+
+  static withAlternative(
+    plan: MealPlan,
+    itemId: string,
+    alternative: PlacedAlternative,
+  ): MealPlan {
+    const original = plan.filledMeals
+      ?.flatMap((filled) => filled.items)
+      .find((item) => item.id === itemId);
+    if (original?.kind !== "recipe") return plan;
+
+    const changed: PlacedRecipe = {
+      ...original,
+      alternatives: [...MealFilling.alternativesOf(original), alternative],
+    };
+
+    return MealFilling.areAlternativesAllowed(changed)
+      ? MealFilling.withRecipe(plan, changed)
+      : plan;
+  }
+
+  static withoutAlternative(plan: MealPlan, alternativeId: string): MealPlan {
+    return MealFilling.withItemsChanged(plan, (items) =>
+      items.map((item) => {
+        if (item.kind === "food" || item.alternatives === undefined) {
+          return item;
+        }
+
+        const { alternatives, ...recipe } = item;
+        const kept = alternatives.filter(({ id }) => id !== alternativeId);
+
+        return kept.length > 0 ? { ...recipe, alternatives: kept } : recipe;
+      }),
+    );
+  }
+
   static withMealCopied(
     plan: MealPlan,
     source: MealSlot,
@@ -241,6 +287,12 @@ export class MealFilling {
   static isWellFormed({ meals, filledMeals = [] }: MealPlan): boolean {
     const mealIds = new Set(meals.map((meal) => meal.id));
     const items = filledMeals.flatMap((filled) => filled.items);
+    const ids = items.flatMap((item) => [
+      item.id,
+      ...(item.kind === "recipe"
+        ? MealFilling.alternativesOf(item).map(({ id }) => id)
+        : []),
+    ]);
 
     return (
       filledMeals.every(
@@ -252,7 +304,7 @@ export class MealFilling {
             MealFilling.isSameSlot(other, filled),
           ) === index,
       ) &&
-      new Set(items.map((item) => item.id)).size === items.length &&
+      new Set(ids).size === ids.length &&
       items.every(MealFilling.isItemWellFormed)
     );
   }
@@ -349,14 +401,36 @@ export class MealFilling {
         .map((source) => ({
           day,
           mealId: source.mealId,
-          items: MealFilling.itemsOf(plan, source).map((item) => ({
-            ...item,
-            id: newId(),
-          })),
+          items: MealFilling.itemsOf(plan, source).map((item) =>
+            MealFilling.copyOf(item, newId),
+          ),
         })),
     );
 
     return { ...plan, filledMeals: [...kept, ...copies] };
+  }
+
+  private static copyOf(item: PlacedItem, newId: () => string): PlacedItem {
+    const copy = { ...item, id: newId() };
+    if (copy.kind === "food" || copy.alternatives === undefined) return copy;
+
+    return {
+      ...copy,
+      alternatives: copy.alternatives.map((alternative) => ({
+        ...alternative,
+        id: newId(),
+      })),
+    };
+  }
+
+  private static areAlternativesAllowed(recipe: PlacedRecipe): boolean {
+    const alternatives = MealFilling.alternativesOf(recipe);
+    const recipeIds = [recipe, ...alternatives].map(({ recipeId }) => recipeId);
+
+    return (
+      alternatives.length <= MOST_ALTERNATIVES &&
+      new Set(recipeIds).size === recipeIds.length
+    );
   }
 
   private static isItemWellFormed(item: PlacedItem): boolean {
@@ -380,7 +454,9 @@ export class MealFilling {
           MealFilling.isNameWellFormed(ingredient.name) &&
           COOKING_METHODS.includes(ingredient.method) &&
           MealFilling.isAmountWellFormed(ingredient),
-      )
+      ) &&
+      MealFilling.areAlternativesAllowed(recipe) &&
+      MealFilling.alternativesOf(recipe).every(MealFilling.isItemWellFormed)
     );
   }
 

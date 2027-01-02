@@ -1,3 +1,4 @@
+import type { ClientAllergens } from "./client-allergens-port";
 import {
   MealFilling,
   type MealPlan,
@@ -5,18 +6,10 @@ import {
   type PlacedItem,
 } from "./meal-filling";
 import { MealTotals } from "./meal-totals";
+import { RecipeSafety } from "./recipe-safety";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
 
 export type AllergenKey = string;
-
-export type ClientAllergens =
-  | { status: "not-asked" }
-  | { status: "none" }
-  | {
-      status: "recorded";
-      known: readonly AllergenKey[];
-      inOwnWords: readonly string[];
-    };
 
 /** Recorded allergen keys, or null for a food nobody checked. A food the library no longer returns is absent and reads as not checked. */
 export type FoodAllergens = Readonly<
@@ -124,20 +117,25 @@ export class NutritionWarnings {
     foodAllergens: FoodAllergens,
   ): NutritionWarning[] {
     if (clientAllergens.status !== "recorded") return [];
-    const occurrences = NutritionWarnings.occurrencesIn(plan);
+    const judged = NutritionWarnings.occurrencesIn(plan).map(
+      ({ foodId, place }) => ({
+        place,
+        safety: RecipeSafety.of(clientAllergens, [
+          { name: place.foodName, allergens: foodAllergens[foodId] ?? null },
+        ]),
+      }),
+    );
 
     return [
-      ...occurrences.flatMap(({ foodId, place }): NutritionWarning[] => {
-        const allergens = (foodAllergens[foodId] ?? []).filter((allergen) =>
-          clientAllergens.known.includes(allergen),
-        );
-
-        return allergens.length === 0
-          ? []
-          : [{ code: "allergen-in-food", allergens, ...place }];
-      }),
-      ...occurrences
-        .filter(({ foodId }) => (foodAllergens[foodId] ?? null) === null)
+      ...judged
+        .filter(({ safety }) => safety.allergens.length > 0)
+        .map(({ place, safety }) => ({
+          code: "allergen-in-food" as const,
+          allergens: safety.allergens,
+          ...place,
+        })),
+      ...judged
+        .filter(({ safety }) => safety.uncheckedFoods.length > 0)
         .map(({ place }) => ({ code: "unchecked-food" as const, ...place })),
     ];
   }

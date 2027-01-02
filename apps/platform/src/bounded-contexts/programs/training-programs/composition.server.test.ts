@@ -4,7 +4,10 @@ import type { SessionAccount } from "~/bounded-contexts/access/public/session";
 import type { ClientCoachingDto } from "~/bounded-contexts/clients/public/client-coaching-facade";
 
 import { mapCalendar } from "~/bounded-contexts/programs/training-programs/domain/program/program-content";
-import { programsTable } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
+import {
+  programsTable,
+  programVersionsTable,
+} from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
 import {
@@ -148,6 +151,36 @@ describe("composeTrainingProgramsFeature", () => {
         ],
       },
     });
+  });
+
+  it("reads the draft with her allergens from her coaching", async () => {
+    // arrange
+    const handles = createHandles();
+    handles.clientCoachingFacade.allergensOf.mockResolvedValue({
+      clientId: CLIENT_ID,
+      status: "recorded",
+      known: ["sesame"],
+      inOwnWords: ["kiwi"],
+    });
+    const feature = composeTrainingProgramsFeature({
+      ...handles,
+      database: databaseHoldingProgram("draft"),
+    });
+
+    // act
+    const view = await feature.coachProgramController.loadDraft(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(view).toMatchObject({
+      state: "draft",
+      clientAllergens: { status: "recorded", known: ["sesame"] },
+    });
+    expect(handles.clientCoachingFacade.allergensOf).toHaveBeenCalledWith(
+      CLIENT_ID,
+    );
   });
 
   it("shows her nothing published when her programs table holds no program, asking the clients facade who she is", async () => {
@@ -298,7 +331,7 @@ describe("composeTrainingProgramsFacades", () => {
   it("answers a client's published program from the programs table through the facade it composes", async () => {
     // arrange
     const { handles } = composeTrainingProgramsFacades({
-      database: databaseHoldingPublishedProgram(),
+      database: databaseHoldingProgram("published"),
     });
 
     // act
@@ -406,9 +439,9 @@ function createHandles() {
   };
 }
 
-function databaseHoldingPublishedProgram(): DatabaseClient {
+function databaseHoldingProgram(status: "draft" | "published"): DatabaseClient {
   const [version] = [
-    snapshotOf(1, "published", {
+    snapshotOf(1, status, {
       header: { title: "Plan", focus: "", personalNote: "" },
       plan: { blocks: [] },
       nutritionNotes: "",
@@ -431,7 +464,12 @@ function databaseHoldingPublishedProgram(): DatabaseClient {
         where: () =>
           table === programsTable
             ? { limit: async () => [programRow] }
-            : { orderBy: async () => [{ programId: PROGRAM_ID, ...version }] },
+            : {
+                orderBy: async () =>
+                  table === programVersionsTable
+                    ? [{ programId: PROGRAM_ID, ...version }]
+                    : [],
+              },
       }),
     }),
   };

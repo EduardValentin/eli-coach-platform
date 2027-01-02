@@ -54,6 +54,7 @@ import {
   mealPlanFilledWith,
   ownFormulaTargets,
   placedRecipeOf,
+  porridgeOf,
   PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
   programPage,
@@ -549,6 +550,33 @@ describe("starting a new version of a client's published program", () => {
             grams: 95,
             locked: true,
           })),
+        },
+      ]);
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { mealPlan },
+        { mealPlan },
+      ]);
+    });
+
+    it("carries a recipe's alternatives into the next draft", async () => {
+      // arrange
+      const { banana, oats, porridge } =
+        await programs.mealPlanFilledFromLibrary();
+      const alternative = await recipes.createAccepted(COACH_SESSION, {
+        ...porridgeOf(banana.id),
+        name: "Banana porridge",
+      });
+      const mealPlan = mealPlanFilledWith([
+        {
+          ...placedRecipeOf(porridge, [oats]),
+          alternatives: [placedRecipeOf(alternative, [banana])],
         },
       ]);
       const clientId = await publishedWithNutrition({ mealPlan });

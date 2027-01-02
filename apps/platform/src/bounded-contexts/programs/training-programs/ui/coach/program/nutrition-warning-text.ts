@@ -6,10 +6,10 @@ import {
   type NutritionWarning,
   type PlacedFoodPlace,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { ingredientLabel, ingredientName } from "./ingredient-label";
 import { mealInSentence } from "./meal-in-sentence";
-import { formatCalories } from "./target-figures";
 
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const NAME_BY_KEY: Readonly<Record<AllergenKey, string>> = ALLERGEN_NAMES;

@@ -29,6 +29,7 @@ import {
   type StartProgramUseCase,
   type VersionListing,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type { VersionNutritionView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { describe, expect, it, vi } from "vitest";
 import type {
   ResolvedSession,
@@ -352,6 +353,32 @@ const VERSIONS: VersionListing[] = [
   { number: 3, status: "draft", publishedAt: null, changeNote: "" },
 ];
 
+const NUTRITION_BY_VERSION: VersionNutritionView[] = [
+  {
+    versionNumber: 1,
+    nutrition: {
+      targets: null,
+      phaseCalorieChanges: {
+        menstrual: 0,
+        follicular: 0,
+        ovulatory: 0,
+        luteal: 0,
+      },
+      cycle: null,
+      mealWeek: {
+        mon: [],
+        tue: [],
+        wed: [],
+        thu: [],
+        fri: [],
+        sat: [],
+        sun: [],
+      },
+      notes: "Eat protein.",
+    },
+  },
+];
+
 const PUBLISHED_PAGE_READING = {
   status: "published",
   client: ANA,
@@ -365,6 +392,7 @@ const PUBLISHED_PAGE_READING = {
   now: NOW,
   versions: VERSIONS,
   draftVersionNumber: 3,
+  nutrition: NUTRITION_BY_VERSION,
 } as const satisfies ProgramPageReading;
 
 const PUBLISHED_CARD_READING = {
@@ -655,6 +683,7 @@ describe("CoachProgramController loadProgramPage", () => {
         { number: 3, status: "draft", publishedAt: null, changeNote: "" },
       ],
       nextVersion: "continue-draft",
+      nutrition: NUTRITION_BY_VERSION,
     });
     expect(readProgramPage).toHaveBeenCalledWith({
       clientId: CLIENT_ID,

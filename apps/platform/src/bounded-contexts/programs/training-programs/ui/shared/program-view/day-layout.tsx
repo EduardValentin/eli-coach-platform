@@ -1,7 +1,17 @@
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
+import { cardVariants } from "~/shared/design-system/primitives";
 import type { ReactNode } from "react";
 
 export const DAY_GUTTER_CLASS = "px-4 @md:px-6";
+
+export const DAY_CARD_CLASS = cn(
+  cardVariants({ variant: "panel" }),
+  DAY_GUTTER_CLASS,
+  "py-4 @md:py-5",
+);
+
+export const DAY_TITLE_CLASS =
+  "font-heading text-[1.375rem]/7 tracking-tight text-text-primary";
 
 export const QUIET_INK_CLASS = "text-sm text-text-secondary";
 

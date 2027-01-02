@@ -1,6 +1,9 @@
 import type { ClockPort } from "../clock-port";
 import { CalendarDay } from "./calendar-day";
-import type { ClientAllergensPort } from "./client-allergens-port";
+import type {
+  ClientAllergens,
+  ClientAllergensPort,
+} from "./client-allergens-port";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -21,7 +24,7 @@ import type { FoodAllergensPort } from "./food-allergens-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
-import type { ClientAllergens, FoodAllergens } from "./nutrition-warnings";
+import type { FoodAllergens } from "./nutrition-warnings";
 import type { OwnFormula } from "./own-formula";
 import type { OwnFormulasPort } from "./own-formulas-port";
 import type {

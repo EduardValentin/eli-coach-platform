@@ -8,6 +8,10 @@ export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
+export {
+  type ClientAllergens,
+  type ClientAllergensPort,
+} from "./client-allergens-port";
 export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { CoolDownEditing } from "./cool-down-editing";
 export { CycleEstimate } from "./cycle-estimate";
@@ -27,6 +31,11 @@ export {
   type PhaseCalorieChanges,
   type PublishedCycle,
 } from "./cycle-phase-targets";
+export {
+  DayNutritionReading,
+  type DayNutrition,
+  type DayTargets,
+} from "./day-nutrition";
 export {
   ACTIVITY_FACTORS,
   ACTIVITY_LEVELS,
@@ -92,7 +101,6 @@ export {
   type EquipmentOption,
   type EquipmentUpdate,
 } from "./client-coaching-port";
-export { type ClientAllergensPort } from "./client-allergens-port";
 export {
   type ClientCycleFacts,
   type ClientCyclePort,
@@ -139,12 +147,14 @@ export { type LibraryExercisesPort } from "./library-exercises-port";
 export {
   LEAST_SERVINGS,
   MealFilling,
+  MOST_ALTERNATIVES,
   MOST_GRAMS,
   MOST_ITEMS_IN_A_MEAL,
   MOST_SERVINGS,
   type FilledMeal,
   type FoodValuesPer100g,
   type MealSlot,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
   type PlacedItem,
@@ -159,16 +169,10 @@ export {
   type MealPlan,
 } from "./meal-plan";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
-export {
-  MealTotals,
-  readDay,
-  type DayReading,
-  type Macros,
-} from "./meal-totals";
+export { MealTotals, type Macros } from "./meal-totals";
 export {
   NutritionWarnings,
   type AllergenKey,
-  type ClientAllergens,
   type FoodAllergens,
   type NutritionWarning,
   type PlacedFoodPlace,
@@ -356,6 +360,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
+export { RecipeSafety, type RecipeSafetyFinding } from "./recipe-safety";
 export { RowWeeks } from "./row-weeks";
 export { SessionTiming } from "./session-timing";
 export {
@@ -410,6 +415,13 @@ export {
   type VersionStatus,
   type Weekday,
 } from "./vocabulary";
+export {
+  VersionNutritionReading,
+  type NutritionItem,
+  type NutritionMeal,
+  type VersionNutrition,
+} from "./version-nutrition";
+export { VersionOnDay, type VersionPublishDay } from "./version-on-day";
 export { WeekEditing } from "./week-editing";
 export { WeightSteps } from "./weight-steps";
 export {

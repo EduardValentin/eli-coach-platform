@@ -13,11 +13,20 @@ export class ClientsClientAllergensAdapter implements ClientAllergensPort {
   ) {}
 
   async allergensOf(clientId: string): Promise<ClientAllergens> {
-    const { clientId: _clientId, ...allergens } =
-      await this.clientCoachingFacade.allergensOf(clientId);
+    const answer = await this.clientCoachingFacade.allergensOf(clientId);
 
-    return allergens.status === "not-approved"
-      ? { status: "not-asked" }
-      : allergens;
+    switch (answer.status) {
+      case "not-approved":
+      case "not-asked":
+        return { status: "not-asked" };
+      case "none":
+        return { status: "none" };
+      case "recorded":
+        return {
+          status: "recorded",
+          known: answer.known,
+          inOwnWords: answer.inOwnWords,
+        };
+    }
   }
 }

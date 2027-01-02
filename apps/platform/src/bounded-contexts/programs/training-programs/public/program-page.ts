@@ -9,6 +9,7 @@ import type {
   ProgramLanguage,
   PublishedPlan,
   VersionListing,
+  VersionNutrition,
   VersionStatus,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 
@@ -46,6 +47,11 @@ export type ProgramVersionRow = {
   changeNote: string;
 };
 
+export type VersionNutritionView = {
+  versionNumber: number;
+  nutrition: VersionNutrition;
+};
+
 export type ProgramPageView =
   | {
       state: "no-program";
@@ -66,6 +72,7 @@ export type ProgramPageView =
       reading: ProgramReadingView;
       versions: ProgramVersionRow[];
       nextVersion: NextVersionOffer;
+      nutrition: VersionNutritionView[];
     };
 
 type PublishedPlanFacts = {
