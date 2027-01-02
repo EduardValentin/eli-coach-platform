@@ -1,32 +1,12 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
-export type Announce = (message: string) => void;
+import {
+  AnnouncementRegion,
+  useAnnouncement,
+  type Announce,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
 
 const EditorAnnouncerContext = createContext<Announce>(() => {});
-
-export function useAnnouncement() {
-  const [message, setMessage] = useState("");
-  const announce = useCallback<Announce>((next) => {
-    setMessage("");
-    requestAnimationFrame(() => setMessage(next));
-  }, []);
-
-  return { announce, message };
-}
-
-export function AnnouncementRegion({ message }: { message: string }) {
-  return (
-    <p className="sr-only" role="status">
-      {message}
-    </p>
-  );
-}
 
 export function EditorAnnouncerProvider({ children }: { children: ReactNode }) {
   const { announce, message } = useAnnouncement();

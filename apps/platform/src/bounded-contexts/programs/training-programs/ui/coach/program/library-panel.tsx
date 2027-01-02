@@ -47,13 +47,13 @@ import {
   SidePanelTitle,
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
-
 import {
   AnnouncementRegion,
   type Announce,
   useAnnouncement,
-  useEditorAnnouncer,
-} from "./editor-announcer";
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
+
+import { useEditorAnnouncer } from "./editor-announcer";
 import { MOVEMENT_PATTERN_LABELS } from "./movement-pattern-labels";
 import { OptionSelect } from "./option-select";
 import { LIBRARY_EXERCISE, type LibraryItem } from "./session-dnd";

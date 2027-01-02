@@ -439,6 +439,23 @@ describe("button disclosure variant", () => {
   });
 });
 
+describe("button soft-brand variant", () => {
+  it("renders brand ink on a resting brand surface", () => {
+    // arrange
+    // act
+    const classes = buttonVariants({ variant: "soft-brand" }).split(" ");
+
+    // assert
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "bg-brand-primary-surface",
+        "text-brand-primary-hover",
+        "not-aria-disabled:hover:bg-brand-primary/15",
+      ]),
+    );
+  });
+});
+
 describe("button drop variant", () => {
   it("renders the dashed drop target with its drag states", () => {
     // arrange

@@ -47,6 +47,11 @@ import {
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
+import {
+  AnnouncementRegion,
+  useAnnouncement,
+  type Announce,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
 
 import {
   signedCalories,
@@ -61,12 +66,7 @@ import {
   type CopySource,
   type OpenMealPanel,
 } from "./copy-wording";
-import {
-  AnnouncementRegion,
-  useAnnouncement,
-  useEditorAnnouncer,
-  type Announce,
-} from "./editor-announcer";
+import { useEditorAnnouncer } from "./editor-announcer";
 import { ingredientLabel } from "./ingredient-label";
 import { MealAlternatives } from "./meal-alternatives";
 import { MealPicker } from "./meal-picker";

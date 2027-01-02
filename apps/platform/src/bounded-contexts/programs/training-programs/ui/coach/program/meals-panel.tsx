@@ -23,13 +23,13 @@ import {
   SidePanelTitle,
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
-
-import { newBuilderId } from "./builder-editing";
 import {
   AnnouncementRegion,
   useAnnouncement,
-  useEditorAnnouncer,
-} from "./editor-announcer";
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
+
+import { newBuilderId } from "./builder-editing";
+import { useEditorAnnouncer } from "./editor-announcer";
 import { MEAL_COLUMNS_CLASS, MealRow } from "./meal-row";
 import { usePendingFocus } from "./use-pending-focus";
 
