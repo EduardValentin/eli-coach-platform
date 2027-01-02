@@ -206,6 +206,10 @@ export function DayNutritionCard({
     recipeAddress &&
     ((recipe: RecipeItem) =>
       recipeAddress({ placedRecipeId: recipe.id, versionNumber }));
+  // The recipe page reads a recipe placed in a meal of the week, so a phase extra's recipe has no page to lead to.
+  const extraIds = new Set(
+    phase ? nutrition.phaseExtras[phase].map(({ id }) => id) : [],
+  );
 
   return (
     <section aria-labelledby={headingId} className={DAY_CARD_CLASS}>
@@ -219,7 +223,11 @@ export function DayNutritionCard({
       {meals.length > 0 && (
         <ul className="mt-4">
           {meals.map((meal) => (
-            <DayMeal addressOf={addressOf} key={meal.id} meal={meal} />
+            <DayMeal
+              addressOf={extraIds.has(meal.id) ? undefined : addressOf}
+              key={meal.id}
+              meal={meal}
+            />
           ))}
         </ul>
       )}

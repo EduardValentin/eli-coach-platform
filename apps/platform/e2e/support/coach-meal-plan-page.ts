@@ -41,6 +41,62 @@ export class CoachMealPlanPage {
     await this.openFromSections();
   }
 
+  async showWeek(week: string | RegExp): Promise<void> {
+    await this.page.getByRole("combobox", { name: "Week shown" }).click();
+    await this.page.getByRole("option", { name: week }).click();
+  }
+
+  async expectNoWeekToEditOrCopy(): Promise<void> {
+    await expect(this.page.getByRole("table").getByRole("button")).toHaveCount(
+      0,
+    );
+    await expect(this.panelToggle).toHaveCount(0);
+  }
+
+  async openExtras(phase: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `${phase} extras`, exact: true })
+      .click();
+  }
+
+  /** Adds an extra, which arrives with its name selected for typing over. */
+  async addExtraNamed(name: string): Promise<void> {
+    await this.page.getByRole("button", { name: "Add extra" }).click();
+    await expect(this.name("Extra snack")).toBeFocused();
+    await this.page.keyboard.type(name);
+    await this.page.keyboard.press("Enter");
+  }
+
+  async addFoodToExtra(extra: string, food: string): Promise<void> {
+    await this.page
+      .getByRole("button", {
+        name: `Add recipe or food to ${extra}`,
+        exact: true,
+      })
+      .click();
+    await this.picker.tab("Foods").click();
+    await this.picker.add(food).click();
+    await this.page
+      .getByRole("button", { name: "Add food", exact: true })
+      .click();
+  }
+
+  async expectExtraLineOnEveryDay(line: string): Promise<void> {
+    await expect(this.page.getByRole("table").getByRole("listitem")).toHaveText(
+      Array<string>(7).fill(line),
+    );
+  }
+
+  async expectLowerPhase(difference: string): Promise<void> {
+    await expect(this.page.getByText(difference)).toBeVisible();
+    await expect(
+      this.page.getByRole("button", { name: /extras$/ }),
+    ).toHaveCount(0);
+    await expect(
+      this.page.getByRole("table").getByRole("listitem"),
+    ).toHaveCount(0);
+  }
+
   async openPanel(): Promise<void> {
     await this.panelToggle.click();
   }

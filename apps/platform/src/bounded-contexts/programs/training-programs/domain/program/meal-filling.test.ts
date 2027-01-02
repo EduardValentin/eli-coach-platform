@@ -6,6 +6,7 @@ import {
   MOST_ITEMS_IN_A_MEAL,
   type FilledMeal,
   type MealSlot,
+  type PhaseExtra,
   type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
@@ -1184,6 +1185,110 @@ describe("alternatives", () => {
       ),
     ],
   ])("rejects %s", (_case, plan) => {
+    // act
+    const wellFormed = MealFilling.isWellFormed(plan);
+
+    // assert
+    expect(wellFormed).toBe(false);
+  });
+});
+
+describe("MealFilling on the items of a phase extra", () => {
+  function extraOf(...items: PlacedItem[]): PhaseExtra {
+    return {
+      id: "extra",
+      phase: "luteal",
+      name: "Extra snack",
+      time: "21:00",
+      items,
+    };
+  }
+
+  function planWithExtraOf(...items: PlacedItem[]): MealPlan {
+    return { ...planWith(), phaseExtras: [extraOf(...items)] };
+  }
+
+  it.each<[string, MealPlan, MealPlan]>([
+    [
+      "a food's grams",
+      MealFilling.withFoodGrams(planWithExtraOf(banana("a")), "a", 80),
+      planWithExtraOf(banana("a", { grams: 80 })),
+    ],
+    [
+      "a recipe",
+      MealFilling.withRecipe(
+        planWithExtraOf(porridge("a")),
+        porridge("a", { servings: 2 }),
+      ),
+      planWithExtraOf(porridge("a", { servings: 2 })),
+    ],
+    [
+      "an ingredient's lock",
+      MealFilling.withIngredientLocked(planWithExtraOf(porridge("a")), {
+        itemId: "a",
+        position: 0,
+      }),
+      planWithExtraOf(porridge("a", { ingredients: [oats({ locked: true })] })),
+    ],
+    [
+      "a recipe's alternatives, one added",
+      MealFilling.withAlternative(
+        planWithExtraOf(porridge("a")),
+        "a",
+        pudding("b"),
+      ),
+      planWithExtraOf(porridge("a", { alternatives: [pudding("b")] })),
+    ],
+    [
+      "a recipe's alternatives, one removed",
+      MealFilling.withoutAlternative(
+        planWithExtraOf(porridge("a", { alternatives: [pudding("b")] })),
+        "b",
+      ),
+      planWithExtraOf(porridge("a")),
+    ],
+    [
+      "its items, one removed",
+      MealFilling.withoutItem(planWithExtraOf(banana("a"), porridge("b")), "a"),
+      planWithExtraOf(porridge("b")),
+    ],
+  ])("changes %s", (_case, changed, expected) => {
+    // assert
+    expect(changed).toStrictEqual(expected);
+  });
+
+  it("keeps the extra when its only item is removed", () => {
+    // act
+    const emptied = MealFilling.withoutItem(planWithExtraOf(banana("a")), "a");
+
+    // assert
+    expect(emptied).toStrictEqual(planWithExtraOf());
+  });
+
+  it("is well formed when a meal and an extra hold different items", () => {
+    // act
+    const wellFormed = MealFilling.isWellFormed({
+      ...mondayBreakfastOf(banana("a")),
+      phaseExtras: [extraOf(banana("b"))],
+    });
+
+    // assert
+    expect(wellFormed).toBe(true);
+  });
+
+  it.each<[string, MealPlan]>([
+    [
+      "an extra's item that shares an id with a meal's",
+      {
+        ...mondayBreakfastOf(banana("a")),
+        phaseExtras: [extraOf(banana("a"))],
+      },
+    ],
+    [
+      "an extra's item without an amount",
+      planWithExtraOf(banana("a", { grams: 0 })),
+    ],
+  ])("is not well formed with %s", (_case, plan) => {
     // act
     const wellFormed = MealFilling.isWellFormed(plan);
 

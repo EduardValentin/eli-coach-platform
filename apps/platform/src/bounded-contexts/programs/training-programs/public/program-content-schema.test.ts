@@ -108,6 +108,24 @@ function mondayBreakfastOf(...items: unknown[]) {
   };
 }
 
+function lutealExtraWith(changes: Record<string, unknown>) {
+  return {
+    mealPlan: {
+      ...threeMeals(),
+      phaseExtras: [
+        {
+          id: "extra-1",
+          phase: "luteal",
+          name: "Extra snack",
+          time: "21:00",
+          items: [BANANA],
+          ...changes,
+        },
+      ],
+    },
+  };
+}
+
 function publishedPhases(): CyclePhaseTargets {
   return {
     calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 },
@@ -219,6 +237,30 @@ describe("programContentSchema", () => {
         },
       },
     ],
+    [
+      "a filled and an empty phase extra",
+      {
+        mealPlan: {
+          ...threeMeals(),
+          phaseExtras: [
+            {
+              id: "extra-1",
+              phase: "luteal",
+              name: "Extra snack",
+              time: "21:00",
+              items: [PORRIDGE, BANANA],
+            },
+            {
+              id: "extra-2",
+              phase: "menstrual",
+              name: "Extra snack",
+              time: "21:00",
+              items: [],
+            },
+          ],
+        },
+      },
+    ],
     ["neither daily targets nor meals yet", {}],
     [
       "calories by cycle phase, a correction and published facts",
@@ -247,6 +289,29 @@ describe("programContentSchema", () => {
       {
         dailyTargets: targetsAtTenBelow(),
         mealPlan: threeMeals(),
+        refitFromCalories: 2160,
+      },
+    ],
+    [
+      "phase extras beside a dismissed weight and the remembered calories",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        mealPlan: {
+          ...threeMeals(),
+          phaseExtras: [
+            {
+              id: "extra-1",
+              phase: "luteal",
+              name: "Extra snack",
+              time: "21:00",
+              items: [BANANA],
+            },
+          ],
+        },
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
         refitFromCalories: 2160,
       },
     ],
@@ -321,6 +386,11 @@ describe("programContentSchema", () => {
           ],
         },
       },
+    ],
+    ["an unknown key in a phase extra", lutealExtraWith({ note: "" })],
+    [
+      "a phase extra of a phase outside the cycle",
+      lutealExtraWith({ phase: "recovery" }),
     ],
     [
       "a placed item of an unknown kind",

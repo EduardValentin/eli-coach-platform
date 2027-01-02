@@ -485,6 +485,12 @@ describe("ReadProgramPageUseCase", () => {
               sat: [],
               sun: [],
             },
+            phaseExtras: {
+              menstrual: [],
+              follicular: [],
+              ovulatory: [],
+              luteal: [],
+            },
             notes: "Eat protein.",
           },
         },

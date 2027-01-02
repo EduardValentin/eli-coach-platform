@@ -51,6 +51,7 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
   NO_TEXTS,
@@ -1998,6 +1999,68 @@ describe("a client's training program, from her profile", () => {
         "sun",
       ]);
       expect(content.nutrition).toEqual({ mealPlan: copied });
+    });
+
+    it("saves a phase extra with a food of her library and reads it back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const oats = await foods.createAccepted(COACH_SESSION, OATS);
+      const mealPlan = {
+        ...MEAL_PLAN,
+        phaseExtras: [lutealExtraOf([placedFoodOf(oats)])],
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, { mealPlan });
+
+      // assert
+      const { content } = await openedDraftOf(clientId);
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual({ mealPlan });
+    });
+
+    it("refuses a phase extra with another coach's food as not well formed and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      await rig.provisionOtherCoach();
+      const othersOats = await foods.createAccepted(OTHER_COACH_SESSION, OATS);
+
+      // act
+      const response = await saveNutrition(clientId, {
+        mealPlan: {
+          ...MEAL_PLAN,
+          phaseExtras: [lutealExtraOf([placedFoodOf(othersOats)])],
+        },
+      });
+
+      // assert
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("not well formed");
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("refuses two extras of one phase at one time as not well formed and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+
+      // act
+      const response = await saveNutrition(clientId, {
+        mealPlan: {
+          ...MEAL_PLAN,
+          phaseExtras: [lutealExtraOf([]), lutealExtraOf([])],
+        },
+      });
+
+      // assert
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("not well formed");
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 
     it("leaves what is placed as it was when the library's recipe and food change", async () => {

@@ -119,6 +119,27 @@ export class CyclePhaseTargeting {
       : null;
   }
 
+  /** The phases whose day differs from the base: a change other than zero that keeps the daily calories allowed. Empty without daily calories. */
+  static phasesChangingTargets(
+    dailyCalories: number | null,
+    changes: PhaseCalorieChanges,
+  ): CyclePhase[] {
+    return CYCLE_PHASES.filter(
+      (phase) =>
+        changes[phase] !== 0 &&
+        CyclePhaseTargeting.caloriesWith(dailyCalories, changes[phase]) !==
+          null,
+    );
+  }
+
+  /** A phase takes extras when it changes the targets upwards. */
+  static takesExtras(dailyCalories: number | null, change: number): boolean {
+    return (
+      change > 0 &&
+      CyclePhaseTargeting.caloriesWith(dailyCalories, change) !== null
+    );
+  }
+
   /** With no daily calories yet, a change is allowed when some daily calories could take it. */
   static allowsCalorieChange(
     dailyCalories: number | null,

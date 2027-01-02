@@ -11,6 +11,7 @@ import {
   type FilledMeal,
   type MealPlan,
   type MealSlot,
+  type PhaseExtra,
   type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
@@ -98,6 +99,25 @@ function planOf(filledMeals?: FilledMeal[]): MealPlan {
     ],
     ...(filledMeals && { filledMeals }),
   };
+}
+
+function extrasOfTwoPhases(): PhaseExtra[] {
+  return [
+    {
+      id: "extra-luteal",
+      phase: "luteal",
+      name: "Extra snack",
+      time: "21:00",
+      items: [rice("extra-rice", 200)],
+    },
+    {
+      id: "extra-menstrual",
+      phase: "menstrual",
+      name: "Late bite",
+      time: "22:00",
+      items: [{ ...chickenBowl(), id: "extra-bowl" }],
+    },
+  ];
 }
 
 function weekWithMonday(): MealPlan {
@@ -192,16 +212,21 @@ describe("WeekRefit.refitted", () => {
     expect(refitted.filledMeals).toHaveLength(2);
   });
 
-  it("does not touch what the plan holds beside its filled meals", () => {
+  it("leaves the phase extras as they are, also through the applied refit and its preview", () => {
     // arrange
-    const phaseExtras = [{ phase: "luteal", items: [rice("extra", 200)] }];
-    const plan = { ...weekWithMonday(), phaseExtras } as MealPlan;
+    const plan = { ...weekWithMonday(), phaseExtras: extrasOfTwoPhases() };
 
     // act
     const refitted = WeekRefit.refitted(plan, TO_2124);
+    const applied = WeekRefit.applied(
+      nutritionAt(2124, { mealPlan: plan, refitFromCalories: 2160 }),
+    );
+    WeekRefit.previewOf(plan, TO_2124);
 
     // assert
-    expect(Reflect.get(refitted, "phaseExtras")).toBe(phaseExtras);
+    expect(refitted.phaseExtras).toEqual(extrasOfTwoPhases());
+    expect(applied.mealPlan?.phaseExtras).toEqual(extrasOfTwoPhases());
+    expect(plan.phaseExtras).toEqual(extrasOfTwoPhases());
   });
 
   it("returns a plan without filled meals as it is", () => {
@@ -469,6 +494,10 @@ describe("WeekRefit.afterTargetsChange", () => {
     ["has no meal plan", { mealPlan: undefined }],
     ["has a meal plan without filled meals", { mealPlan: planOf() }],
     ["has a meal plan whose filled meals are none", { mealPlan: planOf([]) }],
+    [
+      "holds food only in phase extras",
+      { mealPlan: { ...planOf(), phaseExtras: extrasOfTwoPhases() } },
+    ],
   ])("remembers nothing when the week %s", (_case, week) => {
     // arrange
     const before = nutritionAt(2160, week);

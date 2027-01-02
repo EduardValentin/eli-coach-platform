@@ -71,12 +71,16 @@ import type { ProgramDraftView } from "~/bounded-contexts/programs/training-prog
 import {
   BlockEditing,
   DailyTargetsCalculation,
+  NO_CALORIE_CHANGES,
   ProgramSuggestions,
   type Block,
   type BlockSetup,
+  type CycleMode,
   type LibraryExercise,
   type MealHabits,
   type MealPlan,
+  type PhaseCalorieChanges,
+  type PhaseExtra,
   type PlacedFood,
   type ProgramContent,
   type Session,
@@ -2357,6 +2361,420 @@ describe("the Meal plan in the program builder", () => {
 
       // assert
       expect(panels()).toEqual(["Monday · Brunch"]);
+    });
+  });
+
+  describe("the week of a cycle phase", () => {
+    const TARGETS = new DailyTargetsCalculation({
+      ...nutritionFacts({}),
+      gender: "female",
+    });
+    const APPLE: PlacedFood = {
+      id: "item-apple",
+      kind: "food",
+      foodId: "apple",
+      name: "Apple",
+      icon: "apple",
+      grams: 100,
+      per100g: { kcal: 48, protein: 0, carb: 12, fat: 0 },
+    };
+    const LUTEAL_SNACK: PhaseExtra = {
+      id: "extra-snack",
+      phase: "luteal",
+      name: "Extra snack",
+      time: "21:00",
+      items: [APPLE],
+    };
+    const ADAPTED_CYCLE = {
+      cycleMode: "adapted",
+      lastPeriodStart: "2026-11-09",
+      cycleLengthDays: 28,
+      today: "2026-11-23",
+    } as const;
+    const LUTEAL_WEEK = "Luteal +180 kcal";
+
+    function phaseDraft({
+      changes = { luteal: 180 },
+      phaseExtras,
+      cycleMode = "adapted",
+    }: {
+      changes?: Partial<PhaseCalorieChanges>;
+      phaseExtras?: PhaseExtra[];
+      cycleMode?: CycleMode;
+    } = {}): ProgramDraftView {
+      return draftView({
+        content: {
+          ...beginnerPlan(),
+          nutrition: {
+            dailyTargets: TARGETS.withDailyCalories(
+              TARGETS.shown(undefined),
+              2160,
+            ),
+            mealPlan: { ...STORED_MEALS, ...(phaseExtras && { phaseExtras }) },
+            cyclePhases: {
+              calorieChanges: { ...NO_CALORIE_CHANGES, ...changes },
+            },
+          },
+        },
+        cycle: { ...ADAPTED_CYCLE, cycleMode },
+        nutritionLibrary: {
+          foods: [
+            {
+              foodId: "apple",
+              name: "Apple",
+              category: "carb",
+              icon: "fruit",
+              ...APPLE.per100g,
+              defaultPortionGrams: 100,
+            },
+          ],
+          recipes: [],
+          mealTimeTags: [],
+        },
+      });
+    }
+
+    function weekShown(): HTMLElement | null {
+      return screen.queryByRole("combobox", { name: "Week shown" });
+    }
+
+    function extrasToggle(): HTMLElement {
+      return screen.getByRole("button", { name: "Luteal extras" });
+    }
+
+    function pane(name: string): HTMLElement | null {
+      return screen.queryByRole("complementary", { name });
+    }
+
+    function showWeek(user: ReturnType<typeof userEvent.setup>, week: string) {
+      return chooseOption(user, "Week shown", week);
+    }
+
+    async function openLutealWeek(view = phaseDraft()) {
+      storedView = view;
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await showWeek(user, LUTEAL_WEEK);
+
+      return user;
+    }
+
+    async function openLutealExtras(view = phaseDraft()) {
+      const user = await openLutealWeek(view);
+      await user.click(extrasToggle());
+
+      return user;
+    }
+
+    it("shows the week of the phase she chooses, against its target", async () => {
+      // arrange
+      storedView = phaseDraft({ phaseExtras: [LUTEAL_SNACK] });
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      expect(weekShown()).toHaveTextContent("Base week");
+      expect(screen.getByText("2,160")).toBeInTheDocument();
+
+      // act
+      await showWeek(user, LUTEAL_WEEK);
+
+      // assert
+      expect(weekShown()).toHaveTextContent(LUTEAL_WEEK);
+      expect(screen.getByText("2,340")).toBeInTheDocument();
+      expect(screen.getAllByText(/\+ Apple|^Apple$/)).toHaveLength(7);
+      expect(
+        screen.queryByRole("button", { name: /^Monday, Brunch/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Meals & times" }),
+      ).toBeNull();
+      expect(extrasToggle()).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("closes an open meal when she chooses a phase, also once the base week is back", async () => {
+      // arrange
+      storedView = phaseDraft();
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(screen.getByRole("button", { name: /^Monday, Brunch/ }));
+      expect(pane("Monday · Brunch")).toBeInTheDocument();
+
+      // act
+      await showWeek(user, LUTEAL_WEEK);
+
+      // assert
+      expect(pane("Monday · Brunch")).toBeNull();
+
+      // act
+      await showWeek(user, "Base week");
+
+      // assert
+      expect(pane("Monday · Brunch")).toBeNull();
+    });
+
+    it("closes Meals & times when she chooses a phase, also once the base week is back", async () => {
+      // arrange
+      storedView = phaseDraft();
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(screen.getByRole("button", { name: "Meals & times" }));
+      expect(pane("Meals & times")).toBeInTheDocument();
+
+      // act
+      await showWeek(user, LUTEAL_WEEK);
+
+      // assert
+      expect(pane("Meals & times")).toBeNull();
+
+      // act
+      await showWeek(user, "Base week");
+
+      // assert
+      expect(pane("Meals & times")).toBeNull();
+    });
+
+    it("moves the focus to the extras' title on opening and back to their button on closing", async () => {
+      // arrange
+      const user = await openLutealWeek();
+
+      // act
+      await user.click(extrasToggle());
+
+      // assert
+      const extras = pane("Luteal extras");
+      expect(extras).toBeInTheDocument();
+      expect(extrasToggle()).toHaveAttribute("aria-expanded", "true");
+      expect(extras).toContainElement(document.activeElement as HTMLElement);
+      expect(document.activeElement).toHaveTextContent(/^Luteal extras$/);
+
+      // act
+      await user.click(within(extras!).getByRole("button", { name: "Close" }));
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+      expect(extrasToggle()).toHaveAttribute("aria-expanded", "false");
+      expect(extrasToggle()).toHaveFocus();
+    });
+
+    it("opens the extras as a drawer on a phone, with the same focus", async () => {
+      // arrange
+      stubScreen("phone");
+      const user = await openLutealWeek();
+      const toggle = extrasToggle();
+
+      // act
+      await user.click(toggle);
+
+      // assert
+      const drawer = await screen.findByRole("dialog", {
+        name: "Luteal extras",
+      });
+      expect(drawer).toContainElement(document.activeElement as HTMLElement);
+      expect(document.activeElement).toHaveTextContent(/^Luteal extras$/);
+
+      // act
+      await user.click(within(drawer).getByRole("button", { name: "Close" }));
+
+      // assert
+      await waitFor(() => expect(toggle).toHaveFocus());
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("saves an extra and its food with the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openLutealExtras();
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Add extra" }));
+      await user.click(
+        screen.getByRole("button", {
+          name: "Add recipe or food to Extra snack",
+        }),
+      );
+      await user.click(screen.getByRole("tab", { name: "Foods" }));
+      await user.click(screen.getByRole("button", { name: "Add Apple" }));
+      await user.click(screen.getByRole("button", { name: "Add food" }));
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests.length).toBeGreaterThan(0));
+      expect(saveRequests.at(-1)?.content.nutrition?.mealPlan).toEqual({
+        ...STORED_MEALS,
+        phaseExtras: [
+          {
+            id: expect.any(String),
+            phase: "luteal",
+            name: "Extra snack",
+            time: expect.any(String),
+            items: [expect.objectContaining({ kind: "food", foodId: "apple" })],
+          },
+        ],
+      });
+    });
+
+    it("can no longer undo a refit once she changes an extra, which the refit left as it was", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const view = phaseDraft({ phaseExtras: [LUTEAL_SNACK] });
+      if (view.state === "draft" && view.content.nutrition) {
+        view.content.nutrition.refitFromCalories = 2400;
+      }
+      storedView = view;
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(screen.getByRole("button", { name: "Refit the week" }));
+      await user.click(
+        await screen.findByRole("button", { name: "Refit all 7 days" }),
+      );
+      await showWeek(user, LUTEAL_WEEK);
+      await user.click(extrasToggle());
+      expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Add extra" }));
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(
+        await screen.findByText(
+          /^Refit can no longer be undone\. Extra snack added at /,
+        ),
+      ).toHaveRole("status");
+      await waitFor(() => expect(saveRequests.length).toBeGreaterThan(0));
+      expect(
+        saveRequests.at(-1)?.content.nutrition?.mealPlan?.phaseExtras?.[0],
+      ).toEqual(LUTEAL_SNACK);
+    });
+
+    it("closes the extras when she returns to the base week", async () => {
+      // arrange
+      const user = await openLutealExtras();
+
+      // act
+      await showWeek(user, "Base week");
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Meals & times" }),
+      ).toBeInTheDocument();
+
+      // act
+      await showWeek(user, LUTEAL_WEEK);
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+    });
+
+    it("closes the extras when she goes straight to another phase", async () => {
+      // arrange
+      const user = await openLutealExtras(
+        phaseDraft({ changes: { menstrual: 100, luteal: 180 } }),
+      );
+      expect(pane("Luteal extras")).toBeInTheDocument();
+
+      // act
+      await showWeek(user, "Menstrual +100 kcal");
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+      expect(pane("Menstrual extras")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Menstrual extras" }),
+      ).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("gives the place beside the draft to the extras or the check-in form, one at a time", async () => {
+      // arrange
+      answerLatestForm(LATEST_FORM);
+      const user = await openLutealExtras();
+      const formToggle = screen.getByRole("button", { name: LATEST_FORM_NAME });
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(pane(LATEST_FORM_NAME)).toBeInTheDocument();
+      expect(pane("Luteal extras")).toBeNull();
+      expect(extrasToggle()).toHaveAttribute("aria-expanded", "false");
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(pane("Luteal extras")).toBeInTheDocument();
+      expect(formToggle).toHaveFocus();
+
+      // act
+      await user.click(formToggle);
+      await user.click(extrasToggle());
+
+      // assert
+      expect(pane(LATEST_FORM_NAME)).toBeNull();
+      expect(pane("Luteal extras")).toBeInTheDocument();
+      expect(document.activeElement).toHaveTextContent(/^Luteal extras$/);
+    });
+
+    it("opens the Meal plan on the base week each time", async () => {
+      // arrange
+      const user = await openLutealExtras();
+
+      // act
+      await user.click(railEntry(/^Daily targets$/));
+      await screen.findByRole("heading", { level: 2, name: "Daily targets" });
+
+      // assert
+      expect(pane("Luteal extras")).toBeNull();
+
+      // act
+      await user.click(railEntry(/^Meal plan$/));
+
+      // assert
+      await screen.findByRole("heading", { level: 2, name: "Meal plan" });
+      expect(weekShown()).toHaveTextContent("Base week");
+      expect(pane("Luteal extras")).toBeNull();
+    });
+
+    it("offers no phase once none changes the calories, and keeps the extras in the draft", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openLutealWeek(
+        phaseDraft({ phaseExtras: [LUTEAL_SNACK] }),
+      );
+      await user.click(railEntry(/^Daily targets$/));
+      const luteal = await screen.findByRole("textbox", {
+        name: "Luteal, calories to add or remove",
+      });
+
+      // act
+      await user.clear(luteal);
+      await user.type(luteal, "0");
+      await user.tab();
+      await advance(SAVE_DELAY_MS);
+      await user.click(railEntry(/^Meal plan$/));
+
+      // assert
+      await screen.findByRole("heading", { level: 2, name: "Meal plan" });
+      expect(weekShown()).toBeNull();
+      expect(screen.queryByText(/Apple/)).toBeNull();
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      const { nutrition } = saveRequests[0].content;
+      expect(nutrition?.cyclePhases?.calorieChanges.luteal).toBe(0);
+      expect(nutrition?.mealPlan?.phaseExtras).toEqual([LUTEAL_SNACK]);
+    });
+
+    it("offers no phase to a client in general mode", async () => {
+      // arrange
+      storedView = phaseDraft({
+        cycleMode: "general",
+        phaseExtras: [LUTEAL_SNACK],
+      });
+
+      // act
+      await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+      // assert
+      expect(weekShown()).toBeNull();
+      expect(screen.queryByText(/Apple/)).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Meals & times" }),
+      ).toBeInTheDocument();
     });
   });
 });

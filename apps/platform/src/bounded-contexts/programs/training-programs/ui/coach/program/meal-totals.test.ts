@@ -100,6 +100,10 @@ const TARGETS = targetsOf(2160);
 const ON_TARGET = { kcal: 2160, protein: 162, carb: 216, fat: 72 };
 const NO_MARKS = { protein: null, carbs: null, fat: null };
 
+function baseWeek(targets: DailyTargets | undefined) {
+  return { targets, extrasOf: null };
+}
+
 describe("MealTotals", () => {
   it.each([
     ["recipe", CHICKEN_AND_RICE, CHICKEN_AND_RICE.ingredients],
@@ -119,7 +123,9 @@ describe("MealTotals", () => {
 
 describe("readDay", () => {
   it("reads a day with every meal filled at its daily calories as finished and on target", () => {
-    expect(readDay(finishedMonday(ON_TARGET), "mon", TARGETS)).toEqual({
+    expect(
+      readDay(finishedMonday(ON_TARGET), "mon", baseWeek(TARGETS)),
+    ).toEqual({
       totals: ON_TARGET,
       finished: true,
       calorieDifference: 0,
@@ -133,7 +139,9 @@ describe("readDay", () => {
   ])("reads %d kcal as %d from the target", (kcal, difference) => {
     const plan = finishedMonday({ ...ON_TARGET, kcal });
 
-    expect(readDay(plan, "mon", TARGETS).calorieDifference).toBe(difference);
+    expect(readDay(plan, "mon", baseWeek(TARGETS)).calorieDifference).toBe(
+      difference,
+    );
   });
 
   it("marks nothing on a day with an empty meal, whatever its totals", () => {
@@ -145,7 +153,7 @@ describe("readDay", () => {
       },
     ]);
 
-    expect(readDay(plan, "mon", TARGETS)).toMatchObject({
+    expect(readDay(plan, "mon", baseWeek(TARGETS))).toMatchObject({
       finished: false,
       calorieDifference: -988,
       macroMarks: NO_MARKS,
@@ -159,7 +167,7 @@ describe("readDay", () => {
   ])("marks fat %s its 72 g target at %d g", (mark, fat) => {
     const plan = finishedMonday({ ...ON_TARGET, fat });
 
-    expect(readDay(plan, "mon", TARGETS).macroMarks).toEqual({
+    expect(readDay(plan, "mon", baseWeek(TARGETS)).macroMarks).toEqual({
       ...NO_MARKS,
       fat: mark,
     });
@@ -168,7 +176,7 @@ describe("readDay", () => {
   it("compares the library's carb with the target's carbs", () => {
     const plan = finishedMonday({ ...ON_TARGET, carb: 217 });
 
-    expect(readDay(plan, "mon", TARGETS).macroMarks).toEqual({
+    expect(readDay(plan, "mon", baseWeek(TARGETS)).macroMarks).toEqual({
       ...NO_MARKS,
       carbs: "above",
     });
@@ -178,11 +186,60 @@ describe("readDay", () => {
     ["no daily calories", targetsOf(null)],
     ["no targets", undefined],
   ])("reads the totals alone with %s", (_case, targets) => {
-    expect(readDay(finishedMonday(ON_TARGET), "mon", targets)).toEqual({
+    expect(
+      readDay(finishedMonday(ON_TARGET), "mon", baseWeek(targets)),
+    ).toEqual({
       totals: ON_TARGET,
       finished: true,
       calorieDifference: null,
       macroMarks: NO_MARKS,
+    });
+  });
+
+  describe("with a luteal extra", () => {
+    const withExtra = (plan: MealPlan): MealPlan => ({
+      ...plan,
+      phaseExtras: [
+        {
+          id: "extra",
+          phase: "luteal",
+          name: "Extra snack",
+          time: "21:00",
+          items: [foodGiving("yogurt", { kcal: 180, protein: 14, carb: 18 })],
+        },
+      ],
+    });
+    const lutealWeek = {
+      targets: targetsOf(2340),
+      extrasOf: "luteal",
+    } as const;
+
+    it("counts the extra against the phase's targets", () => {
+      const plan = withExtra(finishedMonday(ON_TARGET));
+
+      expect(readDay(plan, "mon", lutealWeek)).toEqual({
+        totals: { kcal: 2340, protein: 176, carb: 234, fat: 72 },
+        finished: true,
+        calorieDifference: 0,
+        macroMarks: { protein: null, carbs: null, fat: "below" },
+      });
+    });
+
+    it("leaves a day with an empty meal unfinished", () => {
+      const plan = withExtra(planHolding([]));
+
+      expect(readDay(plan, "mon", lutealWeek)).toMatchObject({
+        finished: false,
+        calorieDifference: -2160,
+      });
+    });
+
+    it("counts no extra in the base week", () => {
+      const plan = finishedMonday(ON_TARGET);
+
+      expect(readDay(withExtra(plan), "mon", baseWeek(TARGETS))).toEqual(
+        readDay(plan, "mon", baseWeek(TARGETS)),
+      );
     });
   });
 });

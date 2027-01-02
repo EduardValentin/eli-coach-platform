@@ -261,6 +261,17 @@ const mealPlanSchema = z.strictObject({
       }),
     )
     .optional(),
+  phaseExtras: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        phase: z.enum(CYCLE_PHASES),
+        name: z.string(),
+        time: z.string(),
+        items: z.array(placedItemSchema),
+      }),
+    )
+    .optional(),
 });
 
 const cyclePhasesSchema = z.strictObject({

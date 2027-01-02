@@ -146,6 +146,39 @@ describe("PlacedNutritionIds usedBy", () => {
     });
   });
 
+  it("lists the foods, recipes, ingredients and alternatives of phase extras", () => {
+    // arrange
+    const content = contentWith({
+      mealPlan: {
+        meals: [{ id: "lunch", name: "Lunch", time: "12:30" }],
+        phaseExtras: [
+          {
+            id: "extra",
+            phase: "luteal",
+            name: "Extra snack",
+            time: "21:00",
+            items: [
+              food("a", "banana"),
+              {
+                ...recipe("b", "porridge", ["oats"]),
+                alternatives: [recipe("c", "pudding", ["chia"])],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    // act
+    const used = PlacedNutritionIds.usedBy(content);
+
+    // assert
+    expect(used).toEqual({
+      foodIds: ["banana", "oats", "chia"],
+      recipeIds: ["porridge", "pudding"],
+    });
+  });
+
   it.each<[string, Nutrition | undefined]>([
     ["no nutrition part", undefined],
     ["no meal plan", {}],

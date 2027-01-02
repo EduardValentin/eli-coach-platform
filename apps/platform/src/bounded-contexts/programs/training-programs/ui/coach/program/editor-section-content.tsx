@@ -16,7 +16,11 @@ import { DailyTargetsPage } from "./daily-targets";
 import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
-import { MealPlanPage, type MealsPanelToggle } from "./meal-plan-page";
+import {
+  MealPlanPage,
+  type MealsPanelToggle,
+  type PhaseView,
+} from "./meal-plan-page";
 import { RefitNotices } from "./nutrition-notices";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
@@ -46,6 +50,7 @@ type EditorSectionContentProps = {
   sessionOpening: SessionOpening;
   mealsPanel: MealsPanelToggle;
   mealOpening: MealOpening;
+  phaseView: PhaseView;
   onAddBlock: () => void;
 };
 
@@ -123,6 +128,7 @@ function StructureSection({
   sessionOpening,
   mealsPanel,
   mealOpening,
+  phaseView,
   onAddBlock,
 }: EditorSectionContentProps) {
   const { draft, selected } = builder;
@@ -193,6 +199,7 @@ function StructureSection({
         onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}
+        phaseView={phaseView}
       />
     );
   }

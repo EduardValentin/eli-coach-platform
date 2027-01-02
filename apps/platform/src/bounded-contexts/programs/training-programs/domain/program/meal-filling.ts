@@ -1,3 +1,4 @@
+import type { CyclePhase } from "./cycle-phase-port";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
 
 export type FoodValuesPer100g = {
@@ -50,7 +51,18 @@ type IngredientPlace = { itemId: string; position: number };
 export type MealSlot = { day: Weekday; mealId: string };
 export type FilledMeal = MealSlot & { items: PlacedItem[] };
 export type Meal = { id: string; name: string; time: string };
-export type MealPlan = { meals: Meal[]; filledMeals?: FilledMeal[] };
+export type PhaseExtra = {
+  id: string;
+  phase: CyclePhase;
+  name: string;
+  time: string;
+  items: PlacedItem[];
+};
+export type MealPlan = {
+  meals: Meal[];
+  filledMeals?: FilledMeal[];
+  phaseExtras?: PhaseExtra[];
+};
 export type MealCopy = { days: readonly Weekday[]; newId: () => string };
 
 export const MOST_ITEMS_IN_A_MEAL = 8;
@@ -72,13 +84,21 @@ const COOKING_METHODS: readonly string[] = [
   "steamed",
 ];
 
-/** The food of the week: copies of the coach's recipes and foods, placed in a meal of one day. */
+/** The food of the plan: copies of the coach's recipes and foods, placed in a meal of one day or in a phase extra. */
 export class MealFilling {
   static itemsOf(plan: MealPlan, slot: MealSlot): PlacedItem[] {
     return (
       plan.filledMeals?.find((filled) => MealFilling.isSameSlot(filled, slot))
         ?.items ?? []
     );
+  }
+
+  /** Every item of the plan, in the meals of the week and in the phase extras. */
+  static allItemsOf({
+    filledMeals = [],
+    phaseExtras = [],
+  }: MealPlan): PlacedItem[] {
+    return [...filledMeals, ...phaseExtras].flatMap(({ items }) => items);
   }
 
   static methodTellingApart(
@@ -211,9 +231,9 @@ export class MealFilling {
     itemId: string,
     alternative: PlacedAlternative,
   ): MealPlan {
-    const original = plan.filledMeals
-      ?.flatMap((filled) => filled.items)
-      .find((item) => item.id === itemId);
+    const original = MealFilling.allItemsOf(plan).find(
+      (item) => item.id === itemId,
+    );
     if (original?.kind !== "recipe") return plan;
 
     const changed: PlacedRecipe = {
@@ -295,9 +315,10 @@ export class MealFilling {
     ].find((other) => !MealFilling.isFilled(plan, other));
   }
 
-  static isWellFormed({ meals, filledMeals = [] }: MealPlan): boolean {
+  static isWellFormed(plan: MealPlan): boolean {
+    const { meals, filledMeals = [] } = plan;
     const mealIds = new Set(meals.map((meal) => meal.id));
-    const items = filledMeals.flatMap((filled) => filled.items);
+    const items = MealFilling.allItemsOf(plan);
     const ids = items.flatMap((item) => [
       item.id,
       ...(item.kind === "recipe"
@@ -338,13 +359,19 @@ export class MealFilling {
     plan: MealPlan,
     change: (items: PlacedItem[]) => PlacedItem[],
   ): MealPlan {
-    if (plan.filledMeals === undefined) return plan;
-
     return {
       ...plan,
-      filledMeals: plan.filledMeals
-        .map((filled) => ({ ...filled, items: change(filled.items) }))
-        .filter((filled) => filled.items.length > 0),
+      ...(plan.filledMeals && {
+        filledMeals: plan.filledMeals
+          .map((filled) => ({ ...filled, items: change(filled.items) }))
+          .filter((filled) => filled.items.length > 0),
+      }),
+      ...(plan.phaseExtras && {
+        phaseExtras: plan.phaseExtras.map((extra) => ({
+          ...extra,
+          items: change(extra.items),
+        })),
+      }),
     };
   }
 

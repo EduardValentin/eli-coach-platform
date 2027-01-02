@@ -52,6 +52,8 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  LUTEAL_180,
+  lutealExtraOf,
   MEAL_PLAN,
   mealPlanFilledWith,
   ownFormulaTargets,
@@ -100,10 +102,6 @@ const CHANGED_DAILY_TARGETS = {
   adjustmentPercent: -10,
   dailyCalories: 1659,
   macroShares: { protein: 35, carbs: 35, fat: 30 },
-};
-
-const LUTEAL_180 = {
-  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
 };
 
 const GENERAL_COACHING = {
@@ -615,6 +613,26 @@ describe("starting a new version of a client's published program", () => {
         { mealPlan },
         { mealPlan },
       ]);
+    });
+
+    it("carries a phase extra into the next draft", async () => {
+      // arrange
+      const filled = await programs.mealPlanFilledFromLibrary();
+      const mealPlan = {
+        ...filled.mealPlan,
+        phaseExtras: [lutealExtraOf([placedFoodOf(filled.oats)])],
+      };
+      const clientId = await publishedWithNutrition({ mealPlan });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await openedNutritionOf(clientId)).toEqual({
+        published: { mealPlan },
+        draft: { mealPlan },
+      });
     });
 
     it("keeps the library ids of her recipes and foods out of the client's program page and document", async () => {
