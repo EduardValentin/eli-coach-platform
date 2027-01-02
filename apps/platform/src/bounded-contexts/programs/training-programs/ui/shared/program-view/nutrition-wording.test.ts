@@ -14,6 +14,7 @@ import type { WeekDay } from "./week-view";
 const MONDAY: WeekDay = { weekday: "mon", plan: { kind: "rest" } };
 const TODAY: WeekDay = { ...MONDAY, isToday: true };
 const SOUP: NutritionItem = {
+  id: "item-soup",
   kind: "recipe",
   name: "Tomato soup",
   icon: "soup",

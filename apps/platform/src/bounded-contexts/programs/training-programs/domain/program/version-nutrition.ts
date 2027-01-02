@@ -19,6 +19,7 @@ import { WEEKDAYS, type Weekday } from "./vocabulary";
 
 export type NutritionItem =
   | {
+      id: string;
       kind: "recipe";
       name: string;
       icon: string | null;
@@ -174,6 +175,7 @@ export class VersionNutritionReading {
 
     return item.kind === "recipe"
       ? {
+          id: item.id,
           kind: "recipe",
           name: item.name,
           icon: item.icon,

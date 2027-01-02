@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   InvalidStoredRecipePhotoError,
@@ -7,9 +7,29 @@ import {
   RECIPE_PHOTO_RENDITION,
   RecipePhoto,
 } from "./recipe-photo";
+import type {
+  RecipePhotoOpening,
+  RecipePhotoStorePort,
+} from "./recipe-photo-store-port";
 
 const PHOTO_ID = "7a1b0000-0000-4000-8000-000000000001";
 const OTHER_PHOTO_ID = "7a1b0000-0000-4000-8000-000000000002";
+
+const BYTES: AsyncIterable<Uint8Array> = {
+  async *[Symbol.asyncIterator]() {
+    yield new Uint8Array([1, 2, 3]);
+  },
+};
+
+function createStore() {
+  return {
+    open: vi.fn(async (_photoId: string): Promise<RecipePhotoOpening> => ({
+      status: "opened",
+      bytes: BYTES,
+      sizeBytes: 3,
+    })),
+  } satisfies Pick<RecipePhotoStorePort, "open">;
+}
 
 describe("RecipePhoto", () => {
   it("caps a photo at 10 MB and renders it as one WebP of 1,200 px on its long edge", () => {
@@ -79,5 +99,77 @@ describe("RecipePhoto", () => {
 
     // assert
     expect(photo.photoId).toBe(PHOTO_ID);
+  });
+
+  it("opens a recipe's current photo from the store as a WebP image", async () => {
+    // arrange
+    const recipePhotoStorePort = createStore();
+
+    // act
+    const result = await RecipePhoto.openCurrent({
+      photo: RecipePhoto.fromStored({ photoId: PHOTO_ID }),
+      photoId: PHOTO_ID,
+      recipePhotoStorePort,
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "opened",
+      mediaType: "image/webp",
+      bytes: BYTES,
+      sizeBytes: 3,
+    });
+    expect(recipePhotoStorePort.open).toHaveBeenCalledExactlyOnceWith(PHOTO_ID);
+  });
+
+  it("answers not found for a photo id that is not the recipe's current photo, without opening the store", async () => {
+    // arrange
+    const recipePhotoStorePort = createStore();
+
+    // act
+    const result = await RecipePhoto.openCurrent({
+      photo: RecipePhoto.fromStored({ photoId: PHOTO_ID }),
+      photoId: OTHER_PHOTO_ID,
+      recipePhotoStorePort,
+    });
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
+    expect(recipePhotoStorePort.open).not.toHaveBeenCalled();
+  });
+
+  it.each([null, undefined])(
+    "answers not found when the recipe's photo is %j, without opening the store",
+    async (photo) => {
+      // arrange
+      const recipePhotoStorePort = createStore();
+
+      // act
+      const result = await RecipePhoto.openCurrent({
+        photo,
+        photoId: PHOTO_ID,
+        recipePhotoStorePort,
+      });
+
+      // assert
+      expect(result).toEqual({ status: "not-found" });
+      expect(recipePhotoStorePort.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers not found when the current photo's stored file has gone", async () => {
+    // arrange
+    const recipePhotoStorePort = createStore();
+    recipePhotoStorePort.open.mockResolvedValueOnce({ status: "missing" });
+
+    // act
+    const result = await RecipePhoto.openCurrent({
+      photo: RecipePhoto.fromStored({ photoId: PHOTO_ID }),
+      photoId: PHOTO_ID,
+      recipePhotoStorePort,
+    });
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
   });
 });

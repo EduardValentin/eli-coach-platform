@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   Block,
   LibraryExercise,
+  NutritionItem,
   ProgramContent,
+  VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { OwnProgramView } from "~/bounded-contexts/programs/training-programs/public/own-program";
 import { ownExerciseVideoPath } from "~/bounded-contexts/programs/training-programs/public/paths";
@@ -449,6 +451,149 @@ describe("the switch between Training and Nutrition", () => {
     ).toBeTruthy();
   });
 });
+
+describe("the recipes in the day's meals", () => {
+  it("open the recipe page of the version the day is read from, in the week she reads", async () => {
+    // arrange, act
+    await renderOwnProgram(
+      withMealsInTwoVersions(),
+      "/?week=3&day=mon&view=nutrition",
+    );
+
+    // assert
+    expect(
+      screen.getByRole("link", { name: "Chicken pilaf 35 min" }),
+    ).toHaveAttribute("href", "/client/recipes/pilaf-2?version=2&week=3");
+  });
+
+  it("follow the week she chooses on the page, and name none in the current week", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderOwnProgram(withMealsInTwoVersions(), "/?week=3&view=nutrition");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    const inWeekFour = recipeLink().getAttribute("href");
+    await user.click(screen.getByRole("button", { name: "This week" }));
+    const inCurrentWeek = recipeLink().getAttribute("href");
+
+    // assert
+    expect(inWeekFour).toBe("/client/recipes/pilaf-2?version=2&week=4");
+    expect(inCurrentWeek).toBe("/client/recipes/pilaf-2?version=2");
+  });
+
+  it("open version 1 from a day before version 2 was published", async () => {
+    // arrange, act
+    await renderOwnProgram(
+      withMealsInTwoVersions(),
+      "/?day=tue&view=nutrition",
+    );
+
+    // assert
+    expect(recipeLink()).toHaveAttribute(
+      "href",
+      "/client/recipes/pilaf-1?version=1",
+    );
+  });
+
+  it("are the only food that opens anything", async () => {
+    // arrange, act
+    await renderOwnProgram(withMealsInTwoVersions(), "/?view=nutrition");
+
+    // assert
+    const day = within(screen.getByRole("tabpanel"));
+    expect(day.getByText("Apple")).toBeVisible();
+    expect(day.getAllByRole("link")).toEqual([recipeLink()]);
+  });
+
+  it("each open their own copy when a meal holds the same recipe twice", async () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    // act
+    await renderOwnProgram(
+      withMealsInTwoVersions([
+        { ...PILAF, id: "first-pilaf" },
+        { ...PILAF, id: "second-pilaf" },
+      ]),
+      "/?view=nutrition",
+    );
+
+    // assert
+    expect(
+      screen
+        .getAllByRole("link", { name: "Chicken pilaf 35 min" })
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/client/recipes/first-pilaf?version=2",
+      "/client/recipes/second-pilaf?version=2",
+    ]);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+const PILAF = {
+  id: "pilaf-2",
+  kind: "recipe",
+  name: "Chicken pilaf",
+  icon: null,
+  minutes: 35,
+  calories: 596,
+} satisfies NutritionItem;
+const APPLE: NutritionItem = {
+  kind: "food",
+  name: "Apple",
+  icon: "apple",
+  grams: 92,
+  calories: 48,
+};
+
+function recipeLink(): HTMLElement {
+  return screen.getByRole("link", { name: /^Chicken pilaf/ });
+}
+
+function everyDayLunchOf(items: NutritionItem[]): VersionNutrition {
+  const lunch = {
+    id: "lunch",
+    name: "Lunch",
+    time: "12:30",
+    calories: items.reduce((sum, { calories }) => sum + calories, 0),
+    items,
+  };
+
+  return {
+    ...notesOnlyNutrition(""),
+    mealWeek: {
+      mon: [lunch],
+      tue: [lunch],
+      wed: [lunch],
+      thu: [lunch],
+      fri: [lunch],
+      sat: [lunch],
+      sun: [lunch],
+    },
+  };
+}
+
+function withMealsInTwoVersions(
+  itemsOfVersionTwo: NutritionItem[] = [PILAF, APPLE],
+): PublishedOwnProgram {
+  const program = withTwoVersions();
+
+  return {
+    ...program,
+    plan: { ...program.plan, versionNumber: 2 },
+    nutrition: [
+      {
+        versionNumber: 1,
+        nutrition: everyDayLunchOf([{ ...PILAF, id: "pilaf-1" }]),
+      },
+      { versionNumber: 2, nutrition: everyDayLunchOf(itemsOfVersionTwo) },
+    ],
+  };
+}
 
 async function renderWithNutrition(address: string) {
   const page = withContent(

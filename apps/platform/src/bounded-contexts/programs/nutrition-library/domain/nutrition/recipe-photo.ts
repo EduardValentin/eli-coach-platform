@@ -1,3 +1,5 @@
+import type { RecipePhotoStorePort } from "./recipe-photo-store-port";
+
 export const MAX_RECIPE_PHOTO_BYTES = 10 * 1024 * 1024;
 
 export type RecipePhotoRenditionSpec = {
@@ -18,6 +20,21 @@ export type RecipePhotoRefusal = "unsupported" | "too-large";
 
 export type RecipePhotoSnapshot = { photoId: string };
 
+export type OpenRecipePhotoResult =
+  | {
+      status: "opened";
+      mediaType: string;
+      bytes: AsyncIterable<Uint8Array>;
+      sizeBytes: number;
+    }
+  | { status: "not-found" };
+
+type CurrentRecipePhotoOpening = {
+  photo: RecipePhoto | null | undefined;
+  photoId: string;
+  recipePhotoStorePort: Pick<RecipePhotoStorePort, "open">;
+};
+
 export class InvalidStoredRecipePhotoError extends Error {
   constructor() {
     super("A stored recipe photo has no photo id.");
@@ -34,6 +51,20 @@ export class RecipePhoto {
     }
 
     return new RecipePhoto({ photoId: stored.photoId });
+  }
+
+  static async openCurrent({
+    photo,
+    photoId,
+    recipePhotoStorePort,
+  }: CurrentRecipePhotoOpening): Promise<OpenRecipePhotoResult> {
+    if (!photo?.isStoredAs(photoId)) return { status: "not-found" };
+
+    const opening = await recipePhotoStorePort.open(photo.photoId);
+
+    if (opening.status === "missing") return { status: "not-found" };
+
+    return { ...opening, mediaType: photo.mediaType };
   }
 
   get photoId(): string {

@@ -25,6 +25,7 @@ import { ClientDashboard } from "./client-dashboard";
 import { ClientEndedPage } from "./client-ended-page";
 import { ClientOnboarding } from "./client-onboarding";
 import { ClientProgramPage } from "./client-program-page";
+import { ClientRecipePage } from "./client-recipe-page";
 import { ClientPortalShell } from "./client-portal-shell";
 import { ClientProfilePage } from "./client-profile-page";
 import { ClientResourcesPage } from "./client-resources-page";
@@ -174,6 +175,7 @@ type PlatformFixtures = {
   clientOnboarding: ClientOnboarding;
   clientDashboard: ClientDashboard;
   clientProgram: ClientProgramPage;
+  clientRecipe: ClientRecipePage;
   clientProfile: ClientProfilePage;
   clientSettings: ClientSettingsPage;
   clientEnded: ClientEndedPage;
@@ -568,6 +570,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   clientProgram: async ({ page }, use) => {
     await use(new ClientProgramPage(page));
+  },
+
+  clientRecipe: async ({ page }, use) => {
+    await use(new ClientRecipePage(page));
   },
 
   clientProfile: async ({ page }, use) => {

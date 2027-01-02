@@ -37,6 +37,8 @@ const PROGRAM_ID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
 
 const EXERCISE_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
+const RECIPE_ID = "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d";
+
 const CLIENT_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
 
 const ANA_IDENTITY = {
@@ -220,6 +222,26 @@ describe("composeTrainingProgramsFeature", () => {
     expect(handles.exerciseVideosFacade.openVideo).not.toHaveBeenCalled();
   });
 
+  it("refuses a recipe photo to her without asking the library when she has no published program", async () => {
+    // arrange
+    const handles = createHandles();
+    const feature = composeTrainingProgramsFeature(handles);
+
+    // act
+    const response = await feature.ownProgramController.openRecipePhoto(
+      clientArgs(
+        new Request(
+          `https://evoa.fit/api/client/program/recipes/${RECIPE_ID}/photo/${RECIPE_ID}`,
+        ),
+      ),
+      { recipeId: RECIPE_ID, photoId: RECIPE_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(handles.recipePhotosFacade.openPhoto).not.toHaveBeenCalled();
+  });
+
   it("reports a start that could not reach the programs table to the logger it is handed, and saves no equipment", async () => {
     // arrange
     const handles = createHandles();
@@ -374,6 +396,10 @@ function createHandles() {
     },
     exerciseVideosFacade: {
       openVideo: vi.fn().mockResolvedValue({ status: "not-found" }),
+    },
+    recipePhotosFacade: {
+      currentPhotoIdOf: vi.fn().mockResolvedValue(null),
+      openPhoto: vi.fn().mockResolvedValue({ status: "not-found" }),
     },
     clientCoachingFacade: {
       allergensOf: vi

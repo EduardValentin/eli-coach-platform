@@ -64,9 +64,11 @@ const JANE = {
 
 const PUBLISHED = examplePublishedPage();
 
+const NOTES_ONLY = notesOnlyNutrition("Eat well.");
+
 const NUTRITION_OF_VERSION_ONE = {
   versionNumber: 1,
-  nutrition: notesOnlyNutrition("Eat well."),
+  nutrition: NOTES_ONLY,
 };
 
 const WITH_NUTRITION: PublishedPage = {
@@ -289,6 +291,51 @@ describe("the switch between Training and Nutrition", () => {
     expect(
       screen.getByRole("tab", { name: /^Monday 21 December/ }),
     ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows a day's recipe as plain text, with nothing to open", async () => {
+    // arrange, act
+    await renderPage(
+      {
+        ...PUBLISHED,
+        nutrition: [
+          {
+            versionNumber: 1,
+            nutrition: {
+              ...NOTES_ONLY,
+              mealWeek: {
+                ...NOTES_ONLY.mealWeek,
+                mon: [
+                  {
+                    id: "lunch",
+                    name: "Lunch",
+                    time: "12:30",
+                    calories: 596,
+                    items: [
+                      {
+                        id: "pilaf",
+                        kind: "recipe",
+                        name: "Chicken pilaf",
+                        icon: null,
+                        minutes: 35,
+                        calories: 596,
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      "?week=3&day=mon&view=nutrition",
+    );
+
+    // assert
+    const day = screen.getByRole("tabpanel");
+    expect(day).toHaveTextContent("Chicken pilaf35 min");
+    expect(within(day).queryByRole("link")).toBeNull();
+    expect(day.querySelector(".lucide-chevron-right")).toBeNull();
   });
 
   it("stays while a draft of the next version exists", async () => {

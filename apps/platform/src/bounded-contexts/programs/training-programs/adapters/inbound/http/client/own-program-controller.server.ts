@@ -13,15 +13,26 @@ import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
   DismissWhatChangedUseCase,
   OpenOwnExerciseVideoUseCase,
+  OpenOwnRecipePhotoUseCase,
+  OwnRecipeReading,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
+  ReadOwnRecipeUseCase,
   RequestedVersion,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   OwnProgramState,
   OwnProgramView,
 } from "~/bounded-contexts/programs/training-programs/public/own-program";
+import type {
+  OwnRecipe,
+  OwnRecipeView,
+} from "~/bounded-contexts/programs/training-programs/public/own-recipe";
+import {
+  OWN_RECIPE_QUERY,
+  ownRecipePhotoPath,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
 import { presentProgramPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
   versionNumberOf,
@@ -38,6 +49,8 @@ type OwnProgramControllerOptions = {
   dismissWhatChangedUseCase: DismissWhatChangedUseCase;
   readOwnProgramDocumentUseCase: ReadOwnProgramDocumentUseCase;
   readOwnExerciseUseCase: ReadOwnExerciseUseCase;
+  readOwnRecipeUseCase: ReadOwnRecipeUseCase;
+  openOwnRecipePhotoUseCase: OpenOwnRecipePhotoUseCase;
   publicAppUrl: string;
   appBasePath: string;
 };
@@ -48,7 +61,13 @@ type OwnDocumentAnswer =
 type OwnExerciseAnswer =
   OwnExerciseView | ReturnType<typeof data<OwnExerciseView>>;
 
+type OwnRecipeAnswer = OwnRecipeView | ReturnType<typeof data<OwnRecipeView>>;
+
 type ExerciseVideoAddress = { exerciseId?: string; videoId?: string };
+
+type RecipePhotoAddress = { recipeId?: string; photoId?: string };
+
+type FoundRecipe = Extract<OwnRecipeReading, { status: "recipe" }>;
 
 const idSchema = z.uuid();
 
@@ -151,6 +170,35 @@ export class OwnProgramController {
     };
   }
 
+  async loadOwnRecipe(
+    args: LoaderFunctionArgs,
+    placedRecipeId: string | undefined,
+  ): Promise<OwnRecipeAnswer> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const id = idSchema.safeParse(placedRecipeId);
+    const version = new URL(args.request.url).searchParams.get(
+      OWN_RECIPE_QUERY.version,
+    );
+    const versionNumber = version === null ? null : versionNumberOf(version);
+    const versionIsMalformed = version !== null && versionNumber === null;
+    const reading =
+      id.success && !versionIsMalformed
+        ? await this.options.readOwnRecipeUseCase.execute({
+            authSubjectId: client.authSubjectId,
+            placedRecipeId: id.data,
+            versionNumber,
+          })
+        : null;
+
+    if (reading?.status !== "recipe") {
+      return data({ state: "not-found" }, { status: 404 });
+    }
+
+    return { state: "recipe", recipe: this.ownRecipeOf(reading) };
+  }
+
   async dismissWhatChanged(
     args: ActionFunctionArgs,
     version: string | undefined,
@@ -176,21 +224,16 @@ export class OwnProgramController {
     args: LoaderFunctionArgs,
     address: ExerciseVideoAddress,
   ): Promise<Response> {
-    const { session } = args.context.get(accessContext);
+    const authSubjectId = this.clientSubjectIn(args);
     const exerciseId = idSchema.safeParse(address.exerciseId);
     const videoId = idSchema.safeParse(address.videoId);
 
-    if (
-      session.kind === "anonymous" ||
-      session.account.role !== "CLIENT" ||
-      !exerciseId.success ||
-      !videoId.success
-    ) {
+    if (!authSubjectId || !exerciseId.success || !videoId.success) {
       return this.notFoundResponse();
     }
 
     const opening = await this.options.openOwnExerciseVideoUseCase.execute({
-      authSubjectId: session.account.authSubjectId,
+      authSubjectId,
       exerciseId: exerciseId.data,
       videoId: videoId.data,
       requested: parseByteRange(args.request.headers.get("Range")),
@@ -201,6 +244,53 @@ export class OwnProgramController {
     }
 
     return createPrivateMediaResponse(opening);
+  }
+
+  async openRecipePhoto(
+    args: LoaderFunctionArgs,
+    address: RecipePhotoAddress,
+  ): Promise<Response> {
+    const authSubjectId = this.clientSubjectIn(args);
+    const recipeId = idSchema.safeParse(address.recipeId);
+    const photoId = idSchema.safeParse(address.photoId);
+
+    if (!authSubjectId || !recipeId.success || !photoId.success) {
+      return this.notFoundResponse();
+    }
+
+    const opening = await this.options.openOwnRecipePhotoUseCase.execute({
+      authSubjectId,
+      recipeId: recipeId.data,
+      photoId: photoId.data,
+    });
+
+    if (opening.status === "not-found") {
+      return this.notFoundResponse();
+    }
+
+    return createPrivateMediaResponse({ ...opening, served: "whole" });
+  }
+
+  private clientSubjectIn(args: LoaderFunctionArgs): string | null {
+    const { session } = args.context.get(accessContext);
+
+    return session.kind === "authenticated" && session.account.role === "CLIENT"
+      ? session.account.authSubjectId
+      : null;
+  }
+
+  private ownRecipeOf({ recipe, photoId }: FoundRecipe): OwnRecipe {
+    const {
+      placedRecipeId: _placedRecipeId,
+      libraryRecipeId,
+      ...shown
+    } = recipe;
+
+    return {
+      ...shown,
+      photoPath:
+        photoId === null ? null : ownRecipePhotoPath(libraryRecipeId, photoId),
+    };
   }
 
   private requestedVersionOf(version: string | undefined): RequestedVersion {

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import {
   afterAll,
   afterEach,
@@ -611,10 +613,14 @@ describe("starting a new version of a client's published program", () => {
       });
     });
 
-    it("keeps the placed recipes and foods out of the client's program page and document", async () => {
+    it("keeps the library ids of her recipes and foods out of the client's program page and document", async () => {
       // arrange
-      const { mealPlan, banana, porridge } =
+      const { banana, oats, porridge } =
         await programs.mealPlanFilledFromLibrary();
+      const mealPlan = mealPlanFilledWith([
+        placedFoodOf(banana),
+        { ...placedRecipeOf(porridge, [oats]), id: randomUUID() },
+      ]);
       await publishedWithNutrition({ mealPlan });
 
       // act

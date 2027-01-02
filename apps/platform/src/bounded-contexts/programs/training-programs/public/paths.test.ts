@@ -5,12 +5,18 @@ import {
   CLIENT_EXERCISE_ROUTE_SEGMENT,
   CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   CLIENT_PROGRAM_PATH,
+  CLIENT_RECIPE_ROUTE_SEGMENT,
+  CLIENT_RECIPES_PATH,
   isOwnWhatChangedDismissalPath,
+  OWN_RECIPE_QUERY,
   ownExercisePath,
   ownFormulaPath,
   ownFormulasPath,
   ownProgramDocumentPath,
+  ownProgramNutritionPath,
   ownExerciseVideoPath,
+  ownRecipePath,
+  ownRecipePhotoPath,
   ownWhatChangedDismissalPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
@@ -29,6 +35,7 @@ import {
 } from "./paths";
 
 const CLIENT_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const PLACED_RECIPE_ID = "6f5e4d3c-2b1a-4f0e-9d8c-7b6a5f4e3d2c";
 
 describe("training program paths", () => {
   it("links the coach to the program setup of a client, under her page", () => {
@@ -145,6 +152,60 @@ describe("training program paths", () => {
     expect(match?.params.exerciseId).toBe("squat");
   });
 
+  it("links her to one placed recipe's page in the version she was reading, under her recipes", () => {
+    // arrange
+    const link = new URL(
+      ownRecipePath({
+        placedRecipeId: PLACED_RECIPE_ID,
+        versionNumber: 2,
+        week: null,
+      }),
+      "https://evoa.fit",
+    );
+
+    // act
+    const match = matchPath(
+      `/client/${CLIENT_RECIPE_ROUTE_SEGMENT}`,
+      link.pathname,
+    );
+
+    // assert
+    expect(`${link.pathname}${link.search}`).toBe(
+      `/client/recipes/${PLACED_RECIPE_ID}?version=2`,
+    );
+    expect(link.pathname.startsWith(`${CLIENT_RECIPES_PATH}/`)).toBe(true);
+    expect(match?.params.placedRecipeId).toBe(PLACED_RECIPE_ID);
+    expect(link.searchParams.get(OWN_RECIPE_QUERY.version)).toBe("2");
+    expect(link.searchParams.get(OWN_RECIPE_QUERY.week)).toBeNull();
+  });
+
+  it("carries the week she was reading to a recipe's page, and URL-encodes the recipe", () => {
+    // arrange
+    const address = { versionNumber: 12, week: 3 };
+
+    // act
+    const link = ownRecipePath({ ...address, placedRecipeId: "a/b c" });
+
+    // assert
+    expect(link).toBe("/client/recipes/a%2Fb%20c?version=12&week=3");
+    expect(
+      new URLSearchParams(link.split("?")[1]).get(OWN_RECIPE_QUERY.week),
+    ).toBe("3");
+  });
+
+  it("links her back to the Nutrition view of a day of her program, in the current week or the week given", () => {
+    // arrange
+    const day = "wed";
+
+    // act
+    const thisWeek = ownProgramNutritionPath({ week: null, day });
+    const thirdWeek = ownProgramNutritionPath({ week: 3, day });
+
+    // assert
+    expect(thisWeek).toBe("/client/program?day=wed&view=nutrition");
+    expect(thirdWeek).toBe("/client/program?week=3&day=wed&view=nutrition");
+  });
+
   it("addresses the publication of a client's draft", () => {
     // arrange
     const address = programPublicationPath(CLIENT_ID);
@@ -233,6 +294,21 @@ describe("training program paths", () => {
     // assert
     expect(plain).toBe("/api/client/program/exercises/e1/video/v1");
     expect(encoded).toBe("/api/client/program/exercises/a%2Fb/video/c%20d");
+  });
+
+  it("addresses one of her recipe photos by both ids, each URL-encoded", () => {
+    // arrange
+    const plain = ownRecipePhotoPath("r1", "p1");
+
+    // act
+    const encoded = ownRecipePhotoPath("a/b", "c d");
+
+    // assert
+    expect(plain).toBe("/api/client/program/recipes/r1/photo/p1");
+    expect(encoded).toBe("/api/client/program/recipes/a%2Fb/photo/c%20d");
+    expect(
+      matchPath(TRAINING_PROGRAMS_API_PATHS.ownRecipePhoto, plain)?.params,
+    ).toEqual({ recipeId: "r1", photoId: "p1" });
   });
 
   it("addresses the dismissal of what changed in one of her versions by its number", () => {

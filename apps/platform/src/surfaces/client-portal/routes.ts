@@ -5,6 +5,7 @@ import {
   CLIENT_EXERCISE_ROUTE_SEGMENT,
   CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   CLIENT_PROGRAM_ROUTE_SEGMENT,
+  CLIENT_RECIPE_ROUTE_SEGMENT,
 } from "../../bounded-contexts/programs/training-programs/public/paths";
 import {
   CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT,
@@ -34,6 +35,7 @@ export const clientPortalRoutes = [
         ),
         ...programsRoutes.clientPortalShell,
         route(CLIENT_EXERCISE_ROUTE_SEGMENT, "./pages/exercise/exercise.tsx"),
+        route(CLIENT_RECIPE_ROUTE_SEGMENT, "./pages/recipe/recipe.tsx"),
         route(CLIENT_SETTINGS_ROUTE_SEGMENT, "./pages/settings/settings.tsx"),
       ]),
       ...clientsRoutes.clientPortal,

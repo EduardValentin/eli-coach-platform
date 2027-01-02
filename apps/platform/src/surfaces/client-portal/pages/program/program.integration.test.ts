@@ -517,7 +517,7 @@ describe("her Program page", () => {
   describe("the nutrition of her versions", () => {
     it("serves her targets, her filled meals and phase extras with their calories, and her notes", async () => {
       // arrange
-      const { extra } = await publishedClientWithNutrition();
+      const { extra, porridge } = await publishedClientWithNutrition();
 
       // act
       const { nutrition } = await ownProgramOf(ANA_CLIENT);
@@ -557,6 +557,7 @@ describe("her Program page", () => {
                       calories: 107,
                     },
                     {
+                      id: `placed-${porridge.id}`,
                       kind: "recipe",
                       name: "Porridge",
                       icon: "pot",
@@ -1226,7 +1227,8 @@ async function publishedClient(
 /** Ana's version 1 published with targets worked out by an own formula, a filled Monday breakfast, a luteal extra and nutrition notes; luteal raises her calories unless told otherwise. */
 async function publishedClientWithNutrition(cyclePhases = LUTEAL_180) {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
-  const { banana, oats, mealPlan } = await programs.mealPlanFilledFromLibrary();
+  const { banana, oats, porridge, mealPlan } =
+    await programs.mealPlanFilledFromLibrary();
   const extra = lutealExtraOf([placedFoodOf(oats)]);
   const formula = await programs.createdOwnFormula(
     COACH_SESSION,
@@ -1243,7 +1245,7 @@ async function publishedClientWithNutrition(cyclePhases = LUTEAL_180) {
   };
   const clientId = await publishedClient(ANA_CLIENT, content);
 
-  return { clientId, content, banana, extra };
+  return { clientId, content, banana, extra, porridge };
 }
 
 function openOwnProgramData(session: AccountSession): Promise<Response> {

@@ -200,4 +200,66 @@ describe("PortalPageHeader", () => {
       expect(heading.nextElementSibling).toBe(screen.getByText("Quads"));
     },
   );
+
+  it("renders as before without a visual", () => {
+    // arrange, act
+    const { container } = render(
+      <PortalPageHeader
+        actions={<a href="/x">Act</a>}
+        eyebrow="Ana Popescu"
+        subtitle="Quads"
+        title="Back squat"
+      />,
+    );
+
+    // assert
+    expect(container.innerHTML).toMatchInlineSnapshot(
+      `"<header class="mb-8 flex gap-4 flex-col md:flex-row md:items-end md:justify-between"><div class="space-y-2"><hgroup class="space-y-1"><p class="text-label uppercase text-text-secondary">Ana Popescu</p><h1 class="font-heading text-3xl tracking-tight text-text-primary lg:text-4xl">Back squat</h1></hgroup><p class="text-text-secondary">Quads</p></div><div class="flex flex-wrap items-center gap-x-3 gap-y-4 md:shrink-0"><a href="/x">Act</a></div></header>"`,
+    );
+  });
+
+  it("leads the header with the visual, before the one heading", () => {
+    // arrange, act
+    render(
+      <PortalPageHeader
+        subtitle="Monday · Lunch"
+        title="Chicken pilaf"
+        visual={<img alt="Dish" src="/dish.jpg" />}
+      />,
+    );
+
+    // assert
+    const header = screen.getByRole("banner");
+    const visual = screen.getByRole("img", { name: "Dish" });
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Chicken pilaf",
+    });
+    expect(header).toContainElement(visual);
+    expect(visual.compareDocumentPosition(heading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("takes meta groups beside a visual without nesting blocks in a paragraph", () => {
+    // arrange, act
+    render(
+      <PortalPageHeader
+        subtitle={
+          <>
+            <span>Monday · Lunch</span> <span>1 serving · 35 min</span>
+          </>
+        }
+        title="Chicken pilaf"
+        visual={<img alt="Dish" src="/dish.jpg" />}
+      />,
+    );
+
+    // assert
+    const group = screen.getByText("Monday · Lunch").parentElement;
+    expect(group?.tagName).toBe("P");
+    expect(screen.getByText("1 serving · 35 min").parentElement).toBe(group);
+    expect(group).toHaveClass("flex", "flex-wrap", "gap-x-6", "gap-y-1");
+  });
 });

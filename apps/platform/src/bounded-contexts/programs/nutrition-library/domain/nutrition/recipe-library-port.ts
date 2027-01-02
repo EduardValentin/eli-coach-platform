@@ -12,6 +12,7 @@ export type RecipeReference = {
 export interface RecipeLibraryPort {
   list(ownerAccountId: string): Promise<Recipe[]>;
   find(reference: RecipeReference): Promise<Recipe | null>;
+  findById(recipeId: string): Promise<Recipe | null>;
   ownedIdsAmong(
     ownerAccountId: string,
     recipeIds: readonly string[],
