@@ -9,6 +9,7 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import {
   check,
+  date,
   foreignKey,
   integer,
   jsonb,
@@ -123,6 +124,37 @@ export const whatChangedDismissalsTable = appSchema.table(
         programVersionsTable.number,
       ],
     }),
+  ],
+);
+
+export const recipeSwapsTable = appSchema.table(
+  "program_recipe_swaps",
+  {
+    programId: uuid("program_id").notNull(),
+    versionNumber: integer("version_number").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    placedRecipeId: text("placed_recipe_id").notNull(),
+    alternativeId: text("alternative_id").notNull(),
+    swappedAt: timestamp("swapped_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "program_recipe_swaps_pk",
+      columns: [
+        table.programId,
+        table.versionNumber,
+        table.day,
+        table.placedRecipeId,
+      ],
+    }),
+    foreignKey({
+      name: "program_recipe_swaps_version_fk",
+      columns: [table.programId, table.versionNumber],
+      foreignColumns: [
+        programVersionsTable.programId,
+        programVersionsTable.number,
+      ],
+    }).onDelete("cascade"),
   ],
 );
 

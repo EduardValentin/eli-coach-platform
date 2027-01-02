@@ -228,6 +228,11 @@ export {
   type PlaceableRecipe,
 } from "./placeable-nutrition-port";
 export { type RecipeSwap } from "./recipe-swap";
+export {
+  type RecipeSwapKey,
+  type RecipeSwapsPort,
+  type StoredRecipeSwap,
+} from "./recipe-swaps-port";
 export { type RecipeReading } from "./placed-recipe-reading";
 export { PlanCalendar } from "./plan-calendar";
 export {
