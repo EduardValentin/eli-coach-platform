@@ -1420,6 +1420,112 @@ describe("Program published recipes", () => {
     // assert
     expect([...ids].sort()).toEqual(["porridge", "soup"]);
   });
+
+  describe("alternatives she chose", () => {
+    const NO_ALLERGENS: AllergenFacts = {
+      clientAllergens: { status: "none" },
+      foodAllergens: {},
+    };
+    const OATS_NOW_UNSAFE: AllergenFacts = {
+      clientAllergens: {
+        status: "recorded",
+        known: ["gluten"],
+        inOwnWords: [],
+      },
+      foodAllergens: { oats: ["gluten"] },
+    };
+    const curryOn = (...versionNumbers: number[]) =>
+      versionNumbers.map((versionNumber) => ({
+        versionNumber,
+        alternativeId: "alternative-curry",
+      }));
+    const curryOf = (grams: number): PlacedAlternative => ({
+      ...CURRY_ALTERNATIVE,
+      ingredients: porridgeOf(grams).ingredients,
+    });
+    const CURRY_IN_EVERY_VERSION = programWith(
+      [
+        {
+          ...version(1, "superseded"),
+          publishedAt: NOW,
+          content: contentPlacing(porridgeOf(40, [curryOf(41)])),
+        },
+        {
+          ...version(2, "published"),
+          publishedAt: LATER,
+          content: contentPlacing(porridgeOf(60, [curryOf(61)])),
+        },
+        {
+          ...version(3, "draft"),
+          content: contentPlacing(porridgeOf(80, [curryOf(81)])),
+        },
+      ],
+      NOW,
+    );
+
+    it.each([
+      ["the version asked for", 1, curryOn(1), 41],
+      ["the newest published version that holds it", null, curryOn(1, 2), 61],
+    ])(
+      "reads a chosen alternative with the grams of %s",
+      (_case, versionNumber, swaps, grams) => {
+        // act
+        const recipe = CURRY_IN_EVERY_VERSION.chosenAlternative(
+          { placedRecipeId: "alternative-curry", versionNumber },
+          { swaps, facts: NO_ALLERGENS },
+        );
+
+        // assert
+        expect(recipe?.ingredients.map((each) => each.grams)).toEqual([grams]);
+      },
+    );
+
+    it.each([
+      ["no swap chooses it", 2, [], NO_ALLERGENS],
+      [
+        "only a swap on another version chooses it",
+        2,
+        curryOn(1),
+        NO_ALLERGENS,
+      ],
+      [
+        "the newest version that holds it has no swap choosing it",
+        null,
+        curryOn(1),
+        NO_ALLERGENS,
+      ],
+      ["it is no longer offered to her", 2, curryOn(2), OATS_NOW_UNSAFE],
+      ["the version is a draft", 3, curryOn(3), NO_ALLERGENS],
+    ])("reads no alternative when %s", (_case, versionNumber, swaps, facts) => {
+      // act
+      const recipe = CURRY_IN_EVERY_VERSION.chosenAlternative(
+        { placedRecipeId: "alternative-curry", versionNumber },
+        { swaps, facts },
+      );
+
+      // assert
+      expect(recipe).toBeNull();
+    });
+
+    it.each([
+      ["chosen on a superseded version", curryOn(1), NO_ALLERGENS, ["curry"]],
+      ["chosen on no version", [], NO_ALLERGENS, []],
+      ["chosen on a draft only", curryOn(3), NO_ALLERGENS, []],
+      ["no longer offered to her", curryOn(1, 2), OATS_NOW_UNSAFE, []],
+    ])(
+      "holds the library recipes of an alternative %s",
+      (_case, swaps, facts, expected) => {
+        // act
+        const ids = CURRY_IN_EVERY_VERSION.chosenAlternativeRecipeIds({
+          swaps,
+          facts,
+        });
+
+        // assert
+        expect([...ids]).toEqual(expected);
+      },
+    );
+  });
 });
 
 const V1_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");

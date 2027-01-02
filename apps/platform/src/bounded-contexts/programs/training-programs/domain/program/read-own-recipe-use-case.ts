@@ -1,13 +1,12 @@
+import type { AllergenFactsReading } from "./allergen-facts-reading";
 import type { OwnClientPort } from "./own-client-port";
 import type { RecipeReading } from "./placed-recipe-reading";
+import type { Program, RecipeRequest } from "./program";
 import type { ProgramStorePort } from "./program-store-port";
 import type { RecipePhotosPort } from "./recipe-photos-port";
+import type { RecipeSwapsPort } from "./recipe-swaps-port";
 
-type ReadOwnRecipeCommand = {
-  authSubjectId: string;
-  placedRecipeId: string;
-  versionNumber: number | null;
-};
+type ReadOwnRecipeCommand = RecipeRequest & { authSubjectId: string };
 
 export type OwnRecipeReading =
   | { status: "not-found" }
@@ -17,6 +16,8 @@ type ReadOwnRecipeUseCaseOptions = {
   ownClientPort: OwnClientPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   recipePhotosPort: Pick<RecipePhotosPort, "currentPhotoIdOf">;
+  recipeSwapsPort: Pick<RecipeSwapsPort, "listOf">;
+  allergenFactsReading: AllergenFactsReading;
 };
 
 const NOT_FOUND: OwnRecipeReading = Object.freeze({ status: "not-found" });
@@ -33,7 +34,10 @@ export class ReadOwnRecipeUseCase {
     const program = clientId
       ? await programStorePort.findByClientId(clientId)
       : null;
-    const recipe = program?.publishedRecipe(request);
+    const recipe =
+      program &&
+      (program.publishedRecipe(request) ??
+        (await this.chosenAlternative(program, request)));
 
     if (!recipe) {
       return NOT_FOUND;
@@ -44,5 +48,17 @@ export class ReadOwnRecipeUseCase {
       recipe,
       photoId: await recipePhotosPort.currentPhotoIdOf(recipe.libraryRecipeId),
     };
+  }
+
+  private async chosenAlternative(
+    program: Program,
+    request: RecipeRequest,
+  ): Promise<RecipeReading | null> {
+    const { recipeSwapsPort, allergenFactsReading } = this.options;
+
+    return program.chosenAlternative(request, {
+      swaps: await recipeSwapsPort.listOf(program.id),
+      facts: await allergenFactsReading.of(program),
+    });
   }
 }

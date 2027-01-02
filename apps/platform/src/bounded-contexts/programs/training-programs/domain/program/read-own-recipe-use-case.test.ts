@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { withSwappableLunches } from "~test-support/placed-nutrition";
 import {
   CREATED_AT,
   FIRST_PUBLISHED_AT,
@@ -7,6 +8,8 @@ import {
   snapshotOf,
 } from "~test-support/version-documents";
 
+import { AllergenFactsReading } from "./allergen-facts-reading";
+import type { ClientAllergens } from "./client-allergens-port";
 import type { PlacedAlternative, PlacedRecipe } from "./meal-filling";
 import { Program } from "./program";
 import type { ProgramContent } from "./program-content";
@@ -14,6 +17,7 @@ import {
   ReadOwnRecipeUseCase,
   type OwnRecipeReading,
 } from "./read-own-recipe-use-case";
+import type { StoredRecipeSwap } from "./recipe-swaps-port";
 
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
@@ -104,10 +108,31 @@ const OTHER_CLIENT_PROGRAM = programOf(OTHER_CLIENT_ID, [
   snapshotOf(1, "published", contentPlacing(MARIAS_SOUP)),
 ]);
 
+const SWAPPABLE_PROGRAM = programOf(CLIENT_ID, [
+  snapshotOf(1, "published", withSwappableLunches(contentOf("Plan", []))),
+]);
+
+const FISH_ALLERGY: ClientAllergens = {
+  status: "recorded",
+  known: ["fish"],
+  inOwnWords: [],
+};
+
+const TUNA_BOWL_SWAP: StoredRecipeSwap = {
+  programId: "program-client-1",
+  versionNumber: 1,
+  day: "2026-12-14",
+  placedRecipeId: "pilaf",
+  alternativeId: "tuna-bowl",
+  swappedAt: FIRST_PUBLISHED_AT,
+};
+
 type Arrangement = {
   clientId?: string | null;
   programs?: Program[];
   photoIds?: Record<string, string>;
+  swaps?: StoredRecipeSwap[];
+  clientAllergens?: ClientAllergens;
 };
 
 type Asked = { placedRecipeId: string; versionNumber: number | null };
@@ -116,6 +141,8 @@ function arrangeUseCase({
   clientId = CLIENT_ID,
   programs = [PROGRAM, OTHER_CLIENT_PROGRAM],
   photoIds = { porridge: PORRIDGE_PHOTO_ID },
+  swaps = [],
+  clientAllergens = { status: "none" },
 }: Arrangement = {}) {
   const photoAskedFor: string[] = [];
   const readOwnRecipeUseCase = new ReadOwnRecipeUseCase({
@@ -127,6 +154,22 @@ function arrangeUseCase({
       findByClientId: async (id) =>
         programs.find((program) => program.clientId === id) ?? null,
     },
+    recipeSwapsPort: {
+      listOf: async (programId) =>
+        swaps.filter((swap) => swap.programId === programId),
+    },
+    allergenFactsReading: new AllergenFactsReading({
+      clientAllergensPort: { allergensOf: async () => clientAllergens },
+      foodAllergensPort: {
+        allergensOfPlaced: async () => ({
+          rice: [],
+          tuna: ["fish"],
+          wrap: [],
+          turkey: [],
+          stock: [],
+        }),
+      },
+    }),
     recipePhotosPort: {
       currentPhotoIdOf: async (recipeId) => {
         photoAskedFor.push(recipeId);
@@ -258,6 +301,75 @@ describe("ReadOwnRecipeUseCase", () => {
       expect(photoAskedFor).toEqual([]);
     },
   );
+
+  describe("an alternative of a recipe her version places", () => {
+    it("reads the one her swap chose, with the library's current photo", async () => {
+      // arrange
+      const { read } = arrangeUseCase({
+        programs: [SWAPPABLE_PROGRAM],
+        photoIds: { "library-tuna-bowl": "photo-tuna-bowl" },
+        swaps: [TUNA_BOWL_SWAP],
+      });
+
+      // act
+      const reading = await read({
+        placedRecipeId: "tuna-bowl",
+        versionNumber: 1,
+      });
+
+      // assert
+      expect(reading).toMatchObject({
+        status: "recipe",
+        recipe: {
+          placedRecipeId: "tuna-bowl",
+          libraryRecipeId: "library-tuna-bowl",
+          servings: 1,
+          weekday: "mon",
+          mealName: "Lunch",
+        },
+        photoId: "photo-tuna-bowl",
+      });
+    });
+
+    it.each<[string, string, Arrangement]>([
+      ["no swap of hers chose", "turkey-wrap", { swaps: [TUNA_BOWL_SWAP] }],
+      [
+        "her swap chose and that is no longer offered to her",
+        "tuna-bowl",
+        { swaps: [TUNA_BOWL_SWAP], clientAllergens: FISH_ALLERGY },
+      ],
+    ])(
+      "answers not-found for one %s, without asking for a photo",
+      async (_case, placedRecipeId, arrangement) => {
+        // arrange
+        const { read, photoAskedFor } = arrangeUseCase({
+          programs: [SWAPPABLE_PROGRAM],
+          ...arrangement,
+        });
+
+        // act
+        const reading = await read({ placedRecipeId, versionNumber: 1 });
+
+        // assert
+        expect(reading).toEqual({ status: "not-found" });
+        expect(photoAskedFor).toEqual([]);
+      },
+    );
+
+    it("still reads the planned recipe while it is swapped", async () => {
+      // arrange
+      const { read } = arrangeUseCase({
+        programs: [SWAPPABLE_PROGRAM],
+        swaps: [TUNA_BOWL_SWAP],
+      });
+
+      // act
+      const reading = await read({ placedRecipeId: "pilaf", versionNumber: 1 });
+
+      // assert
+      expect(recipeOf(reading).recipe.placedRecipeId).toBe("pilaf");
+    });
+  });
 
   it("answers not-found for a client with no program", async () => {
     // arrange

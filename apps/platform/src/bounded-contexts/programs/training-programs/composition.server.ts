@@ -250,12 +250,16 @@ export function composeTrainingProgramsFeature(
         ownClientPort,
         programStorePort: postgresProgramStoreRepository,
         recipePhotosPort,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        allergenFactsReading,
       }),
       openOwnRecipePhotoUseCase: new OpenOwnRecipePhotoUseCase({
         ownClientPort,
         coachingEndedPort: programReads.coachingEndedPort,
         programStorePort: postgresProgramStoreRepository,
         recipePhotosPort,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        allergenFactsReading,
       }),
       swapRecipeUseCase: new SwapRecipeUseCase({
         ownClientPort,

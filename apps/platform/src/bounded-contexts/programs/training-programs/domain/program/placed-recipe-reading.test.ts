@@ -128,6 +128,58 @@ describe("PlacedRecipeReading.of", () => {
   });
 });
 
+describe("PlacedRecipeReading.ofAlternative", () => {
+  const LENTIL_CURRY: PlacedAlternative = {
+    ...CURRY_ALTERNATIVE,
+    icon: "pot",
+    instructions: "1. Fry the spices.\n2. Add the lentils.",
+    ingredients: [
+      {
+        foodId: "lentils",
+        name: "Lentils",
+        grams: 80,
+        method: "boiled",
+        per100g: { kcal: 350, protein: 25, carb: 60, fat: 1 },
+      },
+    ],
+  };
+
+  it("reads the alternative as it is stored, at one serving, under the weekday and meal of the recipe it stands beside", () => {
+    // act
+    const reading = PlacedRecipeReading.ofAlternative(
+      withWednesdayLunch({ ...RICE_BOWL, alternatives: [LENTIL_CURRY] }),
+      LENTIL_CURRY.id,
+    );
+
+    // assert
+    expect(reading).toStrictEqual({
+      placedRecipeId: "alternative-curry",
+      libraryRecipeId: "curry",
+      name: "Curry",
+      icon: "pot",
+      weekday: "wed",
+      mealName: "Lunch",
+      servings: 1,
+      minutes: 30,
+      macros: MealTotals.ofItem(LENTIL_CURRY),
+      ingredients: [{ name: "Lentils", grams: 80, method: "boiled" }],
+      steps: ["Fry the spices.", "Add the lentils."],
+    });
+  });
+
+  it.each([
+    ["a placed recipe's id", withWednesdayLunch(RICE_BOWL), RICE_BOWL.id],
+    ["a library recipe's id", withWednesdayLunch(RICE_BOWL), "curry"],
+    ["content without nutrition", EMPTY_CONTENT, CURRY_ALTERNATIVE.id],
+  ])("reads nothing for %s", (_case, content, alternativeId) => {
+    // act
+    const reading = PlacedRecipeReading.ofAlternative(content, alternativeId);
+
+    // assert
+    expect(reading).toBeNull();
+  });
+});
+
 describe("PlacedRecipeReading.libraryRecipeIdsIn", () => {
   it("lists the library recipes of placed recipes and not of their alternatives", () => {
     // act
