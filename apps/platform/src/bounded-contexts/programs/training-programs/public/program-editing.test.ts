@@ -499,12 +499,12 @@ describe("a day's nutrition, as the browser reaches it", () => {
       VersionNutritionReading.of(content);
     if (!nutrition) throw new Error("expected the version to have nutrition");
     const inLuteal: DayNutrition = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       lutealThursday,
       estimate,
     );
     const inFollicular: DayNutrition = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       follicularThursday,
       estimate,
     );

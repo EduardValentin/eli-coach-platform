@@ -287,6 +287,7 @@ describe("ReadOwnProgramUseCase", () => {
         {
           versionNumber: 1,
           nutrition: { targets: null, notes: "Eat protein." },
+          swaps: [],
         },
         {
           versionNumber: 3,
@@ -297,6 +298,7 @@ describe("ReadOwnProgramUseCase", () => {
             },
             notes: "",
           },
+          swaps: [],
         },
       ],
     });

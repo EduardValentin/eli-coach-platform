@@ -376,6 +376,7 @@ const NUTRITION_BY_VERSION: VersionNutritionView[] = [
       },
       notes: "Eat protein.",
     },
+    swaps: [],
   },
 ];
 

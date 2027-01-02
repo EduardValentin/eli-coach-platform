@@ -35,7 +35,7 @@ export type PlanReading = {
 export type ProgramReading = PlanReading & {
   plan: ProgramPlanView;
   today: CalendarDay;
-  nutritionByVersion: ReadonlyMap<number, VersionNutrition>;
+  nutritionByVersion: ReadonlyMap<number, VersionNutritionView>;
   versionPublishDays: VersionPublishDay[];
 };
 
@@ -92,7 +92,7 @@ export function programReadingOf(
     plan,
     today: calendarDayOf(plan.now, timeZone),
     nutritionByVersion: new Map(
-      nutrition.map((version) => [version.versionNumber, version.nutrition]),
+      nutrition.map((version) => [version.versionNumber, version]),
     ),
     versionPublishDays: versions.flatMap(({ number, publishedAt }) =>
       publishedAt === null
@@ -109,9 +109,8 @@ export function nutritionOn(
 ): VersionNutritionView | null {
   const versionNumber = VersionOnDay.of(versionPublishDays, day);
   if (versionNumber === null) return null;
-  const nutrition = nutritionByVersion.get(versionNumber);
 
-  return nutrition ? { versionNumber, nutrition } : null;
+  return nutritionByVersion.get(versionNumber) ?? null;
 }
 
 /** Whether the version she reads has nutrition; an older version's does not count. */

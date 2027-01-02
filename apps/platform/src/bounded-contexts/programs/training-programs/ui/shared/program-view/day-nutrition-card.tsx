@@ -15,9 +15,9 @@ import {
   CycleEstimate,
   DayNutritionReading,
   type CyclePhase,
+  type DayNutritionItem,
+  type DayNutritionMeal,
   type DayTargets,
-  type NutritionItem,
-  type NutritionMeal,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { VersionNutritionView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
@@ -35,7 +35,7 @@ import {
 import { isNotesOnly } from "./program-reading";
 import type { DatedWeekDay } from "./week-view";
 
-type RecipeItem = Extract<NutritionItem, { kind: "recipe" }>;
+type RecipeItem = Extract<DayNutritionItem, { kind: "recipe" }>;
 
 const CYCLE_ESTIMATE = new CycleEstimate();
 
@@ -63,13 +63,13 @@ function TargetTiles({
   );
 }
 
-function appearanceOf(item: NutritionItem) {
+function appearanceOf(item: DayNutritionItem) {
   return item.kind === "recipe"
     ? { glyph: recipeGlyphOf(item.icon), tint: recipeTintOf(item.icon) }
     : { glyph: foodGlyphOf(item.icon), tint: foodTintOf(item.icon) };
 }
 
-function ItemIcon({ item }: { item: NutritionItem }) {
+function ItemIcon({ item }: { item: DayNutritionItem }) {
   const { glyph, tint } = appearanceOf(item);
 
   return (
@@ -88,7 +88,7 @@ function ItemDetail({ detail }: { detail: string }) {
   return <p className="text-sm text-text-secondary tabular-nums">{detail}</p>;
 }
 
-function PlainItem({ item }: { item: NutritionItem }) {
+function PlainItem({ item }: { item: DayNutritionItem }) {
   const detail = itemDetail(item);
 
   return (
@@ -140,7 +140,7 @@ function DayMeal({
   meal,
   addressOf,
 }: {
-  meal: NutritionMeal;
+  meal: DayNutritionMeal;
   addressOf?: (recipe: RecipeItem) => string;
 }) {
   return (
@@ -195,10 +195,10 @@ export function DayNutritionCard({
       </p>
     );
   }
-  const { versionNumber, nutrition } = version;
-  if (isNotesOnly(nutrition)) return null;
+  const { versionNumber } = version;
+  if (isNotesOnly(version.nutrition)) return null;
   const { targets, phase, meals } = DayNutritionReading.on(
-    nutrition,
+    version,
     day.date,
     CYCLE_ESTIMATE,
   );

@@ -69,6 +69,7 @@ const NOTES_ONLY = notesOnlyNutrition("Eat well.");
 const NUTRITION_OF_VERSION_ONE = {
   versionNumber: 1,
   nutrition: NOTES_ONLY,
+  swaps: [],
 };
 
 const WITH_NUTRITION: PublishedPage = {
@@ -301,6 +302,7 @@ describe("the switch between Training and Nutrition", () => {
         nutrition: [
           {
             versionNumber: 1,
+            swaps: [],
             nutrition: {
               ...NOTES_ONLY,
               mealWeek: {

@@ -569,6 +569,7 @@ describe("her Program page", () => {
             },
             notes: "Eat protein at every meal.",
           },
+          swaps: [],
         },
       ]);
     });

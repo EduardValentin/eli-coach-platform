@@ -141,7 +141,7 @@ const PUBLISHED: OwnProgramReading = {
     },
   ],
   whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
-  nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
+  nutrition: [{ versionNumber: 2, nutrition: NUTRITION, swaps: [] }],
 };
 
 const OPENED: ExerciseVideoOpening = {
@@ -221,7 +221,7 @@ describe("OwnProgramController.loadOwnProgram", () => {
         },
       ],
       whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
-      nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
+      nutrition: [{ versionNumber: 2, nutrition: NUTRITION, swaps: [] }],
     });
   });
 

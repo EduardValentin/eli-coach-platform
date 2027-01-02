@@ -121,6 +121,8 @@ export {
   type DailyTargets,
   type DayChoice,
   type DayNutrition,
+  type DayNutritionItem,
+  type DayNutritionMeal,
   type DayTargets,
   type Equipment,
   type ExerciseRow,

@@ -44,6 +44,7 @@ const NUTRITION_OF_VERSION_ONE = {
       macroShares: { protein: 30, carbs: 40, fat: 30 },
     },
   },
+  swaps: [],
 };
 const SQUAT_VIDEO = ownExerciseVideoPath("squat", "video-1");
 
@@ -590,8 +591,13 @@ function withMealsInTwoVersions(
       {
         versionNumber: 1,
         nutrition: everyDayLunchOf([{ ...PILAF, id: "pilaf-1" }]),
+        swaps: [],
       },
-      { versionNumber: 2, nutrition: everyDayLunchOf(itemsOfVersionTwo) },
+      {
+        versionNumber: 2,
+        nutrition: everyDayLunchOf(itemsOfVersionTwo),
+        swaps: [],
+      },
     ],
   };
 }

@@ -128,7 +128,9 @@ function Viewer({
         publishedAt,
       })),
       nutrition: versions.flatMap(({ nutrition }, index) =>
-        nutrition === null ? [] : [{ versionNumber: index + 1, nutrition }],
+        nutrition === null
+          ? []
+          : [{ versionNumber: index + 1, nutrition, swaps: [] }],
       ),
     },
     "Europe/Bucharest",
