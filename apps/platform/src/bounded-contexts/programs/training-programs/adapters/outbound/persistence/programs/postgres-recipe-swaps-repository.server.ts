@@ -46,8 +46,8 @@ export class PostgresRecipeSwapsRepository implements RecipeSwapsPort {
     versionNumber,
     day,
     placedRecipeId,
-  }: RecipeSwapKey): Promise<void> {
-    await this.executor
+  }: RecipeSwapKey): Promise<boolean> {
+    const removed = await this.executor
       .delete(recipeSwapsTable)
       .where(
         and(
@@ -56,6 +56,9 @@ export class PostgresRecipeSwapsRepository implements RecipeSwapsPort {
           eq(recipeSwapsTable.day, day),
           eq(recipeSwapsTable.placedRecipeId, placedRecipeId),
         ),
-      );
+      )
+      .returning({ placedRecipeId: recipeSwapsTable.placedRecipeId });
+
+    return removed.length > 0;
   }
 }

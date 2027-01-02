@@ -116,7 +116,7 @@ describe("PostgresRecipeSwapsRepository", () => {
     expect(await repository.listOf(programId)).toEqual([swappedAgain]);
   });
 
-  it("removes only the swap of the given recipe and day", async () => {
+  it("removes only the swap of the given recipe and day, and says one was there", async () => {
     // arrange
     const programId = await publishedProgramId();
     const repository = swapsRepository();
@@ -130,9 +130,10 @@ describe("PostgresRecipeSwapsRepository", () => {
     await repository.record(ofAnotherRecipe);
 
     // act
-    await repository.remove(removed);
+    const wasThere = await repository.remove(removed);
 
     // assert
+    expect(wasThere).toBe(true);
     const kept = await repository.listOf(programId);
     expect(kept).toHaveLength(2);
     expect(kept).toEqual(
@@ -140,19 +141,27 @@ describe("PostgresRecipeSwapsRepository", () => {
     );
   });
 
-  it("changes nothing when the swap to remove is not there", async () => {
-    // arrange
-    const programId = await publishedProgramId();
-    const repository = swapsRepository();
-    const swap = swapIn(programId);
-    await repository.record(swap);
+  it.each<[string, Partial<StoredRecipeSwap>]>([
+    ["on another day", { day: "2026-12-17" }],
+    ["in another version", { versionNumber: 2 }],
+    ["in another program", { programId: randomUUID() }],
+  ])(
+    "changes nothing and says so when the swap to remove is %s",
+    async (_case, changes) => {
+      // arrange
+      const programId = await publishedProgramId();
+      const repository = swapsRepository();
+      const swap = swapIn(programId);
+      await repository.record(swap);
 
-    // act
-    await repository.remove(swapIn(programId, { day: "2026-12-17" }));
+      // act
+      const wasThere = await repository.remove(swapIn(programId, changes));
 
-    // assert
-    expect(await repository.listOf(programId)).toEqual([swap]);
-  });
+      // assert
+      expect(wasThere).toBe(false);
+      expect(await repository.listOf(programId)).toEqual([swap]);
+    },
+  );
 
   it("does not list the swaps of another program", async () => {
     // arrange

@@ -56,11 +56,17 @@ export class UndoRecipeSwapUseCase {
     }
 
     const swap = { versionNumber, day: swapDay.day.toIso(), placedRecipeId };
-    await recipeSwapsPort.remove({ ...swap, programId: program.id });
-    programIncidentsPort.recipeSwapUndone({
+    const removed = await recipeSwapsPort.remove({
       ...swap,
-      clientId: program.clientId,
+      programId: program.id,
     });
+
+    if (removed) {
+      programIncidentsPort.recipeSwapUndone({
+        ...swap,
+        clientId: program.clientId,
+      });
+    }
 
     return "undone";
   }

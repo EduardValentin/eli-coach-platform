@@ -45,6 +45,7 @@ type Arrangement = {
   program?: Program | null;
   timeZone?: string | null;
   now?: Date;
+  swapIsThere?: boolean;
 };
 
 function undoRecipeSwap({
@@ -52,6 +53,7 @@ function undoRecipeSwap({
   program = PUBLISHED,
   timeZone = "UTC",
   now = MONDAY_MORNING,
+  swapIsThere = true,
 }: Arrangement = {}) {
   const removed: RecipeSwapKey[] = [];
   const incidents: unknown[] = [];
@@ -66,6 +68,8 @@ function undoRecipeSwap({
     recipeSwapsPort: {
       remove: async (key) => {
         removed.push(key);
+
+        return swapIsThere;
       },
     },
     programIncidentsPort: {
@@ -127,6 +131,18 @@ describe("UndoRecipeSwapUseCase", () => {
         placedRecipeId: "pilaf",
       },
     ]);
+  });
+
+  it("answers that it is undone and reports nothing when there was no swap to remove", async () => {
+    // arrange
+    const { undo, incidents } = undoRecipeSwap({ swapIsThere: false });
+
+    // act
+    const answer = await undo();
+
+    // assert
+    expect(answer).toBe("undone");
+    expect(incidents).toEqual([]);
   });
 
   it.each<[string, Arrangement]>([
