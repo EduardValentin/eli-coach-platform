@@ -1176,6 +1176,34 @@ describe("nutrition in the Review the draft list", () => {
       );
     });
 
+    it("shows the placed items of a meal that was open on a recipe's alternatives", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftWithBowl()));
+      await user.click(railEntry("Meal plan"));
+      await user.click(
+        await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Add an alternative to Sesame bowl",
+        }),
+      );
+      expect(mealPane("Alternatives")).toBeInTheDocument();
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(
+          within(mealPane("Tuesday · Lunch")!).getAllByRole("heading", {
+            level: 3,
+            name: "Tahini",
+          })[0],
+        ).toHaveFocus(),
+      );
+    });
+
     it("closes Meals & times beside the week", async () => {
       // arrange
       const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
