@@ -47,6 +47,7 @@ import type {
   FoodView,
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
+import { COOKING_METHOD_LABELS } from "~/bounded-contexts/programs/nutrition-library/public/cooking-methods";
 import { MacroTiles } from "~/bounded-contexts/programs/nutrition-library/ui/shared/macro-tiles";
 import { CATEGORY_DOT } from "~/bounded-contexts/programs/nutrition-library/ui/shared/nutrition-tints";
 import { RECIPE_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -55,11 +56,7 @@ import {
   TAG_FAMILY_LABELS,
 } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
-import {
-  COOKING_METHOD_LABELS,
-  type RecipeFieldProblems,
-  type RecipeFormValues,
-} from "./recipe-form";
+import type { RecipeFieldProblems, RecipeFormValues } from "./recipe-form";
 import type { RecipePhotoEntry, RecipePhotoUpload } from "./recipe-photo-entry";
 import {
   RecipePhotoField,

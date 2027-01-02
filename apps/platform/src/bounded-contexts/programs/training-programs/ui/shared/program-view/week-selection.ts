@@ -42,6 +42,11 @@ function weekOf(value: string | null): number | null {
   return Number.isInteger(week) ? week : null;
 }
 
+/** The week an address names; null when it names none. */
+export function weekIn(params: URLSearchParams): number | null {
+  return weekOf(params.get(PROGRAM_VIEW_QUERY.week));
+}
+
 function viewOf(value: string | null): ProgramView {
   return value === NUTRITION_VIEW ? NUTRITION_VIEW : "training";
 }
@@ -54,7 +59,7 @@ function choiceIn(search: string): WeekChoice {
   const params = new URLSearchParams(search);
 
   return {
-    week: weekOf(params.get(PROGRAM_VIEW_QUERY.week)),
+    week: weekIn(params),
     day: dayOf(params.get(PROGRAM_VIEW_QUERY.day)),
     view: viewOf(params.get(PROGRAM_VIEW_QUERY.view)),
   };

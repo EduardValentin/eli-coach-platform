@@ -125,6 +125,10 @@ function renderClientLayout(
           Component: () => <h1>An exercise</h1>,
           path: "exercises/:exerciseId",
         },
+        {
+          Component: () => <h1>A recipe</h1>,
+          path: "recipes/:placedRecipeId",
+        },
         { Component: () => <h1>Her check-ins</h1>, path: "checkins" },
         {
           Component: () => <h1>Her check-in form</h1>,
@@ -366,9 +370,12 @@ describe("ClientLayoutRoute", () => {
     ).not.toHaveAttribute("aria-current");
   });
 
-  it("marks her program as the page being read on an exercise page", async () => {
+  it.each([
+    ["an exercise", "/client/exercises/ex-1"],
+    ["a recipe", "/client/recipes/placed-1"],
+  ])("marks her program as the page being read on %s page", async (_, page) => {
     // arrange, act
-    renderClientLayout(ANA, "/client/exercises/ex-1");
+    renderClientLayout(ANA, page);
 
     // assert
     const navigation = await screen.findByRole("navigation", {

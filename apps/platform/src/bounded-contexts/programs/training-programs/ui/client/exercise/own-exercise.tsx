@@ -5,14 +5,8 @@ import {
   SearchX,
   type LucideIcon,
 } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { Link, useLocation } from "react-router";
+import { useId, useRef, type ReactNode, type RefObject } from "react";
+import { Link } from "react-router";
 
 import { cn } from "~/shared/design-system/lib";
 import {
@@ -30,16 +24,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { OwnExerciseView } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
+import { useArrivalFocus } from "~/bounded-contexts/programs/training-programs/ui/client/arrival-focus";
 import { ExerciseVideo } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail";
-
-function useArrivalFocus(heading: RefObject<HTMLHeadingElement | null>) {
-  const { pathname } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-    heading.current?.focus({ preventScroll: true });
-  }, [pathname, heading]);
-}
 
 function GuideSection({
   title,

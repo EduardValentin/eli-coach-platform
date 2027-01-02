@@ -22,6 +22,7 @@ import {
 
 import { CyclePhaseDot } from "./cycle-phase-dot";
 import { DAY_CARD_CLASS, DAY_TITLE_CLASS, QUIET_INK_CLASS } from "./day-layout";
+import { ICON_TINT_CLASS } from "./icon-tint";
 import {
   CYCLE_PHASE_LABELS,
   formatCalories,
@@ -32,11 +33,6 @@ import {
 } from "./nutrition-wording";
 import { isNotesOnly } from "./program-reading";
 import type { DatedWeekDay } from "./week-view";
-
-const ICON_TINT_CLASS: Record<ReturnType<typeof foodTintOf>, string> = {
-  teal: "bg-brand-secondary-surface text-brand-secondary",
-  amber: "bg-tint-amber-soft text-text-secondary",
-};
 
 const CYCLE_ESTIMATE = new CycleEstimate();
 
