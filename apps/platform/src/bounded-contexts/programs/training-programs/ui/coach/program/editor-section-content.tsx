@@ -40,13 +40,6 @@ type MealOpening = {
   onCopyDay: (day: Weekday) => void;
 };
 
-const BASE_WEEK_ONLY: PhaseView = {
-  weeks: [],
-  shown: null,
-  onShow: () => {},
-  extrasPanel: { open: false, onToggle: () => {}, button: null },
-};
-
 type EditorSectionContentProps = {
   builder: BuilderState;
   view: DraftView;
@@ -54,6 +47,7 @@ type EditorSectionContentProps = {
   sessionOpening: SessionOpening;
   mealsPanel: MealsPanelToggle;
   mealOpening: MealOpening;
+  phaseView: PhaseView;
   onAddBlock: () => void;
 };
 
@@ -103,6 +97,7 @@ function StructureSection({
   sessionOpening,
   mealsPanel,
   mealOpening,
+  phaseView,
   onAddBlock,
 }: EditorSectionContentProps) {
   const { draft, selected } = builder;
@@ -165,7 +160,7 @@ function StructureSection({
         onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}
-        phaseView={BASE_WEEK_ONLY}
+        phaseView={phaseView}
       />
     );
   }

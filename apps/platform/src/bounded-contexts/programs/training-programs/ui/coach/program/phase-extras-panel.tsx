@@ -60,7 +60,7 @@ const SUMMARY_ROW_CLASS = "flex justify-between gap-3 py-2";
 
 type PhaseExtrasPanelProps = {
   phaseWeek: PhaseWeek;
-  baseCalories: number;
+  baseCalories: number | null;
   mealPlan: MealPlan;
   nutritionLibrary: PlaceableNutrition;
   client: MealPanelClient;
