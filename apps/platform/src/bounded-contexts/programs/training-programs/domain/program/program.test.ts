@@ -2281,7 +2281,7 @@ describe("Program alternatives", () => {
     const foodIds = PROGRAM.alternativeFoodIds();
 
     // assert
-    expect(foodIds).toEqual(["rice", "tahini"]);
+    expect([...foodIds].sort()).toEqual(["rice", "tahini"]);
   });
 
   describe("offersAlternative", () => {

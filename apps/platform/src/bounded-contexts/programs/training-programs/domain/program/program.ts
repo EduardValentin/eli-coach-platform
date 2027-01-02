@@ -361,12 +361,9 @@ export class Program {
 
   /** The library recipes placed in published and superseded versions, without alternatives. */
   publishedRecipeIds(): ReadonlySet<string> {
-    const ids = this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status !== "draft")
-      .flatMap((version) =>
-        PlacedRecipeReading.libraryRecipeIdsIn(version.content),
-      );
+    const ids = this.versionsToOpen(null).flatMap(({ content }) =>
+      PlacedRecipeReading.libraryRecipeIdsIn(content),
+    );
 
     return new Set(ids);
   }
@@ -410,14 +407,12 @@ export class Program {
       .sort((first, second) => first.number - second.number);
   }
 
-  /** The nutrition of each published or superseded version that has any, by ascending number, with the alternatives the facts let the client be offered, or none without facts. Never a draft's. */
+  /** Published and superseded versions with nutrition, by ascending number. Alternatives are listed only when facts are given. */
   nutritionByVersion(facts?: AllergenFacts): {
     versionNumber: number;
     nutrition: VersionNutrition;
   }[] {
-    return this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status !== "draft")
+    return this.versionsToOpen(null)
       .sort((first, second) => first.number - second.number)
       .flatMap(({ number, content }) => {
         const nutrition = VersionNutritionReading.of(
@@ -455,10 +450,9 @@ export class Program {
 
   /** The foods of the alternatives in published and superseded versions, each once. Never a draft's. */
   alternativeFoodIds(): string[] {
-    const foodIds = this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status !== "draft")
-      .flatMap((version) => AlternativeOffer.foodIdsIn(version.content));
+    const foodIds = this.versionsToOpen(null).flatMap(({ content }) =>
+      AlternativeOffer.foodIdsIn(content),
+    );
 
     return [...new Set(foodIds)];
   }
