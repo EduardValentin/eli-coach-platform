@@ -898,7 +898,7 @@ describe("a client's training program, from her profile", () => {
       expect(texts).toContain("Add block");
     });
 
-    it("is given her latest weight, profile facts, age, reported health reasons and meal habits, without her date of birth", async () => {
+    it("is given her latest weight and when it was recorded, profile facts, age, reported health reasons and meal habits, without her date of birth", async () => {
       // arrange
       const submission = regularSubmission();
       const clientId = await programs.approvedClient(ANA_CLIENT, {
@@ -929,6 +929,7 @@ describe("a client's training program, from her profile", () => {
 
       expect(nutritionFacts).toEqual({
         weightKg: 65.4,
+        weightRecordedAt: DAY_AFTER_ONBOARDING.toISOString(),
         heightCm: 165,
         ageYears: 32,
         activityLevel: "Mostly sitting",

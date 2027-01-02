@@ -224,6 +224,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
     nutritionFacts: {
       ageYears: 34,
       weightKg: null,
+      weightRecordedAt: null,
       heightCm: null,
       activityLevel: null,
       healthFlags: {

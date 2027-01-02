@@ -69,6 +69,7 @@ class ClientCoachingFacadeDouble implements ClientCoachingFacade {
     return {
       clientId,
       weightKg: null,
+      weightRecordedAt: null,
       heightCm: null,
       activityLevel: null,
       healthFlags: {

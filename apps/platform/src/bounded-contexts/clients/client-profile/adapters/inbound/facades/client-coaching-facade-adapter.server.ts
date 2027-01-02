@@ -128,6 +128,7 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
     return {
       clientId: facts.clientId,
       weightKg: facts.weightKg,
+      weightRecordedAt: facts.weightRecordedAt,
       heightCm: facts.heightCm,
       activityLevel: facts.activityLevel,
       healthFlags: {

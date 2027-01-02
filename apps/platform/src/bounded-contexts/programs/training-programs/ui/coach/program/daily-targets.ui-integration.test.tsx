@@ -53,6 +53,7 @@ const FACTS: Facts = {
   ageYears: 34,
   heightCm: 180,
   weightKg: 70.6,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   activityLevel: "Active",
   healthFlags: NO_FLAGS,
   mealHabits: null,

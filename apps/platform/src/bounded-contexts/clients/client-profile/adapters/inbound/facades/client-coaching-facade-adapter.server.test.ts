@@ -47,6 +47,7 @@ const PROFILE = ClientProfile.reconstitute({
 const NUTRITION_FACTS = {
   clientId: "client-1",
   weightKg: 70.6,
+  weightRecordedAt: "2026-11-20T08:00:00.000Z",
   heightCm: 168,
   activityLevel: "Lightly active",
   healthFlags: {

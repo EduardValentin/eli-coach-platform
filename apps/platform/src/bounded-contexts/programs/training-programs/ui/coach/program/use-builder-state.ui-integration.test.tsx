@@ -99,6 +99,7 @@ function draftView(mealPlan?: MealPlan): DraftView {
     nutritionFacts: {
       ageYears: 34,
       weightKg: null,
+      weightRecordedAt: null,
       heightCm: null,
       activityLevel: null,
       healthFlags: {

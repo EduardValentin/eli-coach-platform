@@ -45,6 +45,7 @@ function facadesOver(
         async (clientId) => ({
           clientId,
           weightKg: 64.2,
+          weightRecordedAt: "2026-11-20T08:00:00.000Z",
           heightCm: null,
           activityLevel: "Lightly active",
           healthFlags: HEALTH_FLAGS,
@@ -70,6 +71,7 @@ describe("ClientsClientNutritionAdapter.factsOf", () => {
     expect(facts).toEqual({
       dateOfBirth: "1992-05-14",
       weightKg: 64.2,
+      weightRecordedAt: "2026-11-20T08:00:00.000Z",
       heightCm: null,
       activityLevel: "Lightly active",
       healthFlags: HEALTH_FLAGS,

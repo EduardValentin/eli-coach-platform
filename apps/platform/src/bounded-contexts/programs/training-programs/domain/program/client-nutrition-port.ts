@@ -5,6 +5,7 @@ import type { HealthFlags } from "./target-warnings";
 export type ClientNutritionFacts = {
   dateOfBirth: string;
   weightKg: number | null;
+  weightRecordedAt: string | null;
   heightCm: number | null;
   activityLevel: ActivityLevel | null;
   healthFlags: HealthFlags;
