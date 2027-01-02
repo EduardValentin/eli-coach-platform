@@ -295,4 +295,68 @@ describe("ProgramIncidentsAdapter", () => {
       ]);
     },
   );
+
+  it("logs a publication by client and version with its warning counts only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    programIncidentsAdapter.programPublished({
+      clientId: "client-1",
+      versionNumber: 2,
+      warningCounts: { "empty-meals": 1, "allergen-in-food": 2 },
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toEqual([
+      [
+        "Program published.",
+        {
+          clientId: "client-1",
+          versionNumber: 2,
+          eventCategory: "program_published",
+          warningCounts: { "empty-meals": 1, "allergen-in-food": 2 },
+        },
+      ],
+    ]);
+  });
+
+  it("logs a publication whose warnings were not counted by client, version and the class and code of its cause only", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(new Error("sesame, kiwi"), {
+      code: "ECONNREFUSED",
+    });
+
+    // act
+    programIncidentsAdapter.publicationWarningsNotCounted({
+      clientId: "client-1",
+      versionNumber: 2,
+      error: cause,
+    });
+
+    // assert
+    expect(consoleError.mock.calls).toEqual([
+      [
+        "A publication's warnings could not be counted; the publication stands.",
+        {
+          clientId: "client-1",
+          versionNumber: 2,
+          errorCategory: "program_publication_warning_count_failure",
+          errorClass: "Error",
+          errorCode: "ECONNREFUSED",
+        },
+      ],
+    ]);
+  });
 });

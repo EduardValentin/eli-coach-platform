@@ -21,6 +21,7 @@ import {
 import { stubBrowserApis } from "~test-support/program-session-harness";
 
 import { MealPlanPage } from "./meal-plan-page";
+import { dayHeaderOf } from "./meal-week";
 
 const THREE_MEALS: MealPlan = {
   meals: [
@@ -418,6 +419,37 @@ describe("the week of meals", () => {
     expect(protein.querySelector("svg")).toBeInTheDocument();
     expect(carbs.querySelector("svg")).toBeNull();
     expect(fat.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("lets a day's row header take the focus, which tints the whole row and says how far off target the day is", () => {
+    // arrange
+    renderPage({
+      dailyTargets: TARGETS,
+      mealPlan: weekHolding(
+        ...finishedDay("tue", { ...ON_TARGET, kcal: 2304 }),
+      ),
+    });
+    const tuesday = rowHeader("Tuesday");
+
+    // act
+    tuesday.focus();
+
+    // assert
+    expect(tuesday).toHaveFocus();
+    expect(tuesday).toHaveAccessibleDescription("144 kcal over target");
+    expect(rowOf("Tuesday")).toHaveClass(
+      "has-[th:focus]:bg-surface-brand-soft",
+    );
+    expect(tuesday).toHaveClass("focus:bg-surface-brand-soft");
+    expect(dayHeaderOf("tue")).toBe(tuesday);
+  });
+
+  it("describes no row header while the day has no calories to reach", () => {
+    // arrange, act
+    renderPage({ mealPlan: weekHolding(...finishedDay("tue", ON_TARGET)) });
+
+    // assert
+    expect(rowHeader("Tuesday")).not.toHaveAttribute("aria-describedby");
   });
 
   it("is walked meal by meal with Tab, day after day", async () => {

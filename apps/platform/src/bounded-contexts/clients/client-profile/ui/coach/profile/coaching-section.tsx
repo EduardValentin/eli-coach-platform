@@ -7,6 +7,7 @@ import {
 import { SettingsBody, SettingsSection } from "~/shared/design-system/portal";
 import { toast } from "~/shared/design-system/toast";
 import { Dumbbell, Lock } from "lucide-react";
+import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -49,6 +50,7 @@ import {
   type ClientAllergensValues,
 } from "./client-allergens-field";
 import { CycleModeInfo } from "./cycle-mode-info";
+import { useFoodAllergensArrival } from "./use-food-allergens-arrival";
 
 type CoachingSectionProps = {
   clientId: string;
@@ -270,9 +272,7 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
         fields={factFields}
         units={units}
       />
-      <SettingsBody>
-        <ClientAllergensField form={form} gender={profile.identity.gender} />
-      </SettingsBody>
+      <ClientAllergensField form={form} gender={profile.identity.gender} />
       <ProfileFieldRows
         adornments={COACHING_ADORNMENTS}
         control={form.control}
@@ -280,6 +280,29 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
         units={units}
       />
     </ProfileFormSection>
+  );
+}
+
+function CoachingUnavailable({
+  gender,
+}: Pick<ClientProfileView["identity"], "gender">) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFoodAllergensArrival(heading);
+
+  return (
+    <SettingsSection
+      headingId={HEADING_ID}
+      headingRef={heading}
+      icon={Dumbbell}
+      title="Coaching"
+    >
+      <SettingsBody>
+        <p className="text-sm text-text-secondary">
+          These fill in once {possessivePronoun(gender).lower} answers are
+          approved.
+        </p>
+      </SettingsBody>
+    </SettingsSection>
   );
 }
 
@@ -292,15 +315,5 @@ export function CoachingSection({ clientId, profile }: CoachingSectionProps) {
     );
   }
 
-  const possessive = possessivePronoun(profile.identity.gender);
-
-  return (
-    <SettingsSection headingId={HEADING_ID} icon={Dumbbell} title="Coaching">
-      <SettingsBody>
-        <p className="text-sm text-text-secondary">
-          These fill in once {possessive.lower} answers are approved.
-        </p>
-      </SettingsBody>
-    </SettingsSection>
-  );
+  return <CoachingUnavailable gender={profile.identity.gender} />;
 }

@@ -10,6 +10,8 @@ import {
 import { countedInEnglish } from "~/bounded-contexts/programs/training-programs/public/document-wording-grammar";
 import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
+import { mealInSentence } from "./meal-in-sentence";
+
 export type CopySource =
   { kind: "meal"; slot: MealSlot } | { kind: "day"; day: Weekday };
 
@@ -142,11 +144,7 @@ export class CopyWording {
   }
 
   private mealInSentence(mealId: string): string {
-    const name = this.mealName(mealId);
-    const second = name.charAt(1);
-    if (second !== second.toLowerCase()) return name;
-
-    return name.charAt(0).toLowerCase() + name.slice(1);
+    return mealInSentence(this.mealName(mealId));
   }
 
   private static inWeekOrder(days: readonly Weekday[]): Weekday[] {

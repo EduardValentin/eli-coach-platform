@@ -21,35 +21,33 @@ describe("RecipeSafety.of", () => {
 
   it("lists each held allergen once, in the client's order", () => {
     expect(
-      RecipeSafety.of({ status: "recorded", known: ["milk", "sesame"] }, [
-        tahini,
-        yoghurt,
-        yoghurt,
-      ]),
+      RecipeSafety.of(
+        { status: "recorded", known: ["milk", "sesame"], inOwnWords: [] },
+        [tahini, yoghurt, yoghurt],
+      ),
     ).toEqual({ allergens: ["milk", "sesame"], uncheckedFoods: [] });
   });
 
   it("lists each food without allergen data once", () => {
     expect(
-      RecipeSafety.of({ status: "recorded", known: ["sesame"] }, [
-        rice,
-        stock,
-        stock,
-      ]),
+      RecipeSafety.of(
+        { status: "recorded", known: ["sesame"], inOwnWords: [] },
+        [rice, stock, stock],
+      ),
     ).toEqual({ allergens: [], uncheckedFoods: ["Chicken stock"] });
   });
 
   it("reports allergens and unchecked foods together", () => {
     expect(
-      RecipeSafety.of({ status: "recorded", known: ["sesame"] }, [
-        tahini,
-        stock,
-      ]),
+      RecipeSafety.of(
+        { status: "recorded", known: ["sesame"], inOwnWords: [] },
+        [tahini, stock],
+      ),
     ).toEqual({ allergens: ["sesame"], uncheckedFoods: ["Chicken stock"] });
   });
 
   it("still reports unchecked foods when no known allergen is listed", () => {
-    const client = { status: "recorded" as const, known: [] };
+    const client = { status: "recorded" as const, known: [], inOwnWords: [] };
 
     expect(RecipeSafety.of(client, [stock])).toEqual({
       allergens: [],
@@ -60,7 +58,10 @@ describe("RecipeSafety.of", () => {
 
   it("finds nothing when no food holds a known allergen", () => {
     expect(
-      RecipeSafety.of({ status: "recorded", known: ["sesame"] }, [yoghurt]),
+      RecipeSafety.of(
+        { status: "recorded", known: ["sesame"], inOwnWords: [] },
+        [yoghurt],
+      ),
     ).toEqual(safe);
   });
 });

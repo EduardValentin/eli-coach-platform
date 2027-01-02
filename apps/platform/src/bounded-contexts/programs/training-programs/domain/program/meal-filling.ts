@@ -81,6 +81,15 @@ export class MealFilling {
     );
   }
 
+  static methodTellingApart(
+    { name, method }: PlacedIngredient,
+    { ingredients }: PlacedRecipe,
+  ): string | null {
+    return ingredients.filter((other) => other.name === name).length > 1
+      ? method
+      : null;
+  }
+
   static withItem(plan: MealPlan, slot: MealSlot, item: PlacedItem): MealPlan {
     const items = MealFilling.itemsOf(plan, slot);
     if (items.length >= MOST_ITEMS_IN_A_MEAL) return plan;

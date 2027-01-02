@@ -11,6 +11,7 @@ import {
   ListPublishedProgramsUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
+  ReportProgramPublicationUseCase,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
@@ -60,6 +61,7 @@ import { ExerciseLibraryExerciseVideosAdapter } from "~/bounded-contexts/program
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { NutritionLibraryNutritionUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-nutrition-usage-adapter.server";
+import { NutritionLibraryFoodAllergensAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-food-allergens-adapter.server";
 import { NutritionLibraryPlaceableNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-placeable-nutrition-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
@@ -141,6 +143,14 @@ export function composeTrainingProgramsFeature(
   const placeableNutritionPort = new NutritionLibraryPlaceableNutritionAdapter(
     handles.placeableNutritionFacade,
   );
+  const allergenReads = {
+    clientAllergensPort: new ClientsClientAllergensAdapter(
+      handles.clientCoachingFacade,
+    ),
+    foodAllergensPort: new NutritionLibraryFoodAllergensAdapter(
+      handles.placeableNutritionFacade,
+    ),
+  };
   const nutritionUsagePort = new NutritionLibraryNutritionUsageAdapter(
     handles.nutritionUsageFacade,
   );
@@ -242,10 +252,8 @@ export function composeTrainingProgramsFeature(
           clientLookupFacade: handles.clientLookupFacade,
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
+        ...allergenReads,
         clientCyclePort,
-        clientAllergensPort: new ClientsClientAllergensAdapter(
-          handles.clientCoachingFacade,
-        ),
         clientTimeZonePort: new ClientsClientTimeZoneAdapter(
           handles.clientLookupFacade,
         ),
@@ -269,6 +277,11 @@ export function composeTrainingProgramsFeature(
         paidCoachingPort,
         zonedDaysPort,
         clockPort: handles.clockPort,
+      }),
+      reportProgramPublicationUseCase: new ReportProgramPublicationUseCase({
+        ...allergenReads,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        programIncidentsPort,
       }),
       discardProgramDraftUseCase: new DiscardProgramDraftUseCase({
         ...programReads,

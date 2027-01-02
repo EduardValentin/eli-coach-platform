@@ -88,6 +88,7 @@ function renderTopBar({ shown, clientProfile }: Arrangement) {
           warnings: [],
           blocks: [],
           onOpenFinding: () => {},
+          arriveAtFinding: () => null,
           onRestore: () => {},
         }}
         saving={SAVING}

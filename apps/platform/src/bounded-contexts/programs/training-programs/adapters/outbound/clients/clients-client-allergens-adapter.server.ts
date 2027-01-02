@@ -22,7 +22,11 @@ export class ClientsClientAllergensAdapter implements ClientAllergensPort {
       case "none":
         return { status: "none" };
       case "recorded":
-        return { status: "recorded", known: answer.known };
+        return {
+          status: "recorded",
+          known: answer.known,
+          inOwnWords: answer.inOwnWords,
+        };
     }
   }
 }

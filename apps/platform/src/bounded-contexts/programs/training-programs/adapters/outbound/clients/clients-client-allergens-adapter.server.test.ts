@@ -33,14 +33,18 @@ const CASES: Case[] = [
     allergens: { status: "none" },
   },
   {
-    case: "her listed allergens without those in her own words",
+    case: "her listed allergens and those in her own words",
     answer: {
       clientId: CLIENT_ID,
       status: "recorded",
       known: ["sesame"],
       inOwnWords: ["kiwi"],
     },
-    allergens: { status: "recorded", known: ["sesame"] },
+    allergens: {
+      status: "recorded",
+      known: ["sesame"],
+      inOwnWords: ["kiwi"],
+    },
   },
   {
     case: "recorded without listed allergens when all are in her own words",
@@ -50,7 +54,7 @@ const CASES: Case[] = [
       known: [],
       inOwnWords: ["kiwi"],
     },
-    allergens: { status: "recorded", known: [] },
+    allergens: { status: "recorded", known: [], inOwnWords: ["kiwi"] },
   },
 ];
 

@@ -9,6 +9,7 @@ import type {
   ProgramPublishRefusal,
   PublishProgramResult,
   PublishProgramUseCase,
+  ReportProgramPublicationUseCase,
   ReadProgramCardUseCase,
   ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
@@ -101,6 +102,7 @@ type CoachProgramControllerOptions = {
   readProgramDraftUseCase: ReadProgramDraftUseCase;
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
   publishProgramUseCase: PublishProgramUseCase;
+  reportProgramPublicationUseCase: ReportProgramPublicationUseCase;
   announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
   startNextVersionUseCase: StartNextVersionUseCase;
@@ -395,11 +397,12 @@ export class CoachProgramController {
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
           nutritionLibrary: reading.nutritionLibrary,
+          clientAllergens: reading.clientAllergens,
+          foodAllergens: reading.foodAllergens,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           nutritionFacts: reading.nutritionFacts,
           ownFormulas: reading.ownFormulas.map(presentOwnFormula),
           cycle: reading.cycle,
-          clientAllergens: reading.clientAllergens,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
@@ -470,6 +473,15 @@ export class CoachProgramController {
         timeZone: request.data.timeZone,
       }),
     );
+
+    if (result.status === "published") {
+      await this.options.reportProgramPublicationUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+        versionNumber: result.publication.versionNumber,
+        ...result.draft,
+      });
+    }
 
     if (this.publishedVersionOne(result)) {
       await this.options.settlePaidCoachingUseCase.execute(target);

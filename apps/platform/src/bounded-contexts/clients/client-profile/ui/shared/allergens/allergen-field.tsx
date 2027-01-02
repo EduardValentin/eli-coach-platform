@@ -11,7 +11,12 @@ import { UNFINISHED_ALLERGEN_PROBLEM } from "./allergen-vocabulary";
 
 type AllergenFieldProps = Pick<
   ComponentPropsWithoutRef<typeof FieldLayout>,
-  "error" | "hint" | "labelAdornment" | "labelVisibility" | "required"
+  | "error"
+  | "hint"
+  | "hintId"
+  | "labelAdornment"
+  | "labelVisibility"
+  | "required"
 > & {
   label: ReactNode;
   onChange: (names: string[]) => void;

@@ -1339,7 +1339,7 @@ export class ProgramBuilderPage {
 
   private warningsIn(dialog: Locator): Locator {
     return dialog
-      .getByRole("region", { name: "Worth a look" })
+      .getByRole("region", { name: /worth a look$/ })
       .getByRole("listitem");
   }
 

@@ -9,18 +9,24 @@ import { PortalBackLink } from "~/shared/design-system/portal";
 import { buttonVariants, SkipLink } from "~/shared/design-system/primitives";
 import { ArrowRight, ListTree, Pencil } from "lucide-react";
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { DndProvider } from "react-dnd";
 import { TouchBackend } from "react-dnd-touch-backend";
 import { Link } from "react-router";
 
-import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
+import {
+  coachClientFoodAllergensPath,
+  coachClientPath,
+} from "~/bounded-contexts/clients/public/paths";
 import {
   programBuilderPath,
   programSetupPath,
@@ -30,6 +36,7 @@ import {
   blockTexts,
   isCardioTarget,
   LibraryPicks,
+  NutritionWarnings,
   PublishRefusals,
   PublishWarnings,
   programWideTexts,
@@ -83,9 +90,10 @@ import {
   type BuilderClient,
   type TopBarSidePanel,
 } from "./editor-top-bar";
-import { LeaveWarning } from "./leave-warning";
+import { LeaveWarning, useLeaveGuard } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
-import { MealPanel } from "./meal-panel";
+import { MealPanel, placedNameOf } from "./meal-panel";
+import { dayHeaderOf } from "./meal-week";
 import { MealsPanel } from "./meals-panel";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
@@ -102,6 +110,7 @@ import {
   actionsTriggerIn,
   segmentActionsTrigger,
   usePendingFocus,
+  type FocusTarget,
 } from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
 import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
@@ -182,12 +191,28 @@ function useDraftFindings({
   standings,
   datedPlan,
   now,
+  mealPlan,
+  clientAllergens,
+  foodAllergens,
 }: BuilderState) {
   const { blocks } = draft.content.plan;
+  const dailyCalories =
+    draft.content.nutrition?.dailyTargets?.dailyCalories ?? null;
   const timeZone = useCalendarDayTimeZone();
   const exercisesById = useMemo(
     () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
     [libraryExercises],
+  );
+
+  const nutritionWarnings = useMemo(
+    () =>
+      NutritionWarnings.of({
+        mealPlan,
+        dailyCalories,
+        clientAllergens,
+        foodAllergens,
+      }),
+    [mealPlan, dailyCalories, clientAllergens, foodAllergens],
   );
 
   return useMemo(() => {
@@ -198,12 +223,21 @@ function useDraftFindings({
         ...(standings?.placeRefusals ?? []),
         ...PublishRefusals.contentOf(blocks, schedule),
       ],
-      warnings: PublishWarnings.of(blocks, {
-        level: draft.level,
-        exercisesById,
-      }),
+      warnings: [
+        ...PublishWarnings.of(blocks, { level: draft.level, exercisesById }),
+        ...nutritionWarnings,
+      ],
     };
-  }, [blocks, draft.level, exercisesById, standings, datedPlan, now, timeZone]);
+  }, [
+    blocks,
+    draft.level,
+    exercisesById,
+    standings,
+    datedPlan,
+    now,
+    timeZone,
+    nutritionWarnings,
+  ]);
 }
 
 function railViewOf(
@@ -242,6 +276,63 @@ function dayCopiedBy(shown: OpenMealPanel | null): Weekday | null {
     : null;
 }
 
+/** The day or placed food a finding shows the coach, until it has taken the focus. */
+type Arrival = Extract<FindingTarget, { kind: "day" | "meal-item" }>;
+
+function arrivalTargetOf(arrival: Arrival): HTMLElement | null {
+  return arrival.kind === "day"
+    ? dayHeaderOf(arrival.day)
+    : placedNameOf(arrival);
+}
+
+/** Centred where there is room; a day's whole row, so the week also returns to its first meals. */
+function bringIntoView(arrival: Arrival, target: HTMLElement) {
+  if (arrival.kind === "day") {
+    target.closest("tr")?.scrollIntoView({
+      behavior: "instant",
+      block: "center",
+      inline: "start",
+    });
+
+    return;
+  }
+  target.scrollIntoView({ behavior: "instant", block: "center" });
+}
+
+type LateFocusOptions = {
+  /** Holds the focus while the awaited place has yet to show. */
+  placeHeading: RefObject<HTMLElement | null>;
+  onMovedOn: () => void;
+};
+
+/** Gives the awaited place the focus once it shows, unless the coach moves the focus elsewhere first. */
+function useLateFocus({
+  placeHeading,
+  onMovedOn,
+}: LateFocusOptions): RefObject<FocusTarget | null> {
+  const awaited = useRef<FocusTarget | null>(null);
+
+  useEffect(() => {
+    const target = awaited.current?.();
+    if (!target) return;
+    awaited.current = null;
+    target.focus();
+  });
+
+  useEffect(() => {
+    const moveOn = ({ target }: FocusEvent) => {
+      if (!awaited.current || target === placeHeading.current) return;
+      awaited.current = null;
+      onMovedOn();
+    };
+    document.addEventListener("focusin", moveOn);
+
+    return () => document.removeEventListener("focusin", moveOn);
+  }, [placeHeading, onMovedOn]);
+
+  return awaited;
+}
+
 /** A panel another part of the app puts beside the draft, in the library's place while it is open. */
 type DraftSidePanel = TopBarSidePanel & {
   onClose: () => void;
@@ -254,6 +345,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
   const findings = useDraftFindings(builder);
+  const leaveGuard = useLeaveGuard({
+    builderPath: programBuilderPath(view.client.clientId),
+    saving,
+  });
   const libraryPicks = useMemo(
     () =>
       new LibraryPicks({
@@ -268,6 +363,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const mealsButton = useRef<HTMLButtonElement>(null);
   const mealTitle = useRef<HTMLDivElement>(null);
   const justOpenedMealPanel = useRef<OpenMealPanel | null>(null);
+  const [arrival, setArrival] = useState<Arrival | null>(null);
   const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -286,13 +382,18 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const focusHeadingOnClose = useRef(false);
   const publishButton = useRef<HTMLButtonElement>(null);
   const draftActionsButton = useRef<HTMLButtonElement>(null);
-  const placeOpenedFromFinding = useRef(false);
+  const findingDestination = useRef<FocusTarget | null>(null);
+  const forgetArrival = useCallback(() => setArrival(null), []);
+  const lateDestination = useLateFocus({
+    placeHeading,
+    onMovedOn: forgetArrival,
+  });
+  const mealAwaitingList = useRef<MealSlot | null>(null);
+  const foodAllergensAwaitList = useRef(false);
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
     () =>
-      placeOpenedFromFinding.current
-        ? placeHeading.current
-        : publishButton.current,
+      findingDestination.current ? arriveAtFinding() : publishButton.current,
   );
   const discardReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
@@ -357,6 +458,20 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     mealTitle.current?.focus();
   }, [shownMealPanel]);
 
+  // A layout effect: the meal's drawer gives the focus while effects run,
+  // before a passive one would be listening.
+  useLayoutEffect(() => {
+    if (!arrival) return;
+    const settle = ({ target }: FocusEvent) => {
+      if (target !== arrivalTargetOf(arrival)) return;
+      bringIntoView(arrival, target as HTMLElement);
+      setArrival(null);
+    };
+    document.addEventListener("focusin", settle);
+
+    return () => document.removeEventListener("focusin", settle);
+  }, [arrival]);
+
   function openLibraryFor(target: LibraryTarget) {
     sidePanel.onClose();
     builder.closeMealPanel();
@@ -380,10 +495,15 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     setMealsOpen(!mealsShow);
   }
 
-  function openMealPanel(opened: OpenMealPanel) {
+  function closePanelsBesideTheWeek() {
     if (sidePanel.open) sidePanel.onClose();
     setMealsOpen(false);
     panel.close();
+  }
+
+  function openMealPanel(opened: OpenMealPanel) {
+    closePanelsBesideTheWeek();
+    setArrival(null);
     justOpenedMealPanel.current = opened;
     builder.openMealPanel(opened);
   }
@@ -436,16 +556,84 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   }
 
   function startPublishing() {
-    placeOpenedFromFinding.current = false;
+    findingDestination.current = null;
     setPublishing(true);
   }
 
-  function openFinding({ blockId, sessionId }: FindingTarget) {
-    placeOpenedFromFinding.current = true;
+  function openBlockOf({
+    blockId,
+    sessionId,
+  }: Extract<FindingTarget, { kind: "block" }>) {
     if (sessionId !== undefined) {
       setOpenSessions((current) => ({ ...current, [blockId]: sessionId }));
     }
     builder.openInStructure({ kind: "block", blockId });
+  }
+
+  // The meal's panel waits for the list to close and leaves the focus to it,
+  // unlike one she opens from the week.
+  function showMealOf(slot: MealSlot) {
+    builder.openInStructure(MEAL_PLAN);
+    closePanelsBesideTheWeek();
+    mealAwaitingList.current = slot;
+  }
+
+  function arriveAt(shown: Arrival) {
+    findingDestination.current = () => arrivalTargetOf(shown);
+    setArrival(shown);
+  }
+
+  function openFinding(target: FindingTarget) {
+    findingDestination.current = () => placeHeading.current;
+    lateDestination.current = null;
+    mealAwaitingList.current = null;
+    foodAllergensAwaitList.current = false;
+    setArrival(null);
+    switch (target.kind) {
+      case "block":
+        openBlockOf(target);
+        break;
+      case "meal":
+        showMealOf(target.slot);
+        findingDestination.current = () => mealTitle.current;
+        break;
+      case "day":
+        builder.openInStructure(MEAL_PLAN);
+        closePanelsBesideTheWeek();
+        builder.closeMealPanel();
+        arriveAt(target);
+        break;
+      case "meal-item":
+        showMealOf(target.slot);
+        arriveAt(target);
+        break;
+      case "client-allergens":
+        foodAllergensAwaitList.current = true;
+        break;
+    }
+  }
+
+  // Runs once the list has closed. A panel that opened sooner would sit on top
+  // of a list still leaving, as would the question about unsaved changes, and
+  // the page under a closing dialog is hidden from assistive technology until
+  // then.
+  function arriveAtFinding(): HTMLElement | null {
+    const slot = mealAwaitingList.current;
+    mealAwaitingList.current = null;
+    if (slot) flushSync(() => builder.openMealPanel({ kind: "meal", slot }));
+    if (foodAllergensAwaitList.current) {
+      foodAllergensAwaitList.current = false;
+      void leaveGuard.leaveFor({
+        to: coachClientFoodAllergensPath(view.client.clientId),
+        returnFocusTo: placeHeading,
+      });
+    }
+
+    const destination = findingDestination.current?.();
+    if (destination) return destination;
+    lateDestination.current = findingDestination.current;
+
+    return placeHeading.current;
   }
 
   function startAddingBlock() {
@@ -505,6 +693,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
               ...findings,
               blocks,
               onOpenFinding: openFinding,
+              arriveAtFinding,
               onRestore: builder.restoreStartedBlocks,
             }}
             railToggle={
@@ -589,6 +778,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             )}
             {shownMealPanel && (
               <MealPanel
+                arrival={arrival?.kind === "meal-item" ? arrival : null}
                 client={{
                   firstName: view.client.firstName,
                   allergens: view.clientAllergens,
@@ -644,10 +834,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             open={saving.state === "changed-elsewhere"}
             returnFocusTo={placeHeading}
           />
-          <LeaveWarning
-            builderPath={programBuilderPath(view.client.clientId)}
-            saving={saving}
-          />
+          <LeaveWarning {...leaveGuard.warning} />
         </div>
       </PlaceHeadingContext.Provider>
     </Sheet>

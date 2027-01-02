@@ -1,4 +1,4 @@
-import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
+import { cn } from "~/shared/design-system/lib";
 import {
   Button,
   Popover,
@@ -14,19 +14,21 @@ import type { Block } from "~/bounded-contexts/programs/training-programs/public
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import {
   DraftFindings,
+  worthALookText,
+  type FindingsClient,
   type FindingTarget,
   type ListedFindings,
-  type PlaceRepair,
 } from "./draft-findings";
 import { usePlaceHeading } from "./place-heading";
-import type { ClientGender } from "./publish-refusal-list";
 
 type DraftReviewProps = ListedFindings & {
   coachingEnded: boolean;
   blocks: readonly Block[];
-  gender: ClientGender;
-  placeRepair: PlaceRepair;
+  client: FindingsClient;
   onOpenFinding: (target: FindingTarget) => void;
+  /** Called once the list has closed on a chosen finding: shows what waited for that and returns what takes the focus. */
+  arriveAtFinding: () => HTMLElement | null;
+  onRestore: () => void;
 };
 
 type DraftCount = {
@@ -47,7 +49,7 @@ function draftCountOf({
   if (refusals.length === 0) {
     return {
       number: warnings.length,
-      name: `${counted(warnings.length, "thing")} worth a look`,
+      name: worthALookText(warnings),
       Icon: AlertTriangle,
       ink: "text-feedback-warning",
     };
@@ -65,7 +67,7 @@ function draftCountOf({
 }
 
 function DraftReviewCount(props: DraftReviewProps) {
-  const { coachingEnded, onOpenFinding, placeRepair } = props;
+  const { coachingEnded, onOpenFinding, arriveAtFinding, onRestore } = props;
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -82,20 +84,20 @@ function DraftReviewCount(props: DraftReviewProps) {
   // The list goes with the last thing it listed; focus then moves to the
   // place heading.
   function restore() {
-    flushSync(placeRepair.onRestore);
+    flushSync(onRestore);
     if (heading.current?.isConnected) heading.current.focus();
     else placeHeading.current?.focus();
   }
 
-  // Read once the list has closed, after the chosen place has rendered its
-  // heading; otherwise focus returns to the count.
+  // Runs once the list has closed, after the chosen place has rendered;
+  // otherwise focus returns to the count.
   function focusChosenPlace(event: Event) {
     if (!placeChosen.current) return;
     placeChosen.current = false;
-    const heading = placeHeading.current;
-    if (!heading?.isConnected) return;
+    const shown = arriveAtFinding();
+    if (!shown?.isConnected) return;
     event.preventDefault();
-    heading.focus();
+    shown.focus();
   }
 
   return (
@@ -120,7 +122,7 @@ function DraftReviewCount(props: DraftReviewProps) {
         sideOffset={8}
       >
         <h2
-          className={cn(WIDGET_TITLE_CLASS, "outline-none")}
+          className="text-lg font-semibold text-text-primary outline-none"
           id={headingId}
           ref={heading}
           tabIndex={-1}
@@ -129,9 +131,9 @@ function DraftReviewCount(props: DraftReviewProps) {
         </h2>
         <DraftFindings
           blocks={props.blocks}
-          gender={props.gender}
+          client={props.client}
           onOpen={openFinding}
-          placeRepair={{ ...placeRepair, onRestore: restore }}
+          onRestore={restore}
           refusals={props.refusals}
           restoreLayout="full-width"
           refusalsHeading={coachingEnded ? "Problems in the draft" : undefined}

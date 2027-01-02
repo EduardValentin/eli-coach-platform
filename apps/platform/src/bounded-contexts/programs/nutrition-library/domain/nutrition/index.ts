@@ -102,6 +102,7 @@ export {
   type OpenRecipePhotoResult,
 } from "./open-recipe-photo-use-case";
 export { type PickableFoods } from "./pickable-foods";
+export { ReadFoodAllergensUseCase } from "./read-food-allergens-use-case";
 export { Recipe, type RecipeSnapshot } from "./recipe";
 export {
   RecipeDraft,
