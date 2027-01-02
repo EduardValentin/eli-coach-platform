@@ -102,14 +102,16 @@ export function programReadingOf(
   };
 }
 
-/** The nutrition of the version in force on a day, or null when that version has none. */
+/** The version in force on a day with its nutrition, or null when that version has none. */
 export function nutritionOn(
   { nutritionByVersion, versionPublishDays }: ProgramReading,
   day: CalendarDay,
-): VersionNutrition | null {
-  const version = VersionOnDay.of(versionPublishDays, day);
+): VersionNutritionView | null {
+  const versionNumber = VersionOnDay.of(versionPublishDays, day);
+  if (versionNumber === null) return null;
+  const nutrition = nutritionByVersion.get(versionNumber);
 
-  return version === null ? null : (nutritionByVersion.get(version) ?? null);
+  return nutrition ? { versionNumber, nutrition } : null;
 }
 
 /** Whether the version she reads has nutrition; an older version's does not count. */

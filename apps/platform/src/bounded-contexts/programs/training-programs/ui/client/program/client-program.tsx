@@ -5,7 +5,10 @@ import { Link } from "react-router";
 
 import type { OwnProgramView } from "~/bounded-contexts/programs/training-programs/public/own-program";
 
-import { ownProgramDocumentPath } from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  ownProgramDocumentPath,
+  ownRecipePath,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
@@ -33,6 +36,9 @@ export function ClientProgram({ view }: ClientProgramProps) {
       archivedMark="hidden"
       planVoice="client"
       reading={programReadingOf(view, timeZone)}
+      recipeAddress={(recipe) =>
+        ownRecipePath({ ...recipe, week: selection.week })
+      }
       selection={selection}
       unwrittenDescription={unwrittenDescription}
       versions={

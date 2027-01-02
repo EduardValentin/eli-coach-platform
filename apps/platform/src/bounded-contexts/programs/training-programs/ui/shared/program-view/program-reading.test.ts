@@ -55,7 +55,7 @@ describe("the versions of a program reading", () => {
 });
 
 describe("the nutrition on a day", () => {
-  it("is the nutrition of the version in force that day", () => {
+  it("is the nutrition of the version in force that day, with its number", () => {
     // arrange
     const reading = readingWith([
       { versionNumber: 1, nutrition: FIRST_NUTRITION },
@@ -67,8 +67,14 @@ describe("the nutrition on a day", () => {
     const publishDay = nutritionOn(reading, CalendarDay.of(2027, 3, 10));
 
     // assert
-    expect(dayBefore).toBe(FIRST_NUTRITION);
-    expect(publishDay).toBe(SECOND_NUTRITION);
+    expect(dayBefore).toEqual({
+      versionNumber: 1,
+      nutrition: FIRST_NUTRITION,
+    });
+    expect(publishDay).toEqual({
+      versionNumber: 2,
+      nutrition: SECOND_NUTRITION,
+    });
   });
 
   it("is nothing when the version in force that day has none", () => {
