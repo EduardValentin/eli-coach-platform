@@ -1254,6 +1254,61 @@ describe("DailyTargetsCalculation.withWeight", () => {
     });
   });
 
+  it("keeps the saved female version when her record says male now", () => {
+    // arrange
+    const stored = storedAtTenBelow();
+    const calculation = calculationFor({ weightKg: 68.1, gender: "male" });
+
+    // act
+    const targets = calculation.withWeight(stored, 68.1);
+
+    // assert
+    expect(targets).toStrictEqual({
+      ...stored,
+      facts: { weightKg: 68.1, heightCm: 180, ageYears: 34 },
+      formulaVersion: "female",
+      restingRateKcal: 1475,
+      maintenanceKcal: 2286,
+      dailyCalories: 2057,
+    });
+  });
+
+  it("keeps the version chosen for her when she has since said her gender", () => {
+    // arrange
+    const undisclosed = calculationFor({ gender: "prefer_not_to_say" });
+    const stored = undisclosed.withFormulaVersion(
+      undisclosed.shown(undefined),
+      "male",
+    );
+
+    // act
+    const targets = calculationFor({ gender: "female" }).withWeight(
+      stored,
+      68.1,
+    );
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: "male",
+      restingRateKcal: 1641,
+    });
+  });
+
+  it("still follows her record on the next ordinary change after the suggestion is taken", () => {
+    // arrange
+    const calculation = calculationFor({ weightKg: 68.1, gender: "male" });
+    const taken = calculation.withWeight(storedAtTenBelow(), 68.1);
+
+    // act
+    const targets = calculation.withActivity(taken, "Active");
+
+    // assert
+    expect(targets).toMatchObject({
+      formulaVersion: "male",
+      restingRateKcal: 1641,
+    });
+  });
+
   it("keeps the copy of an own formula and works out the resting rate from it", () => {
     // arrange
     const calculation = calculationFor();
