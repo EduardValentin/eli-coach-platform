@@ -1,15 +1,13 @@
-import { SearchX } from "lucide-react";
-import { useId, useRef, type ReactNode, type RefObject } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useId, useRef, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 
 import { cn } from "~/shared/design-system/lib";
 import {
-  EmptyState,
   PortalBackLink,
   PortalPageHeader,
   PortalWidget,
 } from "~/shared/design-system/portal";
-import { buttonVariants, ItemVisual } from "~/shared/design-system/primitives";
+import { ItemVisual } from "~/shared/design-system/primitives";
 import { appUrl } from "~/shared/http/base-path";
 
 import { cookingMethodLabelOf } from "~/bounded-contexts/programs/nutrition-library/public/cooking-methods";
@@ -21,19 +19,15 @@ import type {
   OwnRecipe as OwnRecipeContent,
   OwnRecipeView,
 } from "~/bounded-contexts/programs/training-programs/public/own-recipe";
-import {
-  CLIENT_PROGRAM_PATH,
-  ownProgramNutritionPath,
-} from "~/bounded-contexts/programs/training-programs/public/paths";
+import { ownProgramNutritionPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { useArrivalFocus } from "~/bounded-contexts/programs/training-programs/ui/client/arrival-focus";
+import { ProgramItemNotFound } from "~/bounded-contexts/programs/training-programs/ui/client/program-item-not-found";
 import { ICON_TINT_CLASS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/icon-tint";
 import { NutritionTiles } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-tiles";
 import { weekIn } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 
 import { recipeMeta } from "./recipe-wording";
-
-type ArrivalHeading = RefObject<HTMLHeadingElement | null>;
 
 function RecipeCard({
   title,
@@ -116,34 +110,19 @@ function Method({ steps }: Pick<OwnRecipeContent, "steps">) {
   );
 }
 
-function RecipeNotFound({ heading }: { heading: ArrivalHeading }) {
-  return (
-    <div>
-      <PortalPageHeader title="Recipe" headingRef={heading} />
-      <EmptyState
-        icon={SearchX}
-        title="We couldn't find this recipe"
-        description="It may have changed since your program was shared. Your program always has the latest."
-        action={
-          <Link
-            to={CLIENT_PROGRAM_PATH}
-            className={buttonVariants({ size: "sm" })}
-          >
-            Go to your program
-          </Link>
-        }
-      />
-    </div>
-  );
-}
-
 export function OwnRecipe({ view }: { view: OwnRecipeView }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [searchParams] = useSearchParams();
   useArrivalFocus(heading);
 
   if (view.state === "not-found") {
-    return <RecipeNotFound heading={heading} />;
+    return (
+      <ProgramItemNotFound
+        pageTitle="Recipe"
+        message="We couldn't find this recipe"
+        heading={heading}
+      />
+    );
   }
 
   const { recipe } = view;
