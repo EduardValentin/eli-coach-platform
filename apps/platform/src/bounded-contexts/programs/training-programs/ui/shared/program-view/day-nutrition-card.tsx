@@ -226,14 +226,13 @@ export type RecipeRowContext = {
 
 /**
  * What a reader may do to a recipe she can open on this day: the control at
- * the row's end, a line under the row, and anything rendered once for the card.
+ * the row's end and a line under the row.
  * The control stands beside the recipe's link in one row element, and the
  * card's heading, which names its section, can be given focus.
  */
 export type RecipeActions = {
   controlOf(row: RecipeRowContext): ReactNode;
   problemOf(row: RecipeRowContext): ReactNode;
-  aside: ReactNode;
 };
 
 type DayNutritionCardProps = {
@@ -312,7 +311,6 @@ export function DayNutritionCard({
           No meals planned for this day.
         </p>
       )}
-      {recipeActions?.aside}
     </section>
   );
 }

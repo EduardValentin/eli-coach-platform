@@ -711,8 +711,10 @@ function programWithLunch({
   };
 }
 
-/** Version 2, published that Monday morning, whose lunch is Tomato soup alone. */
-function programWithNewVersion(): PublishedOwnProgram {
+/** Version 2, published that Monday morning, whose lunch is Tomato soup alone unless its nutrition is given. */
+function programWithNewVersion(
+  nutrition = everyDayLunchNutrition([SOUP]),
+): PublishedOwnProgram {
   const program = programWithLunch();
 
   return {
@@ -726,7 +728,7 @@ function programWithNewVersion(): PublishedOwnProgram {
       ...program.nutrition,
       {
         versionNumber: 2,
-        nutrition: everyDayLunchNutrition([SOUP]),
+        nutrition,
         swaps: [],
       },
     ],
@@ -1425,6 +1427,30 @@ describe("swapping a recipe on her Nutrition day", () => {
         ).toHaveFocus(),
       );
     });
+  });
+
+  it("keeps the chooser and its problem when the new version has only notes, and hands focus to the day's tab on closing", async () => {
+    // arrange
+    refuseSwaps("post", {
+      reason: "plan-changed",
+      leaving: programWithNewVersion(notesOnlyNutrition("Eat slowly.")),
+    });
+    const user = await renderServed(programWithLunch());
+    const dialog = await openChooser(user);
+
+    // act
+    await user.click(useButton(dialog));
+
+    // assert
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      PLAN_CHANGED,
+    );
+    expect(screen.queryByText("Chicken pilaf")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await chooserClosed();
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /^Monday 28/ })).toHaveFocus(),
+    );
   });
 
   describe("undoing a swap", () => {

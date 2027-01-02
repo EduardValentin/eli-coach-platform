@@ -496,7 +496,6 @@ describe("what a reader may do to a recipe", () => {
       <button type="button">{`Act on ${item.name}`}</button>
     ),
     problemOf: ({ item }) => <p role="alert">{`${item.name} went wrong`}</p>,
-    aside: <p>Said once for the day</p>,
   };
 
   it("stands at the end of the recipe's row, beside its link, with what went wrong under the row", () => {
@@ -594,14 +593,6 @@ describe("what a reader may do to a recipe", () => {
     expect(item).toMatchObject({ id: "pilaf", swappedFrom: null });
     expect(day.date.toIso()).toBe("2026-12-15");
     expect(versionNumber).toBe(1);
-  });
-
-  it("comes with what is rendered once for the day, inside its card", () => {
-    renderRecipes({ recipeActions: ACTIONS });
-
-    expect(
-      within(dayCard("Today's targets")).getAllByText("Said once for the day"),
-    ).toHaveLength(1);
   });
 
   it("makes the day's heading a place focus can be sent to", () => {

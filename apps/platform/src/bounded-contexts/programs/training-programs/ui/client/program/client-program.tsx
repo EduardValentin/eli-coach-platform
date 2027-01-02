@@ -33,36 +33,42 @@ export function ClientProgram({ view }: ClientProgramProps) {
   const timeZone = useCalendarDayTimeZone();
   const selection = useUrlWeekSelection();
   const reading = programReadingOf(view, timeZone);
-  const recipeActions = useRecipeSwapping({ reading, shown: selection });
+  const { recipeActions, chooserAndStatus } = useRecipeSwapping({
+    reading,
+    shown: selection,
+  });
 
   return (
-    <ProgramViewer
-      archivedMark="hidden"
-      planVoice="client"
-      reading={reading}
-      recipeActions={recipeActions}
-      recipeAddress={(recipe) =>
-        ownRecipePath({ ...recipe, week: selection.week })
-      }
-      selection={selection}
-      unwrittenDescription={unwrittenDescription}
-      versions={
-        <ProgramVersions
-          action={(version) => (
-            <Link
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-              to={ownProgramDocumentPath(version.number)}
-            >
-              <Download aria-hidden="true" />
-              Download PDF
-              <span className="sr-only">{`, version ${version.number}`}</span>
-            </Link>
-          )}
-          publishedNumber={view.plan.versionNumber}
-          states="hidden"
-          versions={view.versions.length > 1 ? view.versions : []}
-        />
-      }
-    />
+    <>
+      <ProgramViewer
+        archivedMark="hidden"
+        planVoice="client"
+        reading={reading}
+        recipeActions={recipeActions}
+        recipeAddress={(recipe) =>
+          ownRecipePath({ ...recipe, week: selection.week })
+        }
+        selection={selection}
+        unwrittenDescription={unwrittenDescription}
+        versions={
+          <ProgramVersions
+            action={(version) => (
+              <Link
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+                to={ownProgramDocumentPath(version.number)}
+              >
+                <Download aria-hidden="true" />
+                Download PDF
+                <span className="sr-only">{`, version ${version.number}`}</span>
+              </Link>
+            )}
+            publishedNumber={view.plan.versionNumber}
+            states="hidden"
+            versions={view.versions.length > 1 ? view.versions : []}
+          />
+        }
+      />
+      {chooserAndStatus}
+    </>
   );
 }

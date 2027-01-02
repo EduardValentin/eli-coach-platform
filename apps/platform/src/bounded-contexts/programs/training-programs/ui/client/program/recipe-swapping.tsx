@@ -17,6 +17,7 @@ import {
   useId,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
@@ -68,6 +69,7 @@ type RowPlace = {
   key: string;
   row: HTMLElement | null;
   dayHeading: HTMLElement | null;
+  dayTab: HTMLElement | null;
 };
 
 type Chooser = {
@@ -87,14 +89,19 @@ function rowKeyOf({ item, day }: RecipeRowContext): string {
   return `${day.date.toIso()}/${placedRecipeIdOf(item)}`;
 }
 
-/** The row's control, else its recipe link, else the heading of its day. */
+/** The row's control, else its recipe link, else the heading of its day, else the day's tab. */
 function focusTargetOf(
-  { key, row, dayHeading }: RowPlace,
+  { key, row, dayHeading, dayTab }: RowPlace,
   controls: ReadonlyMap<string, HTMLElement>,
 ): HTMLElement | null {
-  const link = row?.isConnected ? row.querySelector("a") : null;
+  const places = [
+    controls.get(key),
+    row?.querySelector("a"),
+    dayHeading,
+    dayTab,
+  ];
 
-  return controls.get(key) ?? link ?? dayHeading;
+  return places.find((place) => place?.isConnected) ?? null;
 }
 
 /** Says a status once focus is on the place it is about: a status changed behind an open dialog is not read out. */
@@ -106,15 +113,16 @@ function sayOnceFocused(place: HTMLElement | null, say: () => void) {
   }
 }
 
-function placeOf(key: string, control: HTMLElement): RowPlace {
-  const card = control.closest("[aria-labelledby]");
+function labelOf(region: Element | null): HTMLElement | null {
+  return document.getElementById(region?.getAttribute("aria-labelledby") ?? "");
+}
 
+function placeOf(key: string, control: HTMLElement): RowPlace {
   return {
     key,
     row: control.parentElement,
-    dayHeading: document.getElementById(
-      card?.getAttribute("aria-labelledby") ?? "",
-    ),
+    dayHeading: labelOf(control.closest("[aria-labelledby]")),
+    dayTab: labelOf(control.closest('[role="tabpanel"][aria-labelledby]')),
   };
 }
 
@@ -327,6 +335,12 @@ function shownChooserOf(
   };
 }
 
+type RecipeSwapping = {
+  recipeActions: RecipeActions;
+  /** The chooser and what is said about a swap, rendered outside the day so that no change of the day closes them. */
+  chooserAndStatus: ReactNode;
+};
+
 type RecipeSwappingOptions = {
   reading: ProgramReading;
   /** The week and day she has open; what went wrong under a row is forgotten when she opens another. */
@@ -337,7 +351,7 @@ type RecipeSwappingOptions = {
 export function useRecipeSwapping({
   reading,
   shown,
-}: RecipeSwappingOptions): RecipeActions {
+}: RecipeSwappingOptions): RecipeSwapping {
   const { announce, message } = useAnnouncement();
   const controls = useRef(new Map<string, HTMLElement>());
   const chooserReturnFocus = useRef<HTMLElement | null>(null);
@@ -452,7 +466,7 @@ export function useRecipeSwapping({
 
   const shownChooser = chooser && shownChooserOf(chooser, reading);
 
-  return {
+  const recipeActions: RecipeActions = {
     controlOf: (row) => {
       const { item, day } = row;
       if (day.date.compareTo(reading.today) < 0) return null;
@@ -481,7 +495,11 @@ export function useRecipeSwapping({
       undo?.line && undo.place.key === rowKeyOf(row) ? (
         <InlineProblem role="alert">{undo.line}</InlineProblem>
       ) : null,
-    aside: (
+  };
+
+  return {
+    recipeActions,
+    chooserAndStatus: (
       <>
         {chooser && shownChooser && (
           <RecipeSwapChooser
