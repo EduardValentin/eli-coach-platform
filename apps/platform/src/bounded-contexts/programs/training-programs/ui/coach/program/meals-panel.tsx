@@ -1,11 +1,5 @@
 import { Plus, X } from "lucide-react";
-import {
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-} from "react";
+import { useId, useRef } from "react";
 
 import { cn } from "~/shared/design-system/lib";
 import { Button } from "~/shared/design-system/primitives";
@@ -30,13 +24,9 @@ import {
   useAnnouncement,
   useEditorAnnouncer,
 } from "./editor-announcer";
-import {
-  MEAL_COLUMNS_CLASS,
-  MealRow,
-  mealRowControl,
-  type MealRowControl,
-} from "./meal-row";
+import { MEAL_COLUMNS_CLASS, MealRow } from "./meal-row";
 import { RemovalQuestion } from "./removal-question";
+import { useMealRows } from "./use-meal-rows";
 import { usePendingFocus } from "./use-pending-focus";
 
 export const MEALS_PANEL_TITLE = "Meals & times";
@@ -50,9 +40,6 @@ type MealsPanelProps = {
   presentation: SidePanelPresentation;
 };
 
-type RefusedTime = { mealId: string; time: string };
-type AskedRemoval = { mealId: string };
-
 function placeOf({ meals }: MealPlan, mealId: string): number {
   return meals.findIndex((meal) => meal.id === mealId);
 }
@@ -63,54 +50,43 @@ export function MealsPanel({
   onClose,
   presentation,
 }: MealsPanelProps) {
-  const [refusedTime, setRefusedTime] = useState<RefusedTime | null>(null);
-  const [askedRemoval, setAskedRemoval] = useState<AskedRemoval | null>(null);
   const announceOnPage = useEditorAnnouncer();
   const drawerAnnouncement = useAnnouncement();
   const focusLater = usePendingFocus();
   const headingId = useId();
   const title = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLUListElement>(null);
-  const returningToRemove = useRef(false);
   const { meals } = mealPlan;
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
-  const refusedTimeTakenBy =
-    refusedTime && MealPlanEditing.mealAt(mealPlan, refusedTime.time);
-  if (refusedTime && !refusedTimeTakenBy) setRefusedTime(null);
 
-  function controlOf(mealId: string, control: MealRowControl) {
-    return mealRowControl(rows.current, mealId, control);
+  function timeTaker(mealId: string, time: string): Meal | undefined {
+    const taker = MealPlanEditing.mealAt(mealPlan, time);
+
+    return taker?.id === mealId ? undefined : taker;
   }
 
-  // An open time list gives the focus back by itself once it has closed; taking it sooner lets the Enter that chose the time open the list again.
-  function followRetimed(mealId: string) {
-    const listIsClosed = document.activeElement === controlOf(mealId, "time");
-    focusLater(() => {
-      const time = controlOf(mealId, "time");
-      time?.scrollIntoView({ block: "nearest" });
-
-      return listIsClosed ? time : null;
-    });
-  }
-
-  function forgetRefusedTime(mealId: string) {
-    if (refusedTime?.mealId === mealId) setRefusedTime(null);
-  }
+  const mealRows = useMealRows({
+    rows,
+    title,
+    nameOf: (mealId) => meals.find((meal) => meal.id === mealId)?.name,
+    timeTaker,
+    onClose,
+  });
+  const { askedRemovalOf, controlOf } = mealRows;
 
   function retime(meal: Meal, time: string) {
-    const taker = MealPlanEditing.mealAt(mealPlan, time);
-    if (taker && taker.id !== meal.id) {
-      setRefusedTime({ mealId: meal.id, time });
+    if (timeTaker(meal.id, time)) {
+      mealRows.refuseTime(meal.id, time);
 
       return;
     }
-    forgetRefusedTime(meal.id);
+    mealRows.forgetRefusedTime(meal.id);
     const retimed = MealPlanEditing.retimed(mealPlan, meal.id, time);
     const place = placeOf(retimed, meal.id);
     onChange((current) => MealPlanEditing.retimed(current, meal.id, time));
-    followRetimed(meal.id);
+    mealRows.followRetimed(meal.id);
     if (place !== placeOf(mealPlan, meal.id)) {
       announce(
         `${meal.name} moved to ${time}, meal ${place + 1} of ${meals.length}`,
@@ -133,7 +109,7 @@ export function MealsPanel({
   function remove(meal: Meal) {
     const place = placeOf(mealPlan, meal.id);
     const neighbour = meals[place + 1] ?? meals[place - 1];
-    setAskedRemoval(null);
+    mealRows.dropQuestion();
     onChange((current) => MealPlanEditing.without(current, meal.id));
     focusLater(() =>
       controlOf(neighbour.id, meals.length > 2 ? "remove" : "name"),
@@ -142,79 +118,14 @@ export function MealsPanel({
   }
 
   function askOrRemove(meal: Meal) {
-    if (MealFilling.daysHolding(mealPlan, meal.id).length === 0) {
-      remove(meal);
-
-      return;
-    }
-    setAskedRemoval({ mealId: meal.id });
-    focusLater(() => {
-      controlOf(meal.id, "removalQuestion")?.scrollIntoView({
-        block: "nearest",
-      });
-
-      return controlOf(meal.id, "cancelRemoval");
-    });
-  }
-
-  function keepMeal({ mealId }: AskedRemoval) {
-    setAskedRemoval(null);
-    focusLater(() => {
-      returningToRemove.current = true;
-      const button = controlOf(mealId, "remove");
-      button?.focus();
-      returningToRemove.current = false;
-
-      return button;
-    });
-  }
-
-  // The button's hint opens on focus and would take the Escape meant for the drawer.
-  function keepHintClosedOnReturn(event: FocusEvent<HTMLButtonElement>) {
-    if (returningToRemove.current) event.preventDefault();
-  }
-
-  // A press on the drawer's backdrop closes it before the field loses focus, which is what saves a name.
-  function close() {
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && rows.current?.contains(focused)) {
-      focused.blur();
-    }
-    onClose();
-  }
-
-  function isHalfTypedName(field: EventTarget | null): boolean {
-    if (!(field instanceof HTMLInputElement)) return false;
-    const mealId = field.closest<HTMLElement>("[data-meal-id]")?.dataset.mealId;
-    const meal = meals.find((other) => other.id === mealId);
-
-    return meal !== undefined && field.value !== meal.name;
-  }
-
-  function keepDrawerOpenForUnfinishedWork(event: globalThis.KeyboardEvent) {
-    if (isHalfTypedName(event.target)) {
-      event.preventDefault();
-    } else if (askedRemoval) {
-      event.preventDefault();
-      keepMeal(askedRemoval);
-    }
-  }
-
-  // The drawer and an open time list answer Escape first and mark it handled.
-  function closeQuestionOnEscape(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    if (askedRemoval && !isHalfTypedName(event.target)) keepMeal(askedRemoval);
+    if (MealFilling.daysHolding(mealPlan, meal.id).length === 0) remove(meal);
+    else mealRows.askRemoval(meal.id);
   }
 
   return (
     <SidePanelFrame
+      {...mealRows.frame}
       headingId={headingId}
-      onClose={close}
-      onDrawerEscapeKeyDown={keepDrawerOpenForUnfinishedWork}
-      onDrawerOpenAutoFocus={(event) => {
-        event.preventDefault();
-        title.current?.focus();
-      }}
       presentation={presentation}
       width="wide"
     >
@@ -233,7 +144,7 @@ export function MealsPanel({
           <Button
             aria-label="Close"
             className="-mr-1"
-            onClick={close}
+            onClick={mealRows.close}
             size="icon-sm"
             variant="ghost"
           >
@@ -243,7 +154,7 @@ export function MealsPanel({
       </div>
       <div
         className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5"
-        onKeyDown={closeQuestionOnEscape}
+        onKeyDown={mealRows.onRowsKeyDown}
         role="presentation"
       >
         <div
@@ -258,11 +169,11 @@ export function MealsPanel({
             <li key={meal.id}>
               <MealRow
                 meal={meal}
-                onOpenTimes={() => forgetRefusedTime(meal.id)}
+                onOpenTimes={() => mealRows.forgetRefusedTime(meal.id)}
                 onRemove={
                   meals.length > 1 ? () => askOrRemove(meal) : undefined
                 }
-                onRemoveFocus={keepHintClosedOnReturn}
+                onRemoveFocus={mealRows.onRemoveFocus}
                 onRename={(name) =>
                   onChange((current) =>
                     MealPlanEditing.renamed(current, meal.id, name),
@@ -270,21 +181,17 @@ export function MealsPanel({
                 }
                 onRetime={(time) => retime(meal, time)}
                 removalQuestion={
-                  askedRemoval?.mealId === meal.id && (
+                  askedRemovalOf === meal.id && (
                     <RemovalQuestion
                       confirmLabel="Remove meal"
                       consequence={`The food it holds on ${counted(MealFilling.daysHolding(mealPlan, meal.id).length, "day")} is removed too.`}
-                      onCancel={() => keepMeal(askedRemoval)}
+                      onCancel={() => mealRows.keep(meal.id)}
                       onConfirm={() => remove(meal)}
                       question={`Remove ${meal.name}?`}
                     />
                   )
                 }
-                takenBy={
-                  refusedTime?.mealId === meal.id
-                    ? (refusedTimeTakenBy ?? undefined)
-                    : undefined
-                }
+                takenBy={mealRows.takenBy(meal.id)}
               />
             </li>
           ))}

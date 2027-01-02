@@ -1,12 +1,5 @@
 import { Plus } from "lucide-react";
-import {
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-  type RefObject,
-} from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 
 import { cn } from "~/shared/design-system/lib";
 import { Button } from "~/shared/design-system/primitives";
@@ -53,10 +46,11 @@ import {
   PlacedItemList,
 } from "./meal-panel";
 import { MealPicker } from "./meal-picker";
-import { MealRow, mealRowControl, type MealRowControl } from "./meal-row";
+import { MealRow } from "./meal-row";
 import { extrasTitle, type PhaseWeek } from "./phase-week";
 import { extrasShare } from "./placing";
 import { RemovalQuestion } from "./removal-question";
+import { useMealRows } from "./use-meal-rows";
 import { usePendingFocus } from "./use-pending-focus";
 
 const phaseExtras = new PhaseExtras({ newId: newBuilderId });
@@ -81,8 +75,6 @@ type ExtrasView =
   | { kind: "list" }
   | { kind: "picker"; extraId: string }
   | { kind: "alternatives"; itemId: string; list: AlternativesList };
-
-type RefusedTime = { extraId: string; time: string };
 
 type ExtrasSummaryProps = Pick<
   PhaseExtrasPanelProps,
@@ -132,33 +124,35 @@ export function PhaseExtrasPanel({
   onClose,
 }: PhaseExtrasPanelProps) {
   const [view, setView] = useState<ExtrasView>({ kind: "list" });
-  const [refusedTime, setRefusedTime] = useState<RefusedTime | null>(null);
-  const [askedRemovalOf, setAskedRemovalOf] = useState<string | null>(null);
   const announceOnPage = useEditorAnnouncer();
   const drawerAnnouncement = useAnnouncement();
   const focusLater = usePendingFocus();
   const headingId = useId();
   const list = useRef<HTMLUListElement>(null);
   const addExtraButton = useRef<HTMLButtonElement>(null);
-  const returningToRemove = useRef(false);
   const { phase } = phaseWeek;
   const extras = PhaseExtras.of(mealPlan, phase);
   const isDrawer = presentation === "drawer";
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
-  const refusedExtra = extras.find(({ id }) => id === refusedTime?.extraId);
-  const refusedTimeTakenBy =
-    refusedTime && refusedExtra
-      ? PhaseExtras.takenBy(mealPlan, refusedExtra, refusedTime.time)
-      : undefined;
-  if (refusedTime && !refusedTimeTakenBy) setRefusedTime(null);
 
-  function controlOf(extraId: string, control: MealRowControl) {
-    return mealRowControl(list.current, extraId, control);
+  function timeTaker(extraId: string, time: string): PhaseExtra | undefined {
+    const extra = extras.find(({ id }) => id === extraId);
+
+    return extra && PhaseExtras.takenBy(mealPlan, extra, time);
   }
 
+  const extraRows = useMealRows({
+    rows: list,
+    title: titleRef,
+    nameOf: (extraId) => extras.find(({ id }) => id === extraId)?.name,
+    timeTaker,
+    onClose,
+  });
+  const { askedRemovalOf, close, controlOf } = extraRows;
+
   function show(next: ExtrasView) {
-    setAskedRemovalOf(null);
+    extraRows.dropQuestion();
     setView(next);
     focusLater(() => titleRef.current);
   }
@@ -194,34 +188,19 @@ export function PhaseExtrasPanel({
     announce(`${added.name} added at ${added.time}`);
   }
 
-  function forgetRefusedTime(extraId: string) {
-    if (refusedTime?.extraId === extraId) setRefusedTime(null);
-  }
-
-  // An open time list gives the focus back by itself once it has closed; taking it sooner lets the Enter that chose the time open the list again.
-  function followRetimed(extraId: string) {
-    const listIsClosed = document.activeElement === controlOf(extraId, "time");
-    focusLater(() => {
-      const time = controlOf(extraId, "time");
-      time?.scrollIntoView({ block: "nearest" });
-
-      return listIsClosed ? time : null;
-    });
-  }
-
   function retime(extra: PhaseExtra, time: string) {
-    if (PhaseExtras.takenBy(mealPlan, extra, time)) {
-      setRefusedTime({ extraId: extra.id, time });
+    if (timeTaker(extra.id, time)) {
+      extraRows.refuseTime(extra.id, time);
 
       return;
     }
-    forgetRefusedTime(extra.id);
+    extraRows.forgetRefusedTime(extra.id);
     const order = PhaseExtras.of(
       PhaseExtras.retimed(mealPlan, extra.id, time),
       phase,
     ).findIndex(({ id }) => id === extra.id);
     onChange((current) => PhaseExtras.retimed(current, extra.id, time));
-    followRetimed(extra.id);
+    extraRows.followRetimed(extra.id);
     if (order !== extras.indexOf(extra)) {
       announce(
         `${extra.name} moved to ${time}, extra ${order + 1} of ${extras.length}`,
@@ -232,7 +211,7 @@ export function PhaseExtrasPanel({
   function remove(extra: PhaseExtra) {
     const order = extras.indexOf(extra);
     const neighbour = extras[order + 1] ?? extras[order - 1];
-    setAskedRemovalOf(null);
+    extraRows.dropQuestion();
     onChange((current) => PhaseExtras.without(current, extra.id));
     focusLater(() =>
       neighbour ? controlOf(neighbour.id, "name") : addExtraButton.current,
@@ -241,71 +220,8 @@ export function PhaseExtrasPanel({
   }
 
   function askOrRemove(extra: PhaseExtra) {
-    if (extra.items.length === 0) {
-      remove(extra);
-
-      return;
-    }
-    setAskedRemovalOf(extra.id);
-    focusLater(() => {
-      controlOf(extra.id, "removalQuestion")?.scrollIntoView({
-        block: "nearest",
-      });
-
-      return controlOf(extra.id, "cancelRemoval");
-    });
-  }
-
-  function keepExtra(extraId: string) {
-    setAskedRemovalOf(null);
-    focusLater(() => {
-      returningToRemove.current = true;
-      const button = controlOf(extraId, "remove");
-      button?.focus();
-      returningToRemove.current = false;
-
-      return button;
-    });
-  }
-
-  // The button's hint opens on focus and would take the Escape meant for the drawer.
-  function keepHintClosedOnReturn(event: FocusEvent<HTMLButtonElement>) {
-    if (returningToRemove.current) event.preventDefault();
-  }
-
-  // A press on the drawer's backdrop closes it before the field loses focus, which is what saves a name.
-  function close() {
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && list.current?.contains(focused)) {
-      focused.blur();
-    }
-    onClose();
-  }
-
-  function isHalfTypedName(field: EventTarget | null): boolean {
-    if (!(field instanceof HTMLInputElement)) return false;
-    const extraId =
-      field.closest<HTMLElement>("[data-meal-id]")?.dataset.mealId;
-    const extra = extras.find(({ id }) => id === extraId);
-
-    return extra !== undefined && field.value !== extra.name;
-  }
-
-  function keepDrawerOpenForUnfinishedWork(event: globalThis.KeyboardEvent) {
-    if (isHalfTypedName(event.target)) {
-      event.preventDefault();
-    } else if (askedRemovalOf) {
-      event.preventDefault();
-      keepExtra(askedRemovalOf);
-    }
-  }
-
-  // The drawer and an open time list answer Escape first and mark it handled.
-  function closeQuestionOnEscape(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    if (askedRemovalOf && !isHalfTypedName(event.target)) {
-      keepExtra(askedRemovalOf);
-    }
+    if (extra.items.length === 0) remove(extra);
+    else extraRows.askRemoval(extra.id);
   }
 
   function place(extra: PhaseExtra, item: PlacedItem) {
@@ -382,7 +298,7 @@ export function PhaseExtrasPanel({
         <div
           className={PANEL_BODY_CLASS}
           key="list"
-          onKeyDown={closeQuestionOnEscape}
+          onKeyDown={extraRows.onRowsKeyDown}
           role="presentation"
         >
           <ExtrasSummary
@@ -403,9 +319,9 @@ export function PhaseExtrasPanel({
                   <MealRow
                     kind="phaseExtra"
                     meal={extra}
-                    onOpenTimes={() => forgetRefusedTime(extra.id)}
+                    onOpenTimes={() => extraRows.forgetRefusedTime(extra.id)}
                     onRemove={() => askOrRemove(extra)}
-                    onRemoveFocus={keepHintClosedOnReturn}
+                    onRemoveFocus={extraRows.onRemoveFocus}
                     onRename={(name) =>
                       onChange((current) =>
                         PhaseExtras.renamed(current, extra.id, name),
@@ -417,17 +333,13 @@ export function PhaseExtrasPanel({
                         <RemovalQuestion
                           confirmLabel="Remove extra"
                           consequence="The food it holds is removed too."
-                          onCancel={() => keepExtra(extra.id)}
+                          onCancel={() => extraRows.keep(extra.id)}
                           onConfirm={() => remove(extra)}
                           question={`Remove ${extra.name}?`}
                         />
                       )
                     }
-                    takenBy={
-                      refusedTime?.extraId === extra.id
-                        ? refusedTimeTakenBy
-                        : undefined
-                    }
+                    takenBy={extraRows.takenBy(extra.id)}
                   />
                   <MealTiles macros={MealTotals.ofMeal(extra.items)} />
                   <dl className="mt-2 flex justify-between gap-3 border-b border-border-subtle py-3 text-sm text-text-primary">
@@ -501,13 +413,8 @@ export function PhaseExtrasPanel({
 
   return (
     <SidePanelFrame
+      {...extraRows.frame}
       headingId={headingId}
-      onClose={close}
-      onDrawerEscapeKeyDown={keepDrawerOpenForUnfinishedWork}
-      onDrawerOpenAutoFocus={(event) => {
-        event.preventDefault();
-        titleRef.current?.focus();
-      }}
       presentation={presentation}
       width="wide"
     >

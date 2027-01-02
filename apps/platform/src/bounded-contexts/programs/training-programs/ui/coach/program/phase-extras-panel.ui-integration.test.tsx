@@ -890,6 +890,20 @@ describe("removing an extra", () => {
     expect(cancelButton()).toHaveFocus();
   });
 
+  it("returns to Cancel when the same Remove is pressed again", async () => {
+    // arrange
+    const { user } = renderPanel();
+    await user.click(removeButton("Extra snack"));
+    await user.tab({ shift: true });
+    expect(cancelButton()).not.toHaveFocus();
+
+    // act
+    await user.click(removeButton("Extra snack"));
+
+    // assert
+    expect(cancelButton()).toHaveFocus();
+  });
+
   it("removes the extra once she confirms and moves on to the next one's name", async () => {
     // arrange
     const { saved, storedExtras, user } = renderPanel({
