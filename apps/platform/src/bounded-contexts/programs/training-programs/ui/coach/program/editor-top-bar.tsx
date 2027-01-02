@@ -66,6 +66,7 @@ type PublishAction = {
 type DraftReviewFindings = ListedFindings & {
   blocks: readonly Block[];
   onOpenFinding: (target: FindingTarget) => void;
+  arriveAtFinding: () => HTMLElement | null;
   onRestore: () => void;
 };
 
@@ -391,13 +392,11 @@ export function EditorTopBar({
         <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-4 sm:flex-wrap">
           <DraftReview
             blocks={review.blocks}
+            client={client}
             coachingEnded={coachingEnded}
-            gender={client.gender}
+            arriveAtFinding={review.arriveAtFinding}
             onOpenFinding={review.onOpenFinding}
-            placeRepair={{
-              firstName: client.firstName,
-              onRestore: review.onRestore,
-            }}
+            onRestore={review.onRestore}
             refusals={listedRefusals}
             warnings={review.warnings}
           />

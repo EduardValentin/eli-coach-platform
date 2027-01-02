@@ -88,6 +88,8 @@ function draftView(mealPlan?: MealPlan): DraftView {
       language: "en",
     },
     libraryExercises: [],
+    clientAllergens: { status: "not-asked" },
+    foodAllergens: {},
     nutritionLibrary: {
       foods: [],
       recipes: [],
@@ -115,7 +117,6 @@ function draftView(mealPlan?: MealPlan): DraftView {
       cycleLengthDays: null,
       today: "2026-11-22",
     },
-    clientAllergens: { status: "none" },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,

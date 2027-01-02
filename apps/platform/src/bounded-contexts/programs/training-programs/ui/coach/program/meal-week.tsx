@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, Copy, Plus } from "lucide-react";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -73,6 +74,11 @@ const SCROLLING_WEEK = {
   role: "region",
   tabIndex: 0,
 };
+
+/** The day's row header, which takes the focus when the day itself is what the coach is shown. */
+export function dayHeaderOf(day: Weekday): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-day-header="${day}"]`);
+}
 
 function useWiderThanCard(): {
   scrollArea: RefObject<HTMLDivElement | null>;
@@ -427,19 +433,30 @@ function DayRow({
   });
   const isCopied = copiedDay === day;
   const holdsFood = MealFilling.mealsHeldOn(mealPlan, day).length > 0;
+  const differenceId = useId();
 
   return (
-    <tr className={cn("h-22", { "bg-surface-brand-soft": isCopied })}>
+    <tr
+      className={cn("h-22 has-[th:focus]:bg-surface-brand-soft", {
+        "bg-surface-brand-soft": isCopied,
+      })}
+    >
       <th
+        aria-describedby={calorieDifference === null ? undefined : differenceId}
         className={cn(
           DAY_COLUMN_CLASS,
+          "focus:bg-surface-brand-soft",
           {
             "bg-surface-base": !isCopied,
             "bg-surface-brand-soft": isCopied,
           },
           lineClass,
         )}
+        data-day-header={day}
+        data-focus-inset
+        data-focus-ring
         scope="row"
+        tabIndex={-1}
       >
         <span aria-hidden="true">{weekdayAbbreviation(day)}</span>
         <span className="sr-only">{WEEKDAY_LABELS[day]}</span>
@@ -467,7 +484,7 @@ function DayRow({
         ),
       )}
       {calorieDifference !== null && (
-        <td className={lineClass}>
+        <td className={lineClass} id={differenceId}>
           <CalorieDifference
             difference={calorieDifference}
             finished={finished}

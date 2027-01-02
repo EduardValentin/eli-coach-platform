@@ -38,7 +38,7 @@ const FIRST_BLOCK = "Block 1 · Foundation";
 const SECOND_BLOCK = "Block 2 · Hypertrophy";
 /** Block 2's default moderate cardio falls on the Saturday after a session day, so every filled default draft carries this. */
 const HARD_DAYS_WARNING =
-  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
+  "Two hard days in a row without rest or easy cardio (Fri and Sat).";
 
 function mainLiftOf(session: string): string {
   const lift = FIRST_BLOCK_SESSIONS.find(({ name }) => name === session);

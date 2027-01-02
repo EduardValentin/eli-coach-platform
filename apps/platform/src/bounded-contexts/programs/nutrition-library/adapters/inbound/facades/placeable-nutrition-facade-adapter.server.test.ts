@@ -7,7 +7,9 @@ import {
   type ListPlaceableNutritionResult,
   type ListPlaceableNutritionUseCase,
   type NutritionOwnership,
+  type FoodsReference,
   type NutritionOwnershipQuestion,
+  type ReadFoodAllergensUseCase,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
@@ -106,6 +108,7 @@ type Collaborators = {
 function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
   const listedFor: string[] = [];
   const questions: NutritionOwnershipQuestion[] = [];
+  const allergensAskedOf: FoodsReference[] = [];
   let unitsOfWorkOpened = 0;
   let unitsOfWorkOpenWhenAsked = 0;
   const listPlaceableNutritionUseCase = {
@@ -124,6 +127,17 @@ function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
       return hers;
     },
   } as unknown as NutritionOwnership;
+  const readFoodAllergensUseCase = {
+    execute: async (reference: FoodsReference) => {
+      allergensAskedOf.push(reference);
+      unitsOfWorkOpenWhenAsked = unitsOfWorkOpened;
+
+      return [
+        { foodId: OATS_ID, allergens: ["gluten"] },
+        { foodId: ARCHIVED_MILK_ID, allergens: null },
+      ];
+    },
+  } as unknown as ReadFoodAllergensUseCase;
   const unitOfWork: UnitOfWork = async (work) => {
     unitsOfWorkOpened += 1;
 
@@ -134,10 +148,12 @@ function placeableNutritionFacadeAdapterOver({ listing, hers }: Collaborators) {
     placeableNutritionFacadeAdapter: new PlaceableNutritionFacadeAdapter({
       listPlaceableNutritionUseCase,
       nutritionOwnership,
+      readFoodAllergensUseCase,
       unitOfWork,
     }),
     listedFor,
     questions,
+    allergensAskedOf,
     unitsOfWorkOpened: () => unitsOfWorkOpened,
     unitsOfWorkOpenWhenAsked: () => unitsOfWorkOpenWhenAsked,
   };
@@ -275,6 +291,36 @@ describe("PlaceableNutritionFacadeAdapter", () => {
 
       // assert
       expect(unitsOfWorkOpened()).toBe(1);
+      expect(unitsOfWorkOpenWhenAsked()).toBe(1);
+    });
+  });
+
+  describe("allergensOfFoods", () => {
+    it("asks what the coach's foods hold as their owner, inside a unit of work", async () => {
+      // arrange
+      const {
+        placeableNutritionFacadeAdapter,
+        allergensAskedOf,
+        unitsOfWorkOpenWhenAsked,
+      } = placeableNutritionFacadeAdapterOver({ listing: NOTHING, hers: true });
+
+      // act
+      const allergens = await placeableNutritionFacadeAdapter.allergensOfFoods({
+        coachAccountId: COACH_ACCOUNT_ID,
+        foodIds: [OATS_ID, ARCHIVED_MILK_ID],
+      });
+
+      // assert
+      expect(allergens).toEqual([
+        { foodId: OATS_ID, allergens: ["gluten"] },
+        { foodId: ARCHIVED_MILK_ID, allergens: null },
+      ]);
+      expect(allergensAskedOf).toEqual([
+        {
+          ownerAccountId: COACH_ACCOUNT_ID,
+          foodIds: [OATS_ID, ARCHIVED_MILK_ID],
+        },
+      ]);
       expect(unitsOfWorkOpenWhenAsked()).toBe(1);
     });
   });

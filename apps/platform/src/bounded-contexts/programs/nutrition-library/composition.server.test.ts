@@ -252,6 +252,22 @@ describe("composeNutritionLibraryFacades", () => {
     expect(database.transaction).toHaveBeenCalledOnce();
   });
 
+  it("asks the foods table what the named foods hold inside a unit of work", async () => {
+    // arrange
+    const { database } = createHandles();
+    const { handles } = composeNutritionLibraryFacades({ database });
+
+    // act
+    const answer = handles.placeableNutritionFacade.allergensOfFoods({
+      coachAccountId: COACH.id,
+      foodIds: [FOOD_ID],
+    });
+
+    // assert
+    await expect(answer).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
   it("asks the foods table which of the placed foods are hers inside a unit of work before recording a version's usage", async () => {
     // arrange
     const { database } = createHandles();

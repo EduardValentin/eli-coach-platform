@@ -57,6 +57,36 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
     );
   }
 
+  programPublished({
+    clientId,
+    versionNumber,
+    warningCounts,
+  }: Parameters<ProgramIncidentsPort["programPublished"]>[0]) {
+    this.loggerPort.info("Program published.", {
+      clientId,
+      versionNumber,
+      eventCategory: "program_published",
+      warningCounts,
+    });
+  }
+
+  publicationWarningsNotCounted({
+    clientId,
+    versionNumber,
+    error,
+  }: Parameters<ProgramIncidentsPort["publicationWarningsNotCounted"]>[0]) {
+    this.loggerPort.error(
+      "A publication's warnings could not be counted; the publication stands.",
+      {
+        clientId,
+        versionNumber,
+        errorCategory: "program_publication_warning_count_failure",
+        errorClass: errorClassOf(error),
+        ...errorCodeOf(error),
+      },
+    );
+  }
+
   draftSaved({
     clientId,
     versionNumber,

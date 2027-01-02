@@ -20,6 +20,7 @@ import {
   type ReadProgramDraftUseCase,
   type ReadProgramPageUseCase,
   type ReadProgramSetupUseCase,
+  type ReportProgramPublicationUseCase,
   type SaveProgramDraftResult,
   type SaveProgramDraftUseCase,
   type SettlePaidCoachingUseCase,
@@ -229,6 +230,12 @@ const DRAFT_READING: ProgramDraftReading = {
   },
   libraryExercises: [WALKING],
   nutritionLibrary: NUTRITION_LIBRARY,
+  clientAllergens: {
+    status: "recorded",
+    known: ["sesame"],
+    inOwnWords: ["kiwi"],
+  },
+  foodAllergens: { "food-1": ["sesame"], "food-2": null },
   coachingFacts: {
     goal: "Build muscle",
     level: "intermediate",
@@ -248,7 +255,6 @@ const DRAFT_READING: ProgramDraftReading = {
     }),
   ],
   cycle: CYCLE,
-  clientAllergens: { status: "recorded", known: ["sesame"] },
   libraryEquipment: ["Dumbbells", "Bench"],
   publishOpensAt: WORK_START,
   now: NOW,
@@ -1136,6 +1142,12 @@ describe("CoachProgramController loadDraft", () => {
       },
       libraryExercises: [WALKING],
       nutritionLibrary: NUTRITION_LIBRARY,
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: ["kiwi"],
+      },
+      foodAllergens: { "food-1": ["sesame"], "food-2": null },
       clientProfile: {
         goal: "Build muscle",
         equipment: ["Dumbbells"],
@@ -1147,7 +1159,6 @@ describe("CoachProgramController loadDraft", () => {
       nutritionFacts: NUTRITION_FACTS,
       ownFormulas: [STRENGTH_CLIENTS],
       cycle: CYCLE,
-      clientAllergens: { status: "recorded", known: ["sesame"] },
       libraryEquipment: ["Dumbbells", "Bench"],
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
@@ -1563,6 +1574,7 @@ const PUBLISHED: PublishProgramResult = {
     versionNumber: 2,
     publishedAt: new Date("2026-12-04T12:00:00.000Z"),
   },
+  draft: { level: "intermediate", content: CONTENT },
 };
 
 const VERSION_ONE_PUBLISHED: PublishProgramResult = {
@@ -1608,6 +1620,57 @@ describe("CoachProgramController publish", () => {
     });
   });
 
+  it("reports the publication once, with the draft it published, only after the unit of work has resolved", async () => {
+    // arrange
+    const { coachProgramController, unitOfWork, reportProgramPublication } =
+      createController();
+    unitOfWork.mockImplementation(async (work) => {
+      const result = await work();
+
+      expect(reportProgramPublication).not.toHaveBeenCalled();
+
+      return result;
+    });
+
+    // act
+    await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(reportProgramPublication).toHaveBeenCalledOnce();
+    expect(reportProgramPublication).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH.id,
+      versionNumber: 2,
+      level: "intermediate",
+      content: CONTENT,
+    });
+  });
+
+  it("reports nothing when the publication could not be committed", async () => {
+    // arrange
+    const failure = new Error("commit failed");
+    const { coachProgramController, unitOfWork, reportProgramPublication } =
+      createController();
+    unitOfWork.mockImplementation(async (work) => {
+      await work();
+
+      throw failure;
+    });
+
+    // act
+    const publishing = coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    await expect(publishing).rejects.toBe(failure);
+    expect(reportProgramPublication).not.toHaveBeenCalled();
+  });
+
   it("announces only once the unit of work has resolved with the publication", async () => {
     // arrange
     const { coachProgramController, unitOfWork, announceProgramPublication } =
@@ -1641,20 +1704,27 @@ describe("CoachProgramController publish", () => {
     { status: "changed-elsewhere" },
     { status: "unknown-client" },
     { status: "invalid-time-zone" },
-  ])("announces nothing for a publish answered $status", async (publish) => {
-    // arrange
-    const { coachProgramController, announceProgramPublication } =
-      createController({ publish });
+  ])(
+    "reports and announces nothing for a publish answered $status",
+    async (publish) => {
+      // arrange
+      const {
+        coachProgramController,
+        reportProgramPublication,
+        announceProgramPublication,
+      } = createController({ publish });
 
-    // act
-    await coachProgramController.publish(
-      publishArgs(PUBLISH_REQUEST),
-      CLIENT_ID,
-    );
+      // act
+      await coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST),
+        CLIENT_ID,
+      );
 
-    // assert
-    expect(announceProgramPublication).not.toHaveBeenCalled();
-  });
+      // assert
+      expect(reportProgramPublication).not.toHaveBeenCalled();
+      expect(announceProgramPublication).not.toHaveBeenCalled();
+    },
+  );
 
   it("settles her renewal once, after the unit of work has resolved with version 1 published and before the announcement, and answers as before", async () => {
     // arrange
@@ -2050,6 +2120,7 @@ function createController(
   const programStartFailed = vi.fn();
   const draftSaved = vi.fn();
   const draftSaveRefused = vi.fn();
+  const reportProgramPublication = vi.fn().mockResolvedValue(undefined);
   const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);
   const announceProgramPublication = vi.fn().mockResolvedValue(undefined);
   const coachProgramController = new CoachProgramController({
@@ -2077,6 +2148,9 @@ function createController(
     publishProgramUseCase: {
       execute: publishProgram,
     } as unknown as PublishProgramUseCase,
+    reportProgramPublicationUseCase: {
+      execute: reportProgramPublication,
+    } as unknown as ReportProgramPublicationUseCase,
     discardProgramDraftUseCase: {
       execute: discardProgramDraft,
     } as unknown as DiscardProgramDraftUseCase,
@@ -2095,6 +2169,8 @@ function createController(
       paidCoachingNotSettled: vi.fn(),
       programPublicationEmailFailed: vi.fn(),
       programPublicationBellFailed: vi.fn(),
+      programPublished: vi.fn(),
+      publicationWarningsNotCounted: vi.fn(),
       draftSaved,
       draftSaveRefused,
       ownFormulaSaved: vi.fn(),
@@ -2117,6 +2193,7 @@ function createController(
     saveProgramDraft,
     publishProgram,
     discardProgramDraft,
+    reportProgramPublication,
     settlePaidCoaching,
     unitOfWork,
     programStartFailed,

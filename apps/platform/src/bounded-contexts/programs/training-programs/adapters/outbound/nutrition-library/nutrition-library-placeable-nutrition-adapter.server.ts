@@ -7,7 +7,10 @@ import type { PlaceableNutritionFacade } from "~/bounded-contexts/programs/nutri
 
 export class NutritionLibraryPlaceableNutritionAdapter implements PlaceableNutritionPort {
   constructor(
-    private readonly placeableNutritionFacade: PlaceableNutritionFacade,
+    private readonly placeableNutritionFacade: Pick<
+      PlaceableNutritionFacade,
+      "listPlaceable" | "ownsAll"
+    >,
   ) {}
 
   listFor(coachAccountId: string): Promise<PlaceableNutrition> {

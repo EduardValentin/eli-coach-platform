@@ -30,6 +30,7 @@ const DINNER_TAG = { id: "tag-dinner", label: "Dinner" };
 const SESAME_ALLERGY: ClientAllergens = {
   status: "recorded",
   known: ["sesame"],
+  inOwnWords: [],
 };
 
 type Ingredient = { name: string; allergens: string[] | null };

@@ -118,6 +118,10 @@ export {
 export { type ClientTimeZonePort } from "./client-time-zone-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
 export {
+  type FoodAllergensPort,
+  type FoodAllergensQuestion,
+} from "./food-allergens-port";
+export {
   type ExerciseUsagePort,
   type VersionExerciseUsage,
 } from "./exercise-usage-port";
@@ -167,6 +171,13 @@ export { LONGEST_MEAL_NAME, MEAL_TIMES } from "./meal-rules";
 export { MOST_EXTRAS_IN_A_PHASE, PhaseExtras } from "./phase-extras";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
 export { MealTotals, type Macros } from "./meal-totals";
+export {
+  NutritionWarnings,
+  type AllergenKey,
+  type FoodAllergens,
+  type NutritionWarning,
+  type PlacedFoodPlace,
+} from "./nutrition-warnings";
 export {
   type NutritionUsagePort,
   type VersionNutritionUsage,
@@ -284,6 +295,7 @@ export {
   type ProgramPublishRefusal,
   type PublishProgramResult,
 } from "./publish-program-use-case";
+export { ReportProgramPublicationUseCase } from "./report-program-publication-use-case";
 export {
   blockTexts,
   GUIDE_TEXT_KEYS,

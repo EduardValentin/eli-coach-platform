@@ -2,12 +2,13 @@ import {
   CLIENT_LEVELS,
   type Block,
   type BlockSetup,
-  type ClientAllergens,
   PROGRAM_LANGUAGES,
+  type ClientAllergens,
   type ClientGender,
   type ClientLevel,
   type DraftCycle,
   type DraftNutritionFacts,
+  type FoodAllergens,
   type GuideTexts,
   type Equipment,
   type LibraryExercise,
@@ -89,11 +90,12 @@ export type ProgramDraftView =
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
       nutritionLibrary: PlaceableNutrition;
+      clientAllergens: ClientAllergens;
+      foodAllergens: FoodAllergens;
       clientProfile: ProgramDraftClientProfile | null;
       nutritionFacts: DraftNutritionFacts;
       ownFormulas: OwnFormulaView[];
       cycle: DraftCycle;
-      clientAllergens: ClientAllergens;
       libraryEquipment: Equipment[];
       now: string;
       publishOpensAt: string | null;

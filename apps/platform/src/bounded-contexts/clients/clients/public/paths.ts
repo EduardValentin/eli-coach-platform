@@ -33,6 +33,12 @@ export function coachClientProfilePath(clientId: string): string {
   return `${coachClientPath(clientId)}/${PROFILE_SEGMENT}`;
 }
 
+export const FOOD_ALLERGENS_FRAGMENT = "food-allergens";
+
+export function coachClientFoodAllergensPath(clientId: string): string {
+  return `${coachClientProfilePath(clientId)}#${FOOD_ALLERGENS_FRAGMENT}`;
+}
+
 export const CLIENTS_API_PATHS = {
   clients: "/api/clients",
   invitationResends: "/api/clients/invitation-resends",
