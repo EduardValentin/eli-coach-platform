@@ -1,7 +1,4 @@
-import type { Nutrition } from "./program-content";
-
-/** Measurement entries are never edited or deleted, so a weight and its date name one entry. */
-export type DismissedWeight = { weightKg: number; recordedAt: string };
+import type { DismissedWeight, Nutrition } from "./program-content";
 
 export type NewWeight = {
   weightKg: number;

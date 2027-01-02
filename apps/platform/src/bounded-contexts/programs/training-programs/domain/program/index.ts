@@ -261,6 +261,7 @@ export {
   type CardioSegment,
   type CardioSession,
   type CoolDownItem,
+  type DismissedWeight,
   type ExerciseRow,
   type ProgramContent,
   type RoundsItem,
@@ -440,11 +441,7 @@ export {
   type DayRefit,
   type MealRefit,
 } from "./week-refit";
-export {
-  WeightSuggestion,
-  type DismissedWeight,
-  type NewWeight,
-} from "./weight-suggestion";
+export { WeightSuggestion, type NewWeight } from "./weight-suggestion";
 export { WeightSteps } from "./weight-steps";
 export {
   type VersionOfProgram,

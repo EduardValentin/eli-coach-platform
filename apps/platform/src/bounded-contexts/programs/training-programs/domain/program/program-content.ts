@@ -13,7 +13,6 @@ import {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
-import type { DismissedWeight } from "./weight-suggestion";
 
 export const SINGLE_UNIT_SLOTS: readonly Slot[] = ["A", "B"];
 export const MAX_SUBSTITUTIONS = 2;
@@ -137,6 +136,9 @@ export type Block = {
   dailySteps: number;
   missedDayNote: string;
 };
+
+/** Measurement entries are never edited or deleted, so a weight and its date name one entry. */
+export type DismissedWeight = { weightKg: number; recordedAt: string };
 
 export type Nutrition = {
   dailyTargets?: DailyTargets;
