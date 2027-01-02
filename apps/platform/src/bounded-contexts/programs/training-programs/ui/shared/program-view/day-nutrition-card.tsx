@@ -3,12 +3,11 @@ import { useId } from "react";
 import { Link } from "react-router";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
-import { ItemVisual, ValueTile } from "~/shared/design-system/primitives";
+import { ItemVisual } from "~/shared/design-system/primitives";
 
 import {
   foodGlyphOf,
   foodTintOf,
-  MACRO_TILE_TONE,
   recipeGlyphOf,
   recipeTintOf,
 } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -25,10 +24,10 @@ import type { VersionNutritionView } from "~/bounded-contexts/programs/training-
 import { CyclePhaseDot } from "./cycle-phase-dot";
 import { DAY_CARD_CLASS, DAY_TITLE_CLASS, QUIET_INK_CLASS } from "./day-layout";
 import { ICON_TINT_CLASS } from "./icon-tint";
+import { NutritionTiles } from "./nutrition-tiles";
 import {
   CYCLE_PHASE_LABELS,
   formatCalories,
-  gramsText,
   itemDetail,
   mealsHeading,
   targetsHeading,
@@ -49,30 +48,18 @@ function PhaseName({ phase }: { phase: CyclePhase }) {
   );
 }
 
-function TargetTiles({ targets }: { targets: DayTargets }) {
+function TargetTiles({
+  targets: { calories, protein, carbs, fat },
+}: {
+  targets: DayTargets;
+}) {
   return (
-    <dl className="mt-3 grid grid-cols-4 gap-2">
-      <ValueTile
-        label="kcal"
-        tone="quiet"
-        value={formatCalories(targets.calories)}
+    <div className="mt-3">
+      <NutritionTiles
+        kcalTone="quiet"
+        macros={{ kcal: calories, protein, carb: carbs, fat }}
       />
-      <ValueTile
-        label="P"
-        tone={MACRO_TILE_TONE.protein}
-        value={gramsText(targets.protein)}
-      />
-      <ValueTile
-        label="C"
-        tone={MACRO_TILE_TONE.carb}
-        value={gramsText(targets.carbs)}
-      />
-      <ValueTile
-        label="F"
-        tone={MACRO_TILE_TONE.fat}
-        value={gramsText(targets.fat)}
-      />
-    </dl>
+    </div>
   );
 }
 

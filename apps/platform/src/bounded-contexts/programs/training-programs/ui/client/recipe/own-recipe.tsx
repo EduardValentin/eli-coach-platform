@@ -9,16 +9,11 @@ import {
   PortalPageHeader,
   PortalWidget,
 } from "~/shared/design-system/portal";
-import {
-  buttonVariants,
-  ItemVisual,
-  ValueTile,
-} from "~/shared/design-system/primitives";
+import { buttonVariants, ItemVisual } from "~/shared/design-system/primitives";
 import { appUrl } from "~/shared/http/base-path";
 
 import { cookingMethodLabelOf } from "~/bounded-contexts/programs/nutrition-library/public/cooking-methods";
 import {
-  MACRO_TILE_TONE,
   recipeGlyphOf,
   recipeTintOf,
 } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -33,10 +28,7 @@ import {
 
 import { useArrivalFocus } from "~/bounded-contexts/programs/training-programs/ui/client/arrival-focus";
 import { ICON_TINT_CLASS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/icon-tint";
-import {
-  formatCalories,
-  gramsText,
-} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
+import { NutritionTiles } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-tiles";
 import { weekIn } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 
 import { recipeMeta } from "./recipe-wording";
@@ -80,29 +72,6 @@ function RecipeVisual({
         }
       />
     </div>
-  );
-}
-
-function MacroTiles({ macros }: Pick<OwnRecipeContent, "macros">) {
-  return (
-    <dl className="grid grid-cols-4 gap-2">
-      <ValueTile label="kcal" tone="base" value={formatCalories(macros.kcal)} />
-      <ValueTile
-        label="P"
-        tone={MACRO_TILE_TONE.protein}
-        value={gramsText(macros.protein)}
-      />
-      <ValueTile
-        label="C"
-        tone={MACRO_TILE_TONE.carb}
-        value={gramsText(macros.carb)}
-      />
-      <ValueTile
-        label="F"
-        tone={MACRO_TILE_TONE.fat}
-        value={gramsText(macros.fat)}
-      />
-    </dl>
   );
 }
 
@@ -206,7 +175,7 @@ export function OwnRecipe({ view }: { view: OwnRecipeView }) {
           "max-w-reading": !hasMethod,
         })}
       >
-        <MacroTiles macros={recipe.macros} />
+        <NutritionTiles kcalTone="base" macros={recipe.macros} />
         <div
           className={cn("grid grid-cols-1 items-start gap-4 lg:gap-6", {
             "lg:grid-cols-2": hasMethod,
