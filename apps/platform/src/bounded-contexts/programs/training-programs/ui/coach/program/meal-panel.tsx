@@ -70,13 +70,14 @@ import { useEditorAnnouncer } from "./editor-announcer";
 import { ingredientLabel } from "./ingredient-label";
 import { MealAlternatives } from "./meal-alternatives";
 import { MealPicker } from "./meal-picker";
+import { remainingShare } from "./placing";
 import {
   GRAMS_PROBLEM,
   parseGrams,
   parseServings,
   SERVINGS_PROBLEM,
 } from "./row-fields";
-import { usePendingFocus } from "./use-pending-focus";
+import { usePendingFocus, type FocusTarget } from "./use-pending-focus";
 
 /** A food placed in a meal: on its own, or as the ingredient at a position in its recipe. */
 type PlacedFoodInMeal = {
@@ -84,7 +85,7 @@ type PlacedFoodInMeal = {
   itemId: string;
   ingredientPosition: number | null;
 };
-const PANEL_BODY_CLASS = "min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5";
+export const PANEL_BODY_CLASS = "min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5";
 
 type MealPanelProps = {
   open: OpenMealPanel;
@@ -138,7 +139,7 @@ function isIn(arrival: PlacedFoodInMeal | null, slot: MealSlot): boolean {
   return arrival?.slot.day === slot.day && arrival.slot.mealId === slot.mealId;
 }
 
-function MealTiles({ macros }: { macros: Macros }) {
+export function MealTiles({ macros }: { macros: Macros }) {
   return (
     <dl className="mt-4 grid grid-cols-4 gap-2">
       <ValueTile
@@ -620,6 +621,77 @@ function FoodInMeal({ food, onGrams, onRemove }: FoodInMealProps) {
   );
 }
 
+type PlacedItemListProps = {
+  placed: readonly PlacedItem[];
+  label: string;
+  className: string;
+  onChange: MealPanelProps["onChange"];
+  onOpenAlternatives: (itemId: string, list: AlternativesList) => void;
+  /** Takes the focus when the last item of the list is removed. */
+  focusAfterLast: FocusTarget;
+  announce: Announce;
+};
+
+export function PlacedItemList({
+  placed,
+  label,
+  className,
+  onChange,
+  onOpenAlternatives,
+  focusAfterLast,
+  announce,
+}: PlacedItemListProps) {
+  const focusLater = usePendingFocus();
+  const items = useRef<HTMLUListElement>(null);
+
+  function remove(item: PlacedItem) {
+    const next = placed[placed.indexOf(item) + 1];
+    onChange((current) => MealFilling.withoutItem(current, item.id));
+    focusLater(() =>
+      next
+        ? items.current?.querySelector<HTMLElement>(
+            `[data-item-id="${next.id}"] button`,
+          )
+        : focusAfterLast(),
+    );
+    announce(`${item.name} removed`);
+  }
+
+  if (placed.length === 0) return null;
+
+  return (
+    <ul aria-label={label} className={className} ref={items}>
+      {placed.map((item) => (
+        <li
+          className="-m-2 rounded-field p-2 has-[[data-item-name]:focus]:bg-surface-brand-soft"
+          data-item-id={item.id}
+          key={item.id}
+        >
+          {item.kind === "recipe" ? (
+            <RecipeInMeal
+              announce={announce}
+              onChange={onChange}
+              onOpenAlternatives={(list) => onOpenAlternatives(item.id, list)}
+              onRemove={() => remove(item)}
+              recipe={item}
+            />
+          ) : (
+            <FoodInMeal
+              food={item}
+              onGrams={(grams) =>
+                onChange((current) =>
+                  MealFilling.withFoodGrams(current, item.id, grams),
+                )
+              }
+              onRemove={() => remove(item)}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type MealContentProps = {
   placed: readonly PlacedItem[];
   time: string;
@@ -639,22 +711,7 @@ function MealContent({
   onCopy,
   announce,
 }: MealContentProps) {
-  const focusLater = usePendingFocus();
-  const items = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-
-  function remove(item: PlacedItem) {
-    const next = placed[placed.indexOf(item) + 1];
-    onChange((current) => MealFilling.withoutItem(current, item.id));
-    focusLater(() =>
-      next
-        ? items.current?.querySelector<HTMLElement>(
-            `[data-item-id="${next.id}"] button`,
-          )
-        : addButton.current,
-    );
-    announce(`${item.name} removed`);
-  }
 
   return (
     <>
@@ -673,43 +730,15 @@ function MealContent({
         )}
       </div>
       <MealTiles macros={MealTotals.ofMeal(placed)} />
-      {placed.length > 0 && (
-        <ul
-          aria-label="Recipes and foods"
-          className="mt-6 grid gap-6"
-          ref={items}
-        >
-          {placed.map((item) => (
-            <li
-              className="-m-2 rounded-field p-2 has-[[data-item-name]:focus]:bg-surface-brand-soft"
-              data-item-id={item.id}
-              key={item.id}
-            >
-              {item.kind === "recipe" ? (
-                <RecipeInMeal
-                  announce={announce}
-                  onChange={onChange}
-                  onOpenAlternatives={(list) =>
-                    onOpenAlternatives(item.id, list)
-                  }
-                  onRemove={() => remove(item)}
-                  recipe={item}
-                />
-              ) : (
-                <FoodInMeal
-                  food={item}
-                  onGrams={(grams) =>
-                    onChange((current) =>
-                      MealFilling.withFoodGrams(current, item.id, grams),
-                    )
-                  }
-                  onRemove={() => remove(item)}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <PlacedItemList
+        announce={announce}
+        className="mt-6 grid gap-6"
+        focusAfterLast={() => addButton.current}
+        label="Recipes and foods"
+        onChange={onChange}
+        onOpenAlternatives={onOpenAlternatives}
+        placed={placed}
+      />
       <div className="mt-6">
         {placed.length < MOST_ITEMS_IN_A_MEAL ? (
           <Button onClick={onAdd} ref={addButton} size="sm" width="full">
@@ -734,7 +763,7 @@ type PanelHeaderProps = {
   onClose: () => void;
 };
 
-function PanelHeader({
+export function PanelHeader({
   title,
   titleRef,
   headingId,
@@ -867,15 +896,18 @@ function OpenedMeal({
       <div className={PANEL_BODY_CLASS} key={picking ? "picker" : "meal"}>
         {picking ? (
           <MealPicker
-            dailyTargets={dailyTargets}
-            meal={meal}
-            mealPlan={mealPlan}
-            nutritionLibrary={nutritionLibrary}
-            onBack={
-              placed.length > 0 ? () => show({ kind: "meal" }) : undefined
+            back={
+              placed.length > 0
+                ? {
+                    label: "Back to meal",
+                    onBack: () => show({ kind: "meal" }),
+                  }
+                : undefined
             }
+            mealName={meal.name}
+            nutritionLibrary={nutritionLibrary}
             onPlace={place}
-            slot={slot}
+            share={remainingShare(mealPlan, slot.day, dailyTargets)}
           />
         ) : (
           <MealContent

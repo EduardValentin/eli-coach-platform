@@ -1,6 +1,7 @@
 import { Minus } from "lucide-react";
 import { useId, type FocusEvent, type ReactNode } from "react";
 
+import { cn } from "~/shared/design-system/lib";
 import {
   IconActionButton,
   InlineProblem,
@@ -20,7 +21,39 @@ export const MEAL_COLUMNS_CLASS =
 
 const TIME_OPTIONS = MEAL_TIMES.map((time) => ({ value: time, label: time }));
 
+const CONTROL_SELECTORS = {
+  name: "input",
+  time: '[role="combobox"]',
+  remove: 'button:not([role="combobox"])',
+  removalQuestion: '[role="group"]',
+  cancelRemoval: "[data-cancel-removal]",
+};
+
+export type MealRowControl = keyof typeof CONTROL_SELECTORS;
+
+/** A control of one meal's row, among the rows inside `rows`. */
+export function mealRowControl(
+  rows: HTMLElement | null,
+  mealId: string,
+  control: MealRowControl,
+): HTMLElement | null {
+  return (
+    rows?.querySelector<HTMLElement>(
+      `[data-meal-id="${mealId}"] ${CONTROL_SELECTORS[control]}`,
+    ) ?? null
+  );
+}
+
+/** A phase extra is named and timed like a meal; its name is also the heading of what it holds. */
+type RowKind = "meal" | "phaseExtra";
+
+const NAMELESS_PROBLEM: Record<RowKind, string> = {
+  meal: "Give this meal a name.",
+  phaseExtra: "Give this extra a name.",
+};
+
 type MealRowProps = {
+  kind?: RowKind;
   meal: Meal;
   /** The meal that has the time she last chose for this one. */
   takenBy: Meal | undefined;
@@ -40,13 +73,8 @@ function parseMealName(text: string): string | null {
   return name !== "" && name.length <= LONGEST_MEAL_NAME ? name : null;
 }
 
-function nameProblem(refusedText: string): string {
-  return refusedText.trim() === ""
-    ? "Give this meal a name."
-    : `Use ${LONGEST_MEAL_NAME} characters at most.`;
-}
-
 export function MealRow({
+  kind = "meal",
   meal,
   takenBy,
   onRename,
@@ -62,15 +90,18 @@ export function MealRow({
     value: meal.name,
     format: (value) => value,
     parse: parseMealName,
-    problem: nameProblem,
+    problem: (refusedText) =>
+      refusedText.trim() === ""
+        ? NAMELESS_PROBLEM[kind]
+        : `Use ${LONGEST_MEAL_NAME} characters at most.`,
     problemRole: "alert",
     commitOn: "blur",
     onCommit: onRename,
-    className: "text-ellipsis",
+    className: cn("text-ellipsis", { "font-semibold": kind === "phaseExtra" }),
   });
 
   return (
-    <li className={MEAL_COLUMNS_CLASS} data-meal-id={meal.id}>
+    <div className={MEAL_COLUMNS_CLASS} data-meal-id={meal.id}>
       {name.field}
       <OptionSelect
         describedBy={takenBy && timeProblemId}
@@ -111,6 +142,6 @@ export function MealRow({
       {removalQuestion && (
         <div className="col-span-3 mt-3">{removalQuestion}</div>
       )}
-    </li>
+    </div>
   );
 }

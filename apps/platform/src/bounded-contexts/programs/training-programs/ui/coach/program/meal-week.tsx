@@ -19,6 +19,7 @@ import {
   DailyTargetsCalculation,
   MealFilling,
   MealTotals,
+  PhaseExtras,
   WEEKDAY_LABELS,
   WEEKDAYS,
   weekdayAbbreviation,
@@ -27,17 +28,21 @@ import {
   type Meal,
   type MealPlan,
   type MealSlot,
+  type PhaseExtra,
+  type PlacedItem,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { formatCalories } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
 
 import { CopyWording } from "./copy-wording";
 import { readDay, type DayReading } from "./meal-totals";
+import type { PhaseWeek } from "./phase-week";
 
 const WEEK_MIN_WIDTH_CLASS =
   "min-w-[calc(3.5rem+var(--meal-count)*8.5rem+var(--totals-width))] sm:min-w-[calc(3.5rem+var(--meal-count)*5.25rem+var(--totals-width))]";
 const TOTALS_WIDTH = "16.75rem";
 const TOTALS_WIDTH_WITH_DIFFERENCE = "20.25rem";
+const TOTALS_WIDTH_IN_PHASE = "18.5rem";
 
 const DAY_COLUMN_CLASS =
   "sticky left-0 pr-1 pl-4 text-left text-sm font-semibold text-text-primary";
@@ -222,6 +227,34 @@ function CalorieDifference({
   );
 }
 
+function foodNames(items: readonly PlacedItem[]): string {
+  return items.map((item) => item.name).join(" + ");
+}
+
+function MealFood({
+  items,
+  nameClass,
+}: {
+  items: readonly PlacedItem[];
+  nameClass: string;
+}) {
+  return (
+    <>
+      <span
+        className={cn(
+          "line-clamp-3 text-sm leading-tight font-medium wrap-anywhere",
+          nameClass,
+        )}
+      >
+        {foodNames(items)}
+      </span>{" "}
+      <span className="mt-0.5 text-sm whitespace-nowrap text-text-secondary tabular-nums">
+        {`${formatCalories(MealTotals.ofMeal(items).kcal)} kcal`}
+      </span>
+    </>
+  );
+}
+
 type MealCellProps = {
   day: Weekday;
   meal: Meal;
@@ -280,24 +313,68 @@ function MealCell({ day, meal, mealPlan, isOpen, onOpenMeal }: MealCellProps) {
       {isEmpty ? (
         <Plus aria-hidden="true" className="text-brand-primary" size={16} />
       ) : (
-        <>
-          <span
-            className={cn(
-              "line-clamp-3 text-sm leading-tight font-medium wrap-anywhere",
-              {
-                "text-brand-primary": isOpen,
-                "text-text-primary": !isOpen,
-              },
-            )}
-          >
-            {names.join(" + ")}
-          </span>{" "}
-          <span className="mt-0.5 text-sm whitespace-nowrap text-text-secondary tabular-nums">
-            {kcal}
-          </span>
-        </>
+        <MealFood
+          items={items}
+          nameClass={isOpen ? "text-brand-primary" : "text-text-primary"}
+        />
       )}
     </button>
+  );
+}
+
+/** The phase's filled extras that follow this meal: each belongs to the latest meal not later than it, or to the first. */
+function extrasAfter(
+  meal: Meal,
+  mealPlan: MealPlan,
+  { phase, takesExtras }: PhaseWeek,
+): PhaseExtra[] {
+  if (!takesExtras) return [];
+  const { meals } = mealPlan;
+
+  return PhaseExtras.filledOf(mealPlan, phase).filter(({ time }) => {
+    const place =
+      meals.filter((other) => other.time <= time).at(-1) ?? meals[0];
+
+    return place.id === meal.id;
+  });
+}
+
+type PhaseMealCellProps = {
+  day: Weekday;
+  meal: Meal;
+  mealPlan: MealPlan;
+  phaseWeek: PhaseWeek;
+};
+
+function PhaseMealCell({ day, meal, mealPlan, phaseWeek }: PhaseMealCellProps) {
+  const items = MealFilling.itemsOf(mealPlan, { day, mealId: meal.id });
+  const extras = extrasAfter(meal, mealPlan, phaseWeek);
+
+  return (
+    <div className="flex min-h-20 flex-col justify-center border border-transparent px-1 py-1.5">
+      {items.length === 0 ? (
+        <span className="text-sm text-text-secondary">
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">Empty</span>
+        </span>
+      ) : (
+        <MealFood items={items} nameClass="text-text-primary" />
+      )}
+      {extras.length > 0 && (
+        <ul className="mt-1 grid gap-0.5">
+          {extras.map((extra) => (
+            <li
+              className="line-clamp-2 text-xs wrap-anywhere text-brand-primary"
+              key={extra.id}
+            >
+              <span className="sr-only">{`${extra.name}, ${extra.time}:`}</span>{" "}
+              <span aria-hidden="true">+ </span>
+              {foodNames(extra.items)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -329,6 +406,8 @@ type MealWeekProps = {
   onOpenMeal: (slot: MealSlot) => void;
   copiedDay: Weekday | null;
   onCopyDay: (day: Weekday) => void;
+  /** Null in the base week, the only week whose meals can be changed. */
+  phaseWeek: PhaseWeek | null;
 };
 
 function DayRow({
@@ -339,11 +418,15 @@ function DayRow({
   onOpenMeal,
   copiedDay,
   onCopyDay,
+  phaseWeek,
 }: MealWeekProps & { day: Weekday }) {
   const { totals, finished, calorieDifference, macroMarks } = readDay(
     mealPlan,
     day,
-    dailyTargets,
+    {
+      targets: dailyTargets,
+      extrasOf: phaseWeek?.takesExtras ? phaseWeek.phase : null,
+    },
   );
   const lineClass = cn({
     "border-b border-border-subtle": day !== WEEKDAYS.at(-1),
@@ -378,17 +461,28 @@ function DayRow({
         <span aria-hidden="true">{weekdayAbbreviation(day)}</span>
         <span className="sr-only">{WEEKDAY_LABELS[day]}</span>
       </th>
-      {mealPlan.meals.map((meal) => (
-        <td className={cn(MEAL_CELL_BOX_CLASS, lineClass)} key={meal.id}>
-          <MealCell
-            day={day}
-            isOpen={openMeal?.day === day && openMeal.mealId === meal.id}
-            meal={meal}
-            mealPlan={mealPlan}
-            onOpenMeal={onOpenMeal}
-          />
-        </td>
-      ))}
+      {mealPlan.meals.map((meal) =>
+        phaseWeek ? (
+          <td className={cn("p-1", lineClass)} key={meal.id}>
+            <PhaseMealCell
+              day={day}
+              meal={meal}
+              mealPlan={mealPlan}
+              phaseWeek={phaseWeek}
+            />
+          </td>
+        ) : (
+          <td className={cn(MEAL_CELL_BOX_CLASS, lineClass)} key={meal.id}>
+            <MealCell
+              day={day}
+              isOpen={openMeal?.day === day && openMeal.mealId === meal.id}
+              meal={meal}
+              mealPlan={mealPlan}
+              onOpenMeal={onOpenMeal}
+            />
+          </td>
+        ),
+      )}
       {calorieDifference !== null && (
         <td className={lineClass} id={differenceId}>
           <CalorieDifference
@@ -406,23 +500,39 @@ function DayRow({
         {formatCalories(totals.kcal)}
       </td>
       {MACRO_COLUMNS.map(({ macro, total }) => (
-        <td className={cn("px-0.5", lineClass)} key={macro}>
+        <td
+          className={cn(
+            "px-0.5",
+            { "pr-2.5": phaseWeek && macro === "fat" },
+            lineClass,
+          )}
+          key={macro}
+        >
           <MacroFigure tone={MACRO_TILE_TONE[total]} weightClass="font-medium">
             {`${totals[total]}g`}
             <MacroMarkArrow mark={macroMarks[macro]} />
           </MacroFigure>
         </td>
       ))}
-      <td className={lineClass}>
-        {holdsFood && (
-          <CopyDayButton day={day} isCopied={isCopied} onCopyDay={onCopyDay} />
-        )}
-      </td>
+      {!phaseWeek && (
+        <td className={lineClass}>
+          {holdsFood && (
+            <CopyDayButton
+              day={day}
+              isCopied={isCopied}
+              onCopyDay={onCopyDay}
+            />
+          )}
+        </td>
+      )}
     </tr>
   );
 }
 
-function TotalHeaders({ dailyTargets }: Pick<MealWeekProps, "dailyTargets">) {
+function TotalHeaders({
+  dailyTargets,
+  phaseWeek,
+}: Pick<MealWeekProps, "dailyTargets" | "phaseWeek">) {
   const dailyCalories = dailyTargets?.dailyCalories ?? null;
   const macroTargets =
     dailyTargets && dailyCalories !== null
@@ -448,7 +558,13 @@ function TotalHeaders({ dailyTargets }: Pick<MealWeekProps, "dailyTargets">) {
         )}
       </TotalHeader>
       {MACRO_COLUMNS.map(({ macro, total, label }) => (
-        <TotalHeader className="w-15 px-0.5" key={macro} label={label}>
+        <TotalHeader
+          className={cn("w-15 px-0.5", {
+            "w-17 pr-2.5": phaseWeek && macro === "fat",
+          })}
+          key={macro}
+          label={label}
+        >
           {macroTargets && (
             <TargetFigure>
               <MacroFigure
@@ -469,9 +585,13 @@ export function MealWeek(props: MealWeekProps) {
   const {
     mealPlan: { meals },
     dailyTargets,
+    phaseWeek,
   } = props;
   const { scrollArea, week, isWider } = useWiderThanCard();
   const hasDailyCalories = (dailyTargets?.dailyCalories ?? null) !== null;
+  const baseTotalsWidth = hasDailyCalories
+    ? TOTALS_WIDTH_WITH_DIFFERENCE
+    : TOTALS_WIDTH;
 
   return (
     <Card className={cn("overflow-hidden", FOCUS_RING_CLASS)} variant="panel">
@@ -490,9 +610,9 @@ export function MealWeek(props: MealWeekProps) {
           style={
             {
               "--meal-count": meals.length,
-              "--totals-width": hasDailyCalories
-                ? TOTALS_WIDTH_WITH_DIFFERENCE
-                : TOTALS_WIDTH,
+              "--totals-width": phaseWeek
+                ? TOTALS_WIDTH_IN_PHASE
+                : baseTotalsWidth,
             } as CSSProperties
           }
         >
@@ -510,10 +630,12 @@ export function MealWeek(props: MealWeekProps) {
               {meals.map((meal) => (
                 <MealHeader key={meal.id} meal={meal} />
               ))}
-              <TotalHeaders dailyTargets={dailyTargets} />
-              <th className="w-9 border-b border-border-subtle" scope="col">
-                <span className="sr-only">Copy day</span>
-              </th>
+              <TotalHeaders dailyTargets={dailyTargets} phaseWeek={phaseWeek} />
+              {!phaseWeek && (
+                <th className="w-9 border-b border-border-subtle" scope="col">
+                  <span className="sr-only">Copy day</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>

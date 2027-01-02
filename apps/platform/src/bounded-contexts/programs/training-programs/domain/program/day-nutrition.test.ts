@@ -50,6 +50,7 @@ function nutritionWith(changes: Partial<VersionNutrition>): VersionNutrition {
     phaseCalorieChanges: NO_CALORIE_CHANGES,
     cycle: null,
     mealWeek: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
+    phaseExtras: { menstrual: [], follicular: [], ovulatory: [], luteal: [] },
     notes: "",
     ...changes,
   };
@@ -500,6 +501,152 @@ describe("DayNutritionReading in a cycle phase", () => {
 
     // assert
     expect(reading.targets?.calories).toBe(calories);
+  });
+});
+
+describe("DayNutritionReading phase extras", () => {
+  function mealAt(time: string, name: string): NutritionMeal {
+    return { ...mealNamed(name), time };
+  }
+
+  const baseMeals = [
+    mealAt("08:00", "Breakfast"),
+    mealAt("12:30", "Lunch"),
+    mealAt("19:30", "Dinner"),
+  ];
+  const base = nutritionWith({ cycle: CYCLE });
+
+  function withLutealExtra(
+    time: string,
+    changes: Partial<VersionNutrition> = {},
+  ): VersionNutrition {
+    return {
+      ...base,
+      phaseCalorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 },
+      mealWeek: { ...base.mealWeek, thu: baseMeals },
+      phaseExtras: { ...base.phaseExtras, luteal: [mealAt(time, "Extra")] },
+      ...changes,
+    };
+  }
+
+  function mealNamesIn(nutrition: VersionNutrition, phase: CyclePhase) {
+    return DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      THURSDAY,
+      portGiving(phase),
+    ).meals.map(({ name }) => name);
+  }
+
+  it.each([
+    [
+      "after the meals at 21:00",
+      "21:00",
+      ["Breakfast", "Lunch", "Dinner", "Extra"],
+    ],
+    [
+      "before the meals at 07:00",
+      "07:00",
+      ["Extra", "Breakfast", "Lunch", "Dinner"],
+    ],
+    [
+      "right after the meal it shares 12:30 with",
+      "12:30",
+      ["Breakfast", "Lunch", "Extra", "Dinner"],
+    ],
+  ])("puts a luteal extra %s on a luteal date", (_case, time, expected) => {
+    // act
+    const names = mealNamesIn(withLutealExtra(time), "luteal");
+
+    // assert
+    expect(names).toEqual(expected);
+  });
+
+  it("gives the extra as it was read, on a day without meals too", () => {
+    // arrange
+    const nutrition = withLutealExtra("21:00", { mealWeek: base.mealWeek });
+
+    // act
+    const reading = DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      THURSDAY,
+      portGiving("luteal"),
+    );
+
+    // assert
+    expect(reading.meals).toEqual([mealAt("21:00", "Extra")]);
+  });
+
+  it("plans an extra's recipe as it was placed, whatever swap names it", () => {
+    // arrange
+    const recipe: NutritionItem = {
+      id: "extra-oats",
+      kind: "recipe",
+      name: "Overnight oats",
+      icon: null,
+      minutes: 5,
+      calories: 400,
+      alternatives: [],
+    };
+    const extra = {
+      ...mealAt("21:00", "Extra"),
+      calories: 400,
+      items: [recipe],
+    };
+    const nutrition = withLutealExtra("21:00", {
+      phaseExtras: { ...base.phaseExtras, luteal: [extra] },
+    });
+    const swap: RecipeSwap = {
+      day: THURSDAY.toIso(),
+      placedRecipeId: "extra-oats",
+      alternativeId: "toast",
+    };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      { nutrition, swaps: [swap] },
+      THURSDAY,
+      portGiving("luteal"),
+    );
+
+    // assert
+    expect(meals.at(-1)).toEqual({
+      ...extra,
+      items: [{ ...recipe, swappedFrom: null }],
+    });
+  });
+
+  it.each<[string, CyclePhase, Partial<VersionNutrition>]>([
+    ["on a follicular date", "follicular", {}],
+    [
+      "when luteal lowers the calories",
+      "luteal",
+      { phaseCalorieChanges: { ...NO_CALORIE_CHANGES, luteal: -100 } },
+    ],
+    ["without a published cycle", "luteal", { cycle: null }],
+  ])("adds no luteal extra %s", (_case, phase, changes) => {
+    // act
+    const names = mealNamesIn(withLutealExtra("21:00", changes), phase);
+
+    // assert
+    expect(names).toEqual(["Breakfast", "Lunch", "Dinner"]);
+  });
+
+  it("keeps the base day when the change takes the calories out of range", () => {
+    // arrange
+    const nutrition = withLutealExtra("21:00", {
+      phaseCalorieChanges: { ...NO_CALORIE_CHANGES, luteal: 7860 },
+    });
+
+    // act
+    const reading = DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      THURSDAY,
+      portGiving("luteal"),
+    );
+
+    // assert
+    expect(reading.targets?.calories).toBe(2140);
+    expect(reading.meals).toEqual(baseMeals);
   });
 });
 

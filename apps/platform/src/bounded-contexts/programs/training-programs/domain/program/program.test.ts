@@ -2326,6 +2326,57 @@ describe("Program alternatives", () => {
       // assert
       expect(offered).toBe(false);
     });
+
+    it("does not offer an alternative of a recipe in a phase extra", () => {
+      // arrange
+      const content = contentOffering();
+      const mealPlan = content.nutrition?.mealPlan;
+      const withExtra = programWith(
+        [
+          {
+            ...version(1, "published"),
+            publishedAt: NOW,
+            content: {
+              ...content,
+              nutrition: mealPlan && {
+                mealPlan: {
+                  ...mealPlan,
+                  phaseExtras: [
+                    {
+                      id: "extra",
+                      phase: "luteal",
+                      name: "Extra snack",
+                      time: "21:00",
+                      items: [
+                        {
+                          ...recipeOf("extra-oats", "oats"),
+                          alternatives: [recipeOf("extra-rice", "rice")],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+        NOW,
+      );
+
+      // act
+      const offered = withExtra.offersAlternative(
+        {
+          versionNumber: 1,
+          weekday: "mon",
+          placedRecipeId: "extra-oats",
+          alternativeId: "extra-rice",
+        },
+        SESAME_ALLERGY,
+      );
+
+      // assert
+      expect(offered).toBe(false);
+    });
   });
 });
 

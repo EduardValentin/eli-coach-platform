@@ -14,6 +14,7 @@ import {
   type FilledMeal,
   type FoodValuesPer100g,
   type MealPlan,
+  type PhaseExtra,
   type PlacedFood,
   type PlacedRecipe,
   type Weekday,
@@ -22,6 +23,7 @@ import { stubBrowserApis } from "~test-support/program-session-harness";
 
 import { MealPlanPage } from "./meal-plan-page";
 import { dayHeaderOf } from "./meal-week";
+import type { PhaseWeek } from "./phase-week";
 
 const THREE_MEALS: MealPlan = {
   meals: [
@@ -46,6 +48,20 @@ const TARGETS: DailyTargets = {
   adjustmentPercent: null,
   dailyCalories: 2160,
   macroShares: { protein: 30, carbs: 40, fat: 30 },
+};
+
+const MENSTRUAL_WEEK: PhaseWeek = {
+  phase: "menstrual",
+  change: -100,
+  targets: { ...TARGETS, dailyCalories: 2060 },
+  takesExtras: false,
+};
+
+const LUTEAL_WEEK: PhaseWeek = {
+  phase: "luteal",
+  change: 180,
+  targets: { ...TARGETS, dailyCalories: 2340 },
+  takesExtras: true,
 };
 
 const ON_TARGET = { kcal: 2160, protein: 162, carb: 216, fat: 72 };
@@ -110,6 +126,29 @@ function finishedDay(day: Weekday, totals: FoodValuesPer100g): FilledMeal[] {
   }));
 }
 
+function viewOf(
+  shown: PhaseWeek | null,
+  weeks: PhaseWeek[] = [MENSTRUAL_WEEK, LUTEAL_WEEK],
+) {
+  return { weeks, shown, onShow: vi.fn(), extrasPanel: CLOSED_PANEL };
+}
+
+function extraHolding(
+  items: PlacedFood[],
+  overrides: Partial<PhaseExtra> = {},
+): PhaseExtra {
+  return {
+    id: "extra-1",
+    phase: "luteal",
+    name: "Extra snack",
+    time: "21:00",
+    items,
+    ...overrides,
+  };
+}
+
+const YOGURT = foodGiving("Cocoa yogurt", { kcal: 180 });
+
 function renderPage(props: Partial<ComponentProps<typeof MealPlanPage>> = {}) {
   const onOpenMeal = vi.fn();
   const onCopyDay = vi.fn();
@@ -122,6 +161,7 @@ function renderPage(props: Partial<ComponentProps<typeof MealPlanPage>> = {}) {
       onCopyDay={onCopyDay}
       onOpenMeal={onOpenMeal}
       openMeal={null}
+      phaseView={viewOf(null, [])}
       {...props}
       {...changed}
     />
@@ -499,5 +539,232 @@ describe("the week of meals", () => {
     // assert
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(week().parentElement).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("the week of a phase", () => {
+  function cellOf(day: string, mealIndex: number): HTMLElement {
+    return within(rowOf(day)).getAllByRole("cell")[mealIndex];
+  }
+
+  function showLuteal(phaseExtras: PhaseExtra[], ...filled: FilledMeal[]) {
+    const extrasPanel = { ...CLOSED_PANEL, onToggle: vi.fn() };
+    renderPage({
+      dailyTargets: TARGETS,
+      mealPlan: { ...weekHolding(...filled), phaseExtras },
+      phaseView: { ...viewOf(LUTEAL_WEEK), extrasPanel },
+    });
+
+    return extrasPanel;
+  }
+
+  it("is not offered when no phase changes the targets", () => {
+    // arrange, act
+    renderPage({ dailyTargets: TARGETS });
+
+    // assert
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Meals & times" })).toBeVisible();
+  });
+
+  it("is chosen from the base week and the phases in cycle order", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const phaseView = viewOf(null);
+    renderPage({ dailyTargets: TARGETS, phaseView });
+    const selector = screen.getByRole("combobox", { name: "Week shown" });
+    expect(selector).toHaveTextContent(/^Base week$/);
+
+    // act
+    await user.click(selector);
+    const offered = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    await user.click(screen.getByRole("option", { name: "Luteal +180 kcal" }));
+
+    // assert
+    expect(offered).toEqual([
+      "Base week",
+      "Menstrual \u2212100 kcal",
+      "Luteal +180 kcal",
+    ]);
+    expect(phaseView.onShow).toHaveBeenCalledExactlyOnceWith("luteal");
+  });
+
+  it("gives way to the base week", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const phaseView = viewOf(LUTEAL_WEEK);
+    renderPage({ dailyTargets: TARGETS, phaseView });
+    const selector = screen.getByRole("combobox", { name: "Week shown" });
+    expect(selector).toHaveTextContent("Luteal +180 kcal");
+
+    // act
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Base week" }));
+
+    // assert
+    expect(phaseView.onShow).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it("heads the totals with the phase's targets, without a copy column", () => {
+    // arrange, act
+    showLuteal([]);
+
+    // assert
+    expect(headerTexts().slice(4)).toEqual([
+      "kcal \u00b1",
+      "kcal 2,340",
+      "Protein 176g",
+      "Carbs 234g",
+      "Fat 78g",
+    ]);
+  });
+
+  it("shows the base meals as text that cannot be changed", () => {
+    // arrange, act
+    showLuteal([], MONDAY_LUNCH);
+
+    // assert
+    expect(within(week()).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Meals & times" }),
+    ).not.toBeInTheDocument();
+    expect(cellOf("Monday", 1)).toHaveTextContent(
+      /^Chicken pilaf \+ Apple 644 kcal$/,
+    );
+    expect(within(cellOf("Monday", 0)).getByText("Empty")).toBeInTheDocument();
+  });
+
+  it("lists an extra on every day, under the latest meal before it", () => {
+    // arrange, act
+    showLuteal([
+      extraHolding([YOGURT, { ...foodGiving("Honey", {}), id: "item-honey" }]),
+    ]);
+
+    // assert
+    for (const weekday of WEEKDAYS) {
+      const day = WEEKDAY_LABELS[weekday];
+      const line = within(rowOf(day)).getByRole("listitem");
+      expect(cellOf(day, 2)).toContainElement(line);
+      expect(line).toHaveTextContent(
+        "Extra snack, 21:00: + Cocoa yogurt + Honey",
+      );
+    }
+  });
+
+  it.each([
+    { time: "07:00", place: "before every meal", mealIndex: 0 },
+    { time: "12:15", place: "between two meals", mealIndex: 0 },
+    { time: "12:30", place: "at a meal's own time", mealIndex: 1 },
+  ])("lists an extra $place in its column", ({ time, mealIndex }) => {
+    // arrange, act
+    showLuteal([extraHolding([YOGURT], { time })]);
+
+    // assert
+    expect(cellOf("Monday", mealIndex)).toContainElement(
+      within(rowOf("Monday")).getByRole("listitem"),
+    );
+  });
+
+  it("lists the extras under one meal in time order", () => {
+    // arrange, act
+    showLuteal([
+      extraHolding([YOGURT], { time: "22:00" }),
+      extraHolding([{ ...foodGiving("Apple", {}), id: "item-apple-2" }], {
+        id: "extra-2",
+        time: "20:30",
+      }),
+    ]);
+
+    // assert
+    const lines = within(cellOf("Monday", 2)).getAllByRole("listitem");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveTextContent("Apple");
+    expect(lines[1]).toHaveTextContent("Cocoa yogurt");
+  });
+
+  it("lists neither an extra without items nor another phase's", () => {
+    // arrange, act
+    showLuteal([
+      extraHolding([]),
+      extraHolding([YOGURT], { id: "extra-2", phase: "ovulatory" }),
+    ]);
+
+    // assert
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+
+  it("counts the extra in the day's total and its difference", () => {
+    // arrange, act
+    showLuteal([extraHolding([YOGURT])], ...finishedDay("mon", ON_TARGET));
+
+    // assert
+    const [difference, total] = within(rowOf("Monday"))
+      .getAllByRole("cell")
+      .slice(3);
+    expect(difference).toHaveTextContent(/^0 on target$/);
+    expect(total).toHaveTextContent(/^2,340$/);
+  });
+
+  it("offers the phase's extras in place of the meals", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const extrasPanel = showLuteal([]);
+    const extras = screen.getByRole("button", { name: "Luteal extras" });
+    expect(extras).toHaveAttribute("aria-expanded", "false");
+
+    // act
+    await user.click(extras);
+
+    // assert
+    expect(extrasPanel.onToggle).toHaveBeenCalledOnce();
+  });
+
+  it("says why a phase below the base week has no extras", () => {
+    // arrange, act
+    renderPage({
+      dailyTargets: TARGETS,
+      mealPlan: {
+        ...weekHolding(...finishedDay("mon", ON_TARGET)),
+        phaseExtras: [extraHolding([YOGURT], { phase: "menstrual" })],
+      },
+      phaseView: viewOf(MENSTRUAL_WEEK),
+    });
+
+    // assert
+    expect(
+      screen.getByText(
+        "Menstrual is 100 kcal below the base week, so it has no extras.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    const [difference, total] = within(rowOf("Monday"))
+      .getAllByRole("cell")
+      .slice(3);
+    expect(difference).toHaveTextContent("100 kcal over target");
+    expect(total).toHaveTextContent(/^2,160$/);
+  });
+
+  it("leaves the base week open to changes while phases are offered", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { onOpenMeal } = renderPage({
+      dailyTargets: TARGETS,
+      mealPlan: { ...THREE_MEALS, phaseExtras: [extraHolding([YOGURT])] },
+      phaseView: viewOf(null),
+    });
+
+    // act
+    await user.click(screen.getByRole("button", { name: /^Monday, Lunch/ }));
+
+    // assert
+    expect(onOpenMeal).toHaveBeenCalledExactlyOnceWith({
+      day: "mon",
+      mealId: "meal-2",
+    });
+    expect(screen.getByRole("button", { name: "Meals & times" })).toBeVisible();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 });

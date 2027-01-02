@@ -1,4 +1,8 @@
-import { type CycleDetails } from "./cycle-phase-port";
+import {
+  CYCLE_PHASES,
+  type CycleDetails,
+  type CyclePhase,
+} from "./cycle-phase-port";
 import {
   CyclePhaseTargeting,
   NO_CALORIE_CHANGES,
@@ -14,6 +18,7 @@ import {
 } from "./meal-filling";
 import { type Meal, type MealPlan } from "./meal-plan";
 import { MealTotals } from "./meal-totals";
+import { PhaseExtras } from "./phase-extras";
 import { type ProgramContent } from "./program-content";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
 
@@ -56,6 +61,7 @@ export type VersionNutrition = {
   phaseCalorieChanges: PhaseCalorieChanges;
   cycle: CycleDetails | null;
   mealWeek: Record<Weekday, NutritionMeal[]>;
+  phaseExtras: Record<CyclePhase, NutritionMeal[]>;
   notes: string;
 };
 
@@ -69,11 +75,15 @@ export class VersionNutritionReading {
     offered: ReadonlySet<string> = NONE_OFFERED,
   ): VersionNutrition | null {
     const { dailyTargets, mealPlan, cyclePhases } = content.nutrition ?? {};
-    const reading: VersionNutrition = {
+    const figures = {
       targets: VersionNutritionReading.targetsOf(dailyTargets),
       phaseCalorieChanges: cyclePhases?.calorieChanges ?? NO_CALORIE_CHANGES,
       cycle: VersionNutritionReading.cycleOf(cyclePhases),
+    };
+    const reading: VersionNutrition = {
+      ...figures,
       mealWeek: VersionNutritionReading.mealWeekOf(mealPlan, offered),
+      phaseExtras: VersionNutritionReading.phaseExtrasOf(mealPlan, figures),
       notes: content.nutritionNotes.trim(),
     };
 
@@ -137,6 +147,33 @@ export class VersionNutritionReading {
         ),
       )
       .filter((meal) => meal.items.length > 0);
+  }
+
+  /** Extras of a phase that does not take them stay with the coach. */
+  private static phaseExtrasOf(
+    plan: MealPlan | undefined,
+    {
+      targets,
+      phaseCalorieChanges,
+      cycle,
+    }: Pick<VersionNutrition, "targets" | "phaseCalorieChanges" | "cycle">,
+  ): Record<CyclePhase, NutritionMeal[]> {
+    const extrasIn = (phase: CyclePhase): NutritionMeal[] =>
+      plan !== undefined &&
+      targets !== null &&
+      cycle !== null &&
+      CyclePhaseTargeting.takesExtras(
+        targets.dailyCalories,
+        phaseCalorieChanges[phase],
+      )
+        ? PhaseExtras.filledOf(plan, phase).map((extra) =>
+            VersionNutritionReading.mealOf(extra, extra.items, NONE_OFFERED),
+          )
+        : [];
+
+    return Object.fromEntries(
+      CYCLE_PHASES.map((phase) => [phase, extrasIn(phase)]),
+    ) as Record<CyclePhase, NutritionMeal[]>;
   }
 
   private static mealOf(

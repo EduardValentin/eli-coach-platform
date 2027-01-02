@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { CycleDetails } from "./cycle-phase-port";
+import type { CycleDetails, CyclePhase } from "./cycle-phase-port";
 import {
   CyclePhaseTargeting,
   NO_CALORIE_CHANGES,
   type ClientCycle,
   type CyclePhaseTargets,
+  type PhaseCalorieChanges,
   type PublishedCycle,
 } from "./cycle-phase-targets";
 
@@ -204,6 +205,53 @@ describe("CyclePhaseTargeting calories of a phase", () => {
 
       // assert
       expect(answer).toBe(allowed);
+    },
+  );
+});
+
+describe("CyclePhaseTargeting phases that change the targets", () => {
+  const changes = { menstrual: -100, follicular: 0, ovulatory: 0, luteal: 180 };
+
+  it.each<[string, number | null, PhaseCalorieChanges, CyclePhase[]]>([
+    [
+      "the phases with a change, in cycle order",
+      2160,
+      changes,
+      ["menstrual", "luteal"],
+    ],
+    [
+      "no phase whose change takes the calories outside the allowed figures",
+      2160,
+      { ...changes, menstrual: -2160, ovulatory: 7840 },
+      ["luteal"],
+    ],
+    ["none without a change", 2160, NO_CALORIE_CHANGES, []],
+    ["none without daily calories", null, changes, []],
+  ])("gives %s", (_case, dailyCalories, calorieChanges, expected) => {
+    // act
+    const phases = CyclePhaseTargeting.phasesChangingTargets(
+      dailyCalories,
+      calorieChanges,
+    );
+
+    // assert
+    expect(phases).toEqual(expected);
+  });
+
+  it.each<[number | null, number, boolean]>([
+    [2160, 180, true],
+    [2160, -100, false],
+    [2160, 0, false],
+    [2160, 7840, false],
+    [null, 180, false],
+  ])(
+    "answers whether a phase takes extras when %s kcal change by %d: %s",
+    (dailyCalories, change, expected) => {
+      // act
+      const answer = CyclePhaseTargeting.takesExtras(dailyCalories, change);
+
+      // assert
+      expect(answer).toBe(expected);
     },
   );
 });

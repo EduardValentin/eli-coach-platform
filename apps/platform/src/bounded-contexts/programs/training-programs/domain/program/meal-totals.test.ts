@@ -138,4 +138,37 @@ describe("MealTotals", () => {
       MealTotals.ofDay(mondayLunchOf(original), "mon"),
     );
   });
+
+  it("adds up the items of a phase's extras and leaves out the other phases and the meals", () => {
+    const extra = { phase: "luteal", name: "Extra snack" } as const;
+    const plan: MealPlan = {
+      ...planHolding([
+        { day: "mon", mealId: "lunch", items: [foodGiving("a", { kcal: 9 })] },
+      ]),
+      phaseExtras: [
+        {
+          ...extra,
+          id: "first",
+          time: "16:00",
+          items: [
+            foodGiving("b", { kcal: 100, fat: 4 }),
+            foodGiving("c", { kcal: 50 }),
+          ],
+        },
+        {
+          ...extra,
+          id: "second",
+          time: "21:00",
+          items: [foodGiving("d", { kcal: 30 })],
+        },
+      ],
+    };
+
+    expect(MealTotals.ofExtras(plan, "luteal")).toEqual({
+      ...NOTHING,
+      kcal: 180,
+      fat: 4,
+    });
+    expect(MealTotals.ofExtras(plan, "menstrual")).toEqual(NOTHING);
+  });
 });

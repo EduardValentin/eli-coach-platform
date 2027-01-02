@@ -6,6 +6,7 @@ import {
 } from "./cycle-phase-port";
 import { CyclePhaseTargeting } from "./cycle-phase-targets";
 import { DailyTargetsCalculation } from "./daily-targets";
+import { minutesOf } from "./meal-rules";
 import { type RecipeSwap } from "./recipe-swap";
 import {
   type NutritionItem,
@@ -59,9 +60,11 @@ export class DayNutritionReading {
     return {
       targets: DayNutritionReading.targetsIn(nutrition, phase),
       phase,
-      meals: nutrition.mealWeek[day.weekday()].map((meal) =>
-        DayNutritionReading.mealWith(swapsOnDay, meal),
-      ),
+      meals: DayNutritionReading.withExtras(
+        nutrition.mealWeek[day.weekday()],
+        nutrition,
+        phase,
+      ).map((meal) => DayNutritionReading.mealWith(swapsOnDay, meal)),
     };
   }
 
@@ -123,6 +126,27 @@ export class DayNutritionReading {
     return targetsFollowPhase
       ? (cyclePhasePort.cycleDayOn(cycle, day)?.phase ?? null)
       : null;
+  }
+
+  /** In time order, a meal before an extra at the same time. */
+  private static withExtras(
+    meals: NutritionMeal[],
+    { targets, phaseCalorieChanges, phaseExtras }: VersionNutrition,
+    phase: CyclePhase | null,
+  ): NutritionMeal[] {
+    const takesExtras =
+      phase !== null &&
+      targets !== null &&
+      CyclePhaseTargeting.takesExtras(
+        targets.dailyCalories,
+        phaseCalorieChanges[phase],
+      );
+
+    return takesExtras
+      ? [...meals, ...phaseExtras[phase]].sort(
+          (earlier, later) => minutesOf(earlier.time) - minutesOf(later.time),
+        )
+      : meals;
   }
 
   private static targetsIn(

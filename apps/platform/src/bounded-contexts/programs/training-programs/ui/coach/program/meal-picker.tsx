@@ -29,10 +29,6 @@ import {
 import { RecipeSelection } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import {
   MealTotals,
-  type DailyTargets,
-  type Meal,
-  type MealPlan,
-  type MealSlot,
   type MealTimeTag,
   type PlaceableFood,
   type PlaceableNutrition,
@@ -50,7 +46,6 @@ import {
   placedFoodFrom,
   placedRecipeFrom,
   recipeFactsOf,
-  remainingShare,
 } from "./placing";
 import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
 
@@ -393,43 +388,41 @@ function FoodPicker({ foods, view, onView, onPlace }: FoodPickerProps) {
 }
 
 type MealPickerProps = {
-  slot: MealSlot;
-  meal: Meal;
-  mealPlan: MealPlan;
-  dailyTargets: DailyTargets | undefined;
+  /** The meal time of this name is the one the recipes start on. */
+  mealName: string;
+  /** The calories the recipes read closest to first, or null to read them by name. */
+  share: number | null;
   nutritionLibrary: PlaceableNutrition;
   onPlace: (item: PlacedItem) => void;
-  /** Absent while the meal holds nothing to go back to. */
-  onBack: (() => void) | undefined;
+  /** Absent while there is nothing to go back to. */
+  back: { label: string; onBack: () => void } | undefined;
 };
 
 export function MealPicker({
-  slot,
-  meal,
-  mealPlan,
-  dailyTargets,
+  mealName,
+  share,
   nutritionLibrary,
   onPlace,
-  onBack,
+  back,
 }: MealPickerProps) {
   const { foods, recipes, mealTimeTags } = nutritionLibrary;
   const [mealTime, setMealTime] = useState(
-    () => mealTimeTagFor(meal.name, mealTimeTags)?.id ?? ALL_MEALS.value,
+    () => mealTimeTagFor(mealName, mealTimeTags)?.id ?? ALL_MEALS.value,
   );
   const [recipeView, setRecipeView] = useState(WHOLE_LIST);
   const [foodView, setFoodView] = useState(WHOLE_LIST);
 
   return (
     <>
-      {onBack && (
+      {back && (
         <Button
           className="mb-2 -ml-3"
-          onClick={onBack}
+          onClick={back.onBack}
           size="sm"
           variant="ghost"
         >
           <ArrowLeft aria-hidden="true" />
-          Back to meal
+          {back.label}
         </Button>
       )}
       <Tabs className="gap-3" defaultValue="recipes" variant="segmented">
@@ -449,7 +442,7 @@ export function MealPicker({
             onPlace={onPlace}
             onView={setRecipeView}
             recipes={recipes}
-            share={remainingShare(mealPlan, slot.day, dailyTargets)}
+            share={share}
             view={recipeView}
           />
         </TabsContent>

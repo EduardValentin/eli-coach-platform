@@ -2,6 +2,7 @@ import {
   DailyTargetsCalculation,
   MealFilling,
   MealTotals,
+  type CyclePhase,
   type DailyTargets,
   type Macro,
   type Macros,
@@ -39,12 +40,35 @@ function macroMarksOf(
   };
 }
 
+/** What a day is measured against, and the phase whose extras it holds: none in the base week. */
+type DayMeasure = {
+  targets: DailyTargets | undefined;
+  extrasOf: CyclePhase | null;
+};
+
+function totalsOf(
+  plan: MealPlan,
+  day: Weekday,
+  extrasOf: CyclePhase | null,
+): Macros {
+  const meals = MealTotals.ofDay(plan, day);
+  if (extrasOf === null) return meals;
+  const extras = MealTotals.ofExtras(plan, extrasOf);
+
+  return {
+    kcal: meals.kcal + extras.kcal,
+    protein: meals.protein + extras.protein,
+    carb: meals.carb + extras.carb,
+    fat: meals.fat + extras.fat,
+  };
+}
+
 export function readDay(
   plan: MealPlan,
   day: Weekday,
-  targets: DailyTargets | undefined,
+  { targets, extrasOf }: DayMeasure,
 ): DayReading {
-  const totals = MealTotals.ofDay(plan, day);
+  const totals = totalsOf(plan, day, extrasOf);
   const finished = MealFilling.isFinished(plan, day);
   const dailyCalories = targets?.dailyCalories ?? null;
 

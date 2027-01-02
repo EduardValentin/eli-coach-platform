@@ -12,6 +12,8 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import type { PhaseWeek } from "./phase-week";
+
 const TRAILING_NUMBER_PATTERN = /\s*\d+$/;
 
 function per100gOf({
@@ -95,6 +97,16 @@ export function remainingShare(
   ).length;
   const remaining = dailyCalories - MealTotals.ofDay(plan, day).kcal;
   const share = Math.round(remaining / Math.max(emptyMeals, 1));
+
+  return share > 0 ? share : null;
+}
+
+/** The calories of the phase's change that its extras do not hold yet, or null when nothing is left. */
+export function extrasShare(
+  plan: MealPlan,
+  { phase, change }: PhaseWeek,
+): number | null {
+  const share = change - MealTotals.ofExtras(plan, phase).kcal;
 
   return share > 0 ? share : null;
 }

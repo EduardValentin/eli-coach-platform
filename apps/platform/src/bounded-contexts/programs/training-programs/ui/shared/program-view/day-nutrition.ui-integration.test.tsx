@@ -85,6 +85,21 @@ const TARGETS_BY_PHASE: VersionNutrition = {
   cycle: { lastPeriodStart: "2026-12-01", cycleLengthDays: 28 },
 };
 
+const DINNER: NutritionMeal = {
+  id: "dinner",
+  name: "Dinner",
+  time: "19:30",
+  calories: 480,
+  items: [WRAP],
+};
+const EXTRA_SNACK: NutritionMeal = {
+  id: "extra-snack",
+  name: "Extra snack",
+  time: "21:00",
+  calories: 48,
+  items: [APPLE],
+};
+
 function withMealsOn(
   nutrition: VersionNutrition,
   meals: Partial<Record<Weekday, NutritionMeal[]>>,
@@ -281,6 +296,39 @@ describe("the day's meals", () => {
     ).toEqual(["Chicken wrap10 min", "Apple92 g"]);
   });
 
+  it("include the extra of her cycle phase, like any meal, only in that phase", async () => {
+    const user = userEvent.setup();
+    renderNutrition(
+      withMealsOn(
+        {
+          ...TARGETS_BY_PHASE,
+          phaseExtras: {
+            ...TARGETS_BY_PHASE.phaseExtras,
+            luteal: [EXTRA_SNACK],
+          },
+        },
+        { mon: [LUNCH, DINNER], wed: [LUNCH, DINNER] },
+      ),
+    );
+
+    const [, dinner, extra, ...others] = mealsShown();
+    expect(others).toEqual([]);
+    expect(within(dinner).getByText("Dinner")).toBeVisible();
+    expect(within(extra).getByText("21:00")).toBeVisible();
+    expect(within(extra).getByText("Extra snack")).toBeVisible();
+    expect(within(extra).getByText("48 kcal")).toBeVisible();
+    expect(
+      within(extra)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Apple92 g"]);
+
+    await user.click(screen.getByRole("tab", { name: /^Monday 14/ }));
+
+    expect(mealsShown()).toHaveLength(2);
+    expect(dayPanel()).not.toHaveTextContent("Extra snack");
+  });
+
   it("offer nothing to open, swap or shop for to a reader without recipe addresses, and hide their icons from screen readers", () => {
     renderNutrition(withMealsOn(TARGETS, { wed: [LUNCH] }));
 
@@ -316,6 +364,45 @@ describe("the day's meals", () => {
     expect(withTime).toHaveAttribute("href", "/recipes/item-wrap/1");
     expect(withTime.parentElement).toHaveTextContent(/^Chicken wrap10 min$/);
     expect(card.queryByRole("img")).toBeNull();
+  });
+
+  it("leave a recipe of her phase's extra as plain text for a reader who can open recipes", () => {
+    render(
+      <MemoryRouter>
+        <Viewer
+          opening={{}}
+          recipeAddress={({ placedRecipeId }) => `/recipes/${placedRecipeId}`}
+          versions={[
+            {
+              publishedAt: DAY_ONE,
+              nutrition: withMealsOn(
+                {
+                  ...TARGETS_BY_PHASE,
+                  phaseExtras: {
+                    ...TARGETS_BY_PHASE.phaseExtras,
+                    luteal: [
+                      {
+                        ...EXTRA_SNACK,
+                        items: [{ ...WRAP, id: "item-extra-wrap" }],
+                      },
+                    ],
+                  },
+                },
+                { wed: [LUNCH] },
+              ),
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const [lunch, extra] = mealsShown();
+    expect(within(lunch).getByRole("link")).toHaveAttribute(
+      "href",
+      "/recipes/item-wrap",
+    );
+    expect(extra).toHaveTextContent("Chicken wrap10 min");
+    expect(within(extra).queryByRole("link")).toBeNull();
   });
 
   it("are under their own heading without targets", () => {
@@ -433,6 +520,45 @@ describe("what a reader may do to a recipe", () => {
     expect(card.getByText("Apple").closest("li")).not.toHaveTextContent(
       /Act on|went wrong/,
     );
+  });
+
+  it("is never offered on a recipe of her phase's extra", () => {
+    render(
+      <MemoryRouter>
+        <Viewer
+          opening={{}}
+          recipeActions={ACTIONS}
+          recipeAddress={RECIPE_ADDRESS}
+          versions={[
+            {
+              publishedAt: DAY_ONE,
+              nutrition: withMealsOn(
+                {
+                  ...TARGETS_BY_PHASE,
+                  phaseExtras: {
+                    ...TARGETS_BY_PHASE.phaseExtras,
+                    luteal: [
+                      {
+                        ...EXTRA_SNACK,
+                        items: [{ ...SWAPPABLE_PILAF, id: "extra-pilaf" }],
+                      },
+                    ],
+                  },
+                },
+                { wed: [PILAF_LUNCH] },
+              ),
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const [lunch, extra] = mealsShown();
+    expect(within(lunch).getByRole("button")).toBeVisible();
+    expect(extra).toHaveTextContent("Chicken pilaf35 min");
+    expect(within(extra).queryByRole("button")).toBeNull();
+    expect(within(extra).queryByRole("link")).toBeNull();
+    expect(within(extra).queryByRole("alert")).toBeNull();
   });
 
   it("leaves the link alone in a row that has neither a control nor a problem", () => {
