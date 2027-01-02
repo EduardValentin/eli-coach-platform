@@ -121,6 +121,11 @@ export class DailyTargetsCalculation {
     return this.workedOut(recommended);
   }
 
+  /** Only the weight moves: the height and the age stay as saved, whatever her profile says now. */
+  withWeight(targets: DailyTargets, weightKg: number): DailyTargets {
+    return this.workedOut(targets, { ...targets.facts, weightKg });
+  }
+
   withAdjustment(targets: DailyTargets, percent: number | null): DailyTargets {
     const target: Target =
       percent === null
@@ -262,8 +267,10 @@ export class DailyTargetsCalculation {
     };
   }
 
-  private workedOut(targets: DailyTargets): DailyTargets {
-    const facts = this.factsFor(targets);
+  private workedOut(
+    targets: DailyTargets,
+    facts: TargetFacts = this.factsFor(targets),
+  ): DailyTargets {
     const formulaVersion =
       this.client.gender === "prefer_not_to_say"
         ? targets.formulaVersion

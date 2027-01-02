@@ -434,6 +434,11 @@ export {
 } from "./version-nutrition";
 export { VersionOnDay, type VersionPublishDay } from "./version-on-day";
 export { WeekEditing } from "./week-editing";
+export {
+  WeightSuggestion,
+  type DismissedWeight,
+  type NewWeight,
+} from "./weight-suggestion";
 export { WeightSteps } from "./weight-steps";
 export {
   type VersionOfProgram,

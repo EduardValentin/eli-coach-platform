@@ -537,6 +537,16 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
         cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 } },
       },
     ],
+    [
+      "a dismissed weight beside daily targets",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      },
+    ],
   ])("is well formed with %s", (_case, nutrition) => {
     // arrange
     const content: ProgramContent = { ...suggestedContent(), nutrition };
@@ -591,6 +601,23 @@ describe("ProgramVersion.isWellFormed nutrition", () => {
       {
         dailyTargets: targetsAtTenBelow(),
         cyclePhases: { calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 1.5 } },
+      },
+    ],
+    [
+      "a dismissed weight of 0 beside daily targets that add up",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: {
+          weightKg: 0,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      },
+    ],
+    [
+      "a dismissed weight whose date is none",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        dismissedWeight: { weightKg: 68.1, recordedAt: "yesterday" },
       },
     ],
   ])("is not well formed with %s", (_case, nutrition) => {

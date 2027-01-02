@@ -1394,6 +1394,60 @@ describe("a client's training program, from her profile", () => {
       ]);
     });
 
+    it("saves a dismissed weight beside her daily targets and reads it back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        dismissedWeight: {
+          weightKg: 68.1,
+          recordedAt: "2026-12-27T08:00:00.000Z",
+        },
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content } = await pageDataIn<{
+        content: { nutrition?: unknown };
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+    });
+
+    it.each([
+      [
+        "a weight of 0",
+        { weightKg: 0, recordedAt: "2026-12-27T08:00:00.000Z" },
+      ],
+      ["a date that is none", { weightKg: 68.1, recordedAt: "yesterday" }],
+    ])(
+      "refuses a dismissed weight with %s as not well formed and keeps the stored draft",
+      async (_case, dismissedWeight) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, {
+          dailyTargets: DAILY_TARGETS,
+          dismissedWeight,
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
     it("refuses two meals at one time and keeps the stored draft", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);

@@ -13,6 +13,7 @@ import {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
+import type { DismissedWeight } from "./weight-suggestion";
 
 export const SINGLE_UNIT_SLOTS: readonly Slot[] = ["A", "B"];
 export const MAX_SUBSTITUTIONS = 2;
@@ -141,6 +142,7 @@ export type Nutrition = {
   dailyTargets?: DailyTargets;
   mealPlan?: MealPlan;
   cyclePhases?: CyclePhaseTargets;
+  dismissedWeight?: DismissedWeight;
 };
 
 export type ProgramContent = {
