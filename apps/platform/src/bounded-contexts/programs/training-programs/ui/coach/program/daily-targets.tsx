@@ -183,14 +183,21 @@ export function DailyTargetsPage({
     }
   }
 
-  function change(next: DailyTargets) {
+  function replaceTargets(next: DailyTargets) {
     announceWarnings(warningsFor(next, cyclePhases));
     onChange(next);
   }
 
+  function change(next: DailyTargets) {
+    if (newWeight && next.facts.weightKg === newWeight.weightKg) {
+      announce("New weight in use");
+    }
+    replaceTargets(next);
+  }
+
   function takeSuggested(next: DailyTargets) {
     announce("Suggested targets in use");
-    change(next);
+    replaceTargets(next);
   }
 
   function dismissWeight() {

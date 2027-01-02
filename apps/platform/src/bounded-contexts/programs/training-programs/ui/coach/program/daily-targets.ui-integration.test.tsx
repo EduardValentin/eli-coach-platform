@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -2014,6 +2015,44 @@ describe("a new weight", () => {
       expect(screen.getByRole("status")).toHaveTextContent(
         "Suggested targets in use. Calories in the luteal phase are below the resting rate.",
       ),
+    );
+  });
+
+  it("is announced as in use when an ordinary edit takes it, before a warning the edit brings", async () => {
+    // arrange
+    const { user } = renderWithNewWeight();
+
+    // act
+    await enter(user, caloriesField(), "1400");
+
+    // assert
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^New weight in use\. Daily calories are 75 kcal below the resting rate\.$/,
+      ),
+    );
+  });
+
+  it("stands unannounced through a change of the macro shares, which does not take it", async () => {
+    // arrange
+    const { onChange, user } = renderWithNewWeight();
+
+    // act
+    await enter(user, shareField("Protein"), "25");
+    await enter(user, shareField("Carbs"), "45");
+
+    // assert
+    expect(onChange).toHaveBeenCalled();
+    expect(notice()).toBeInTheDocument();
+    await act(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      "New weight in use",
     );
   });
 
