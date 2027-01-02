@@ -13,6 +13,7 @@ import {
   type Meal,
   type MealPlan,
   type PhaseCalorieChanges,
+  type PlacedAlternative,
   type PlacedItem,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -240,9 +241,12 @@ export function withWarmUpOnEverySession(
   });
 }
 
+type SampleMealItem =
+  (SampleRecipe & { alternatives?: readonly SampleRecipe[] }) | FoodFields;
+
 type SampleMeals = {
-  breakfast: readonly (SampleRecipe | FoodFields)[];
-  lunch: readonly (SampleRecipe | FoodFields)[];
+  breakfast: readonly SampleMealItem[];
+  lunch: readonly SampleMealItem[];
 };
 
 /** The library ids of the sample foods and recipes, by their name. */
@@ -252,7 +256,10 @@ type NutritionIds = {
 };
 
 const FIRST_MEALS: SampleMeals = {
-  breakfast: [SKYR_BOWL, BANANA],
+  breakfast: [
+    { ...SKYR_BOWL, alternatives: [BOILED_EGGS, RICE_PILAF] },
+    BANANA,
+  ],
   lunch: [RICE_PILAF, APPLE],
 };
 const OTHER_BREAKFAST_MEALS: SampleMeals = {
@@ -274,22 +281,10 @@ function valuesPer100gOf({ kcal, protein, carb, fat }: FoodFields) {
   return { kcal, protein, carb, fat };
 }
 
-function placedItemOf(
-  sample: SampleRecipe | FoodFields,
+function placedRecipeOf(
+  sample: SampleRecipe,
   ids: NutritionIds,
-): PlacedItem {
-  if (!("ingredients" in sample)) {
-    return {
-      id: randomUUID(),
-      kind: "food",
-      foodId: idNamed(sample.name, ids.foods),
-      name: sample.name,
-      icon: sample.icon,
-      grams: sample.defaultPortionGrams,
-      per100g: valuesPer100gOf(sample),
-    };
-  }
-
+): PlacedAlternative {
   return {
     id: randomUUID(),
     kind: "recipe",
@@ -307,6 +302,31 @@ function placedItemOf(
       per100g: valuesPer100gOf(food),
     })),
   };
+}
+
+function placedItemOf(sample: SampleMealItem, ids: NutritionIds): PlacedItem {
+  if (!("ingredients" in sample)) {
+    return {
+      id: randomUUID(),
+      kind: "food",
+      foodId: idNamed(sample.name, ids.foods),
+      name: sample.name,
+      icon: sample.icon,
+      grams: sample.defaultPortionGrams,
+      per100g: valuesPer100gOf(sample),
+    };
+  }
+
+  const recipe = placedRecipeOf(sample, ids);
+
+  return sample.alternatives
+    ? {
+        ...recipe,
+        alternatives: sample.alternatives.map((alternative) =>
+          placedRecipeOf(alternative, ids),
+        ),
+      }
+    : recipe;
 }
 
 function mealPlanOf(
@@ -424,7 +444,7 @@ export class ProgramSeed {
   }
 
   // As publishedFor, with daily targets that rise in the luteal phase, food in every day's Breakfast and
-  // Lunch, and nutrition notes. Adds the food to the coach's library.
+  // Lunch, two alternatives to the Breakfast recipe, and nutrition notes. Adds the food to the coach's library.
   async publishedWithNutritionFor(clientId: string): Promise<PublishedSeed> {
     const ids = await this.nutritionIds();
 

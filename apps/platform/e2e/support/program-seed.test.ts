@@ -278,6 +278,39 @@ describe("withNutrition", () => {
     });
   });
 
+  it("gives a recipe its sample alternatives, outside the meal's total", () => {
+    // arrange
+    const withAlternative = {
+      ...meals,
+      breakfast: [{ ...SKYR_BOWL, alternatives: [RICE_PILAF] }, BANANA],
+    };
+
+    // act
+    const filled = withNutrition(content, withAlternative, ids);
+
+    // assert
+    expect(programContentSchema.safeParse(filled).success).toBe(true);
+    const everyAlternative = new Set(
+      (filled.nutrition?.mealPlan?.filledMeals ?? []).flatMap(({ items }) =>
+        items.flatMap((item) =>
+          item.kind === "recipe"
+            ? (item.alternatives ?? []).map(({ id }) => id)
+            : [],
+        ),
+      ),
+    );
+    const [breakfast] = VersionNutritionReading.of(filled, everyAlternative)!
+      .mealWeek.mon;
+    const [plain] = VersionNutritionReading.of(
+      withNutrition(content, meals, ids),
+    )!.mealWeek.mon;
+    expect(breakfast!.items[0]).toMatchObject({
+      name: "Skyr bowl",
+      alternatives: [{ name: "Rice pilaf" }],
+    });
+    expect(breakfast!.calories).toBe(plain!.calories);
+  });
+
   it("names the food the library does not hold", () => {
     // arrange
     const withoutRice = {
