@@ -242,6 +242,14 @@ describe("programContentSchema", () => {
         },
       },
     ],
+    [
+      "daily targets, meals and the calories the week was last fitted to",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        mealPlan: threeMeals(),
+        refitFromCalories: 2160,
+      },
+    ],
   ])(
     "reads back a nutrition part with %s as it was stored",
     (_case, nutrition) => {
@@ -431,6 +439,10 @@ describe("programContentSchema", () => {
     [
       "a dismissed weight without its date",
       { dismissedWeight: { weightKg: 68.1 } },
+    ],
+    [
+      "calories the week was last fitted to that are not a number",
+      { refitFromCalories: "2160" },
     ],
     [
       "an unknown key in the cycle phases",

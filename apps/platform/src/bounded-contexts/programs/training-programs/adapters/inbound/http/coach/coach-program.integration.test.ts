@@ -1448,6 +1448,56 @@ describe("a client's training program, from her profile", () => {
       },
     );
 
+    it("saves the calories the week was last fitted to beside her daily targets and meals, and reads them back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        mealPlan: MEAL_PLAN,
+        refitFromCalories: 2160,
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content } = await pageDataIn<{
+        content: { nutrition?: unknown };
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+    });
+
+    it.each([
+      ["0 kcal", 0],
+      ["more than the most daily calories", 10000],
+      ["a fraction of a calorie", 2124.5],
+    ])(
+      "refuses a week last fitted to %s as not well formed and keeps the stored draft",
+      async (_case, refitFromCalories) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, {
+          dailyTargets: DAILY_TARGETS,
+          refitFromCalories,
+        });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain("not well formed");
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
     it("refuses two meals at one time and keeps the stored draft", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);

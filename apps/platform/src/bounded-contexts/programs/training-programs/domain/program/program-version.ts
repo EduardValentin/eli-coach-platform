@@ -223,6 +223,7 @@ export class ProgramVersion {
     mealPlan,
     cyclePhases,
     dismissedWeight,
+    refitFromCalories,
   }: Nutrition): boolean {
     return (
       (dailyTargets === undefined ||
@@ -231,7 +232,9 @@ export class ProgramVersion {
       (cyclePhases === undefined ||
         CyclePhaseTargeting.isWellFormed(cyclePhases)) &&
       (dismissedWeight === undefined ||
-        WeightSuggestion.isWellFormed(dismissedWeight))
+        WeightSuggestion.isWellFormed(dismissedWeight)) &&
+      (refitFromCalories === undefined ||
+        DailyTargetsCalculation.allowsDailyCalories(refitFromCalories))
     );
   }
 

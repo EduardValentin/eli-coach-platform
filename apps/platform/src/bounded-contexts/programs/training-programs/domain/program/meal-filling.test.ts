@@ -340,6 +340,25 @@ describe("MealFilling.scaledTo", () => {
   });
 });
 
+describe("MealFilling.gramsAt", () => {
+  it.each([
+    { grams: 200, ratio: { from: 2160, to: 2124 }, scaled: 197 },
+    { grams: 5, ratio: { from: 2, to: 3 }, scaled: 8 },
+    { grams: 61, ratio: { from: 150, to: 150 }, scaled: 61 },
+    { grams: 1, ratio: { from: 2400, to: 600 }, scaled: 1 },
+    { grams: 99_999, ratio: { from: 1, to: 2 }, scaled: 99_999 },
+  ])(
+    "scales $grams g from $ratio.from to $ratio.to into $scaled g",
+    ({ grams, ratio, scaled }) => {
+      // act
+      const fitted = MealFilling.gramsAt(grams, ratio);
+
+      // assert
+      expect(fitted).toBe(scaled);
+    },
+  );
+});
+
 describe("MealFilling fitting a placed recipe", () => {
   it("counts a recipe without servings as one", () => {
     // act

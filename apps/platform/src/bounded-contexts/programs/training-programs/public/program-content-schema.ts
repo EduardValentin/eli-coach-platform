@@ -298,6 +298,7 @@ export const programContentSchema = z.strictObject({
       dismissedWeight: z
         .strictObject({ weightKg: z.number(), recordedAt: z.string() })
         .optional(),
+      refitFromCalories: z.number().optional(),
     })
     .optional(),
 }) satisfies z.ZodType<ProgramContent>;

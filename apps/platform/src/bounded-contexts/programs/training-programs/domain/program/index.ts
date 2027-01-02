@@ -435,6 +435,12 @@ export {
 export { VersionOnDay, type VersionPublishDay } from "./version-on-day";
 export { WeekEditing } from "./week-editing";
 export {
+  WeekRefit,
+  type CalorieChange,
+  type DayRefit,
+  type MealRefit,
+} from "./week-refit";
+export {
   WeightSuggestion,
   type DismissedWeight,
   type NewWeight,

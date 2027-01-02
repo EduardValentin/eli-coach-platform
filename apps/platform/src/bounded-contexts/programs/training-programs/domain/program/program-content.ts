@@ -143,6 +143,8 @@ export type Nutrition = {
   mealPlan?: MealPlan;
   cyclePhases?: CyclePhaseTargets;
   dismissedWeight?: DismissedWeight;
+  /** The daily calories the week's portions were last fitted to. */
+  refitFromCalories?: number;
 };
 
 export type ProgramContent = {
