@@ -301,6 +301,18 @@ describe("SwapRecipeUseCase", () => {
     expect(recorded).toEqual([]);
   });
 
+  it("stores a swap for her today in UTC when her time zone is one the calendar cannot read", async () => {
+    // arrange
+    const { swap, recorded } = swapRecipe({ timeZone: "Nowhere/Zone" });
+
+    // act
+    const answer = await swap();
+
+    // assert
+    expect(answer).toBe("swapped");
+    expect(recorded).toHaveLength(1);
+  });
+
   it("counts her plan's days in her time zone", async () => {
     // arrange
     const { swap, recorded } = swapRecipe({ timeZone: "Pacific/Auckland" });

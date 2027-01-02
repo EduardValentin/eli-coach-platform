@@ -119,14 +119,18 @@ describe("SwapDayReading", () => {
     expect(swapDay?.timeZone).toBe("UTC");
   });
 
-  it("reads no day when her time zone is one the calendar cannot read", async () => {
+  it("counts her days in UTC when her time zone is one the calendar cannot read", async () => {
     // arrange
-    const { reading } = swapDayOf("2026-12-20", { timeZone: "Mars/Olympus" });
+    const { reading } = swapDayOf("2026-12-14", {
+      timeZone: "Nowhere/Zone",
+      now: MONDAY_NOON,
+    });
 
     // act
     const swapDay = await reading;
 
     // assert
-    expect(swapDay).toBeNull();
+    expect(swapDay?.day.toIso()).toBe("2026-12-14");
+    expect(swapDay?.timeZone).toBe("UTC");
   });
 });
