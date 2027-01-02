@@ -24,7 +24,9 @@ import {
 } from "~integration-test-config/platform-rig";
 import {
   ANA,
+  SECOND_PURCHASE,
   SubscriptionsJourney,
+  type Visitor,
 } from "~integration-test-config/subscriptions-journey";
 import {
   BACK_SQUAT,
@@ -43,6 +45,14 @@ const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 
 const ANA_OWN = clientSessionOf(ANA);
+
+const MARIA: Visitor = {
+  email: "maria.recipe-swaps@example.com",
+  firstName: "Maria",
+  gender: "female",
+  lastName: "Ionescu",
+};
+const MARIA_OWN = clientSessionOf(MARIA);
 
 const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-07T12:00:00.000Z");
 const SECOND_MONDAY_MORNING = new Date("2026-12-14T09:00:00.000Z");
@@ -209,6 +219,112 @@ describe("a client swapping a recipe of her program for a day", () => {
       reason: "not-offered",
     });
     expect(await programs.recipeSwapRowsOf(clientId)).toEqual([]);
+  });
+
+  describe("when another client's program places the same recipes", () => {
+    it("shows neither client the other's swap", async () => {
+      // arrange
+      const { swap } = await anaAndMariaWithAnasSwap();
+
+      // act
+      const shownToMaria = await swapsShownTo(MARIA_OWN);
+
+      // assert
+      expect(shownToMaria).toEqual([[1, []]]);
+      expect(await swapsShownTo(ANA_OWN)).toEqual([[1, [swap]]]);
+    });
+
+    it("keeps the other client's swap when she swaps the same recipe and undoes it", async () => {
+      // arrange
+      const { anaId, mariaId, swap, tunaBowlId } =
+        await anaAndMariaWithAnasSwap();
+      const anasRows = await programs.recipeSwapRowsOf(anaId);
+      const mariasSwap = { ...swap, alternativeId: tunaBowlId };
+
+      // act
+      const swapped = await programs.swapRecipe(MARIA_OWN, "1", mariasSwap);
+      const mariasRows = await programs.recipeSwapRowsOf(mariaId);
+      const undone = await programs.undoRecipeSwap(MARIA_OWN, "1", swap);
+
+      // assert
+      expect([swapped.status, undone.status]).toEqual([200, 200]);
+      expect(mariasRows).toMatchObject([mariasSwap]);
+      expect(await programs.recipeSwapRowsOf(mariaId)).toEqual([]);
+      expect(anasRows).toHaveLength(1);
+      expect(await programs.recipeSwapRowsOf(anaId)).toEqual(anasRows);
+    });
+  });
+
+  it("leaves out and refuses an alternative with a food nobody checked when she reported allergies", async () => {
+    // arrange
+    const { clientId, pilafId, turkeyWrapId } = await anaWithSwappableRecipes(
+      submissionReportingAllergies(["Fish"]),
+      null,
+    );
+    await rig.holdClock(SECOND_MONDAY_MORNING);
+
+    // act
+    const offered = await alternativesShownFor(ANA_OWN, pilafId);
+    const response = await programs.swapRecipe(ANA_OWN, "1", {
+      day: SECOND_MONDAY,
+      placedRecipeId: pilafId,
+      alternativeId: turkeyWrapId,
+    });
+
+    // assert
+    expect(offered).toEqual([]);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      outcome: "refused",
+      reason: "not-offered",
+    });
+    expect(await programs.recipeSwapRowsOf(clientId)).toEqual([]);
+  });
+
+  describe("an undo that is refused", () => {
+    it("answers that the day has passed and keeps her swap", async () => {
+      // arrange
+      const { clientId, swap } = await anaWithHerSwap();
+      const rows = await programs.recipeSwapRowsOf(clientId);
+      await rig.holdClock(VERSION_TWO_PUBLISHED_AT);
+
+      // act
+      const response = await programs.undoRecipeSwap(ANA_OWN, "1", swap);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        outcome: "refused",
+        reason: "day-passed",
+      });
+      expect(rows).toHaveLength(1);
+      expect(await programs.recipeSwapRowsOf(clientId)).toEqual(rows);
+    });
+
+    it("refuses a coach account and keeps her swap", async () => {
+      // arrange
+      const { clientId, swap } = await anaWithHerSwap();
+
+      // act
+      const response = await programs.undoRecipeSwap(COACH_SESSION, "1", swap);
+
+      // assert
+      expect(response.status).toBe(403);
+      expect(await programs.recipeSwapRowsOf(clientId)).toHaveLength(1);
+    });
+
+    it("sends a signed-out visitor to sign in and keeps her swap", async () => {
+      // arrange
+      const { clientId, swap } = await anaWithHerSwap();
+
+      // act
+      const response = await programs.undoRecipeSwap(SIGNED_OUT, "1", swap);
+
+      // assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toContain("/sign-in");
+      expect(await programs.recipeSwapRowsOf(clientId)).toHaveLength(1);
+    });
   });
 
   describe("when she reported an allergy one alternative holds", () => {
@@ -386,19 +502,73 @@ describe("a client swapping a recipe of her program for a day", () => {
  * Monday: its Monday breakfast places a pilaf offering a tuna bowl and a
  * turkey wrap, and a porridge offering a rice pudding.
  */
-async function anaWithSwappableRecipes(submission = regularSubmission()) {
-  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
-  const { mealPlan, ...placed } = await programs.mealPlanWithSwappableRecipes();
+async function anaWithSwappableRecipes(
+  submission = regularSubmission(),
+  turkeyAllergens: string[] | null = [],
+) {
+  const { content, ...placed } = await swappableContent(turkeyAllergens);
   const clientId = await programs.approvedClient(ANA_OWN, submission);
   await rig.holdClock(VERSION_ONE_PUBLISHED_AT);
-  await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
-  await programs.saveOverStoredDraft(clientId, {
-    ...beginnerPlan(squat.id),
-    nutrition: { mealPlan },
-  });
-  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+  await publishVersionOne(clientId, content);
 
   return { clientId, ...placed };
+}
+
+/** Ana as above, on the second Monday, with its pilaf swapped for the turkey wrap. */
+async function anaWithHerSwap() {
+  const { clientId, pilafId, turkeyWrapId } = await anaWithSwappableRecipes();
+
+  return { clientId, swap: await swapOfAna(pilafId, turkeyWrapId) };
+}
+
+/** Ana and Maria with the same version 1, placed recipe ids included, and a swap of Ana's alone. */
+async function anaAndMariaWithAnasSwap() {
+  const { content, pilafId, turkeyWrapId, tunaBowlId } =
+    await swappableContent();
+  const anaId = await programs.approvedClient(ANA_OWN);
+  const mariaId = await programs.approvedClient(
+    MARIA_OWN,
+    regularSubmission(),
+    { visitor: MARIA, purchase: SECOND_PURCHASE },
+  );
+  await rig.holdClock(VERSION_ONE_PUBLISHED_AT);
+  await publishVersionOne(anaId, content);
+  await publishVersionOne(mariaId, content);
+
+  return {
+    anaId,
+    mariaId,
+    tunaBowlId,
+    swap: await swapOfAna(pilafId, turkeyWrapId),
+  };
+}
+
+async function swapOfAna(placedRecipeId: string, alternativeId: string) {
+  const swap = { day: SECOND_MONDAY, placedRecipeId, alternativeId };
+  await rig.holdClock(SECOND_MONDAY_MORNING);
+  await expectStatus(programs.swapRecipe(ANA_OWN, "1", swap), 200);
+
+  return swap;
+}
+
+async function swappableContent(turkeyAllergens: string[] | null = []) {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const { mealPlan, ...placed } =
+    await programs.mealPlanWithSwappableRecipes(turkeyAllergens);
+
+  return {
+    content: { ...beginnerPlan(squat.id), nutrition: { mealPlan } },
+    ...placed,
+  };
+}
+
+async function publishVersionOne(
+  clientId: string,
+  content: unknown,
+): Promise<void> {
+  await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+  await programs.saveOverStoredDraft(clientId, content);
+  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
 }
 
 async function nutritionShownTo(

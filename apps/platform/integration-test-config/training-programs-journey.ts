@@ -773,12 +773,15 @@ export class TrainingProgramsJourney {
   /**
    * Monday's breakfast placing a pilaf that offers a tuna bowl and a turkey
    * wrap, and a porridge that offers a rice pudding, all stored in the coach's
-   * library. Only the tuna bowl holds an allergen: fish.
+   * library. Only the tuna bowl holds an allergen, fish, unless the turkey of
+   * the wrap is given others, or null for a food nobody checked.
    */
-  async mealPlanWithSwappableRecipes() {
+  async mealPlanWithSwappableRecipes(
+    turkeyAllergens: FoodFields["allergens"] = [],
+  ) {
     const rice = await this.storedFood("Rice", []);
     const tuna = await this.storedFood("Tuna", ["fish"]);
-    const turkey = await this.storedFood("Turkey", []);
+    const turkey = await this.storedFood("Turkey", turkeyAllergens);
     const pilaf = await this.storedRecipe("Pilaf", [rice]);
     const tunaBowl = await this.storedRecipe("Tuna bowl", [rice, tuna]);
     const turkeyWrap = await this.storedRecipe("Turkey wrap", [rice, turkey]);
