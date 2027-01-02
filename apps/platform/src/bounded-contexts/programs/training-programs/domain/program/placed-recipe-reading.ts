@@ -4,7 +4,7 @@ import { MethodSteps } from "./method-steps";
 import type { ProgramContent } from "./program-content";
 import type { Weekday } from "./vocabulary";
 
-export type RecipeIngredientReading = {
+type RecipeIngredientReading = {
   name: string;
   grams: number;
   method: string;
