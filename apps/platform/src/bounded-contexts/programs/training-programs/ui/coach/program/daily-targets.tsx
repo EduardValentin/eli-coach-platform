@@ -169,23 +169,18 @@ export function DailyTargetsPage({
     return TargetWarnings.of(facts, daily, phasesInUse);
   }
 
-  function warningNewsIn(
-    nextWarnings: readonly TargetWarning[],
-  ): string | null {
+  function announceWarnings(nextWarnings: readonly TargetWarning[]) {
     const appeared = newlyWarned(warnings, nextWarnings);
 
     if (appeared.length > 0) {
-      return appeared
-        .map((warning) => targetWarningText(warning, client.firstName))
-        .join(" ");
+      announce(
+        appeared
+          .map((warning) => targetWarningText(warning, client.firstName))
+          .join(" "),
+      );
+    } else if (anyCleared(warnings, nextWarnings)) {
+      announce("Warning cleared.");
     }
-
-    return anyCleared(warnings, nextWarnings) ? "Warning cleared." : null;
-  }
-
-  function announceWarnings(nextWarnings: readonly TargetWarning[]) {
-    const news = warningNewsIn(nextWarnings);
-    if (news) announce(news);
   }
 
   function change(next: DailyTargets) {
@@ -193,13 +188,9 @@ export function DailyTargetsPage({
     onChange(next);
   }
 
-  // One message, because a second announcement would replace the first.
   function takeSuggested(next: DailyTargets) {
-    const news = warningNewsIn(warningsFor(next, cyclePhases));
-    announce(
-      news ? `Suggested targets in use. ${news}` : "Suggested targets in use",
-    );
-    onChange(next);
+    announce("Suggested targets in use");
+    change(next);
   }
 
   function dismissWeight() {

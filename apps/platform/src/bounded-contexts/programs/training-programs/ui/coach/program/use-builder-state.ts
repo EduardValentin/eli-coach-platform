@@ -237,6 +237,7 @@ export function useBuilderState(view: DraftView) {
   if (mealPanel && !canStayOpen(mealPlan, mealPanel)) {
     setMealPanel(null);
   }
+  const refitOffer = WeekRefit.offerOf(draft.content.nutrition);
   const [refitUndo, setRefitUndo] = useState<RefitUndo | null>(null);
   // The meals it holds belong to a draft that no longer counts.
   if (refitUndo && saving.state === "changed-elsewhere") {
@@ -322,12 +323,17 @@ export function useBuilderState(view: DraftView) {
   function updateDailyTargets(
     update: (current: DailyTargets | undefined) => DailyTargets,
   ) {
-    changeNutrition((current) =>
+    const withTargets = (current: Nutrition) =>
       WeekRefit.afterTargetsChange(current, {
         ...current,
         dailyTargets: update(current.dailyTargets),
-      }),
-    );
+      });
+    const offered = refitOffer !== null;
+    const offeredNext =
+      WeekRefit.offerOf(withTargets(draft.content.nutrition ?? {})) !== null;
+    changeNutrition(withTargets);
+    if (offeredNext && !offered) announce("Refit the week offered");
+    if (offered && !offeredNext) announce("Refit the week no longer offered");
   }
 
   function dismissWeight(weight: NewWeight) {
@@ -369,6 +375,7 @@ export function useBuilderState(view: DraftView) {
   }
 
   function updateMealPlan(update: (current: MealPlan) => MealPlan) {
+    if (refitUndo) announce("Refit can no longer be undone");
     setRefitUndo(null);
     change((current) => ({
       ...current,
@@ -440,7 +447,7 @@ export function useBuilderState(view: DraftView) {
     updateBlocks,
     updateDailyTargets,
     dismissWeight,
-    refitOffer: WeekRefit.offerOf(draft.content.nutrition),
+    refitOffer,
     refitUndo: refitUndo && { to: refitUndo.to },
     refitWeek,
     undoRefit,

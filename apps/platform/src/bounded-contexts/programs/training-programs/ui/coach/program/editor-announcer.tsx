@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -10,11 +11,29 @@ export type Announce = (message: string) => void;
 
 const EditorAnnouncerContext = createContext<Announce>(() => {});
 
+function asSentences(messages: readonly string[]): string {
+  return messages
+    .map((message, index) =>
+      index < messages.length - 1 && !/[.!?]$/.test(message)
+        ? `${message}.`
+        : message,
+    )
+    .join(" ");
+}
+
 export function useAnnouncement() {
   const [message, setMessage] = useState("");
+  const waiting = useRef<string[]>([]);
+  // Announcements made before the next frame are said together, so one change
+  // that several parts of the editor speak of loses none of them.
   const announce = useCallback<Announce>((next) => {
     setMessage("");
-    requestAnimationFrame(() => setMessage(next));
+    waiting.current.push(next);
+    if (waiting.current.length > 1) return;
+    requestAnimationFrame(() => {
+      setMessage(asSentences(waiting.current));
+      waiting.current = [];
+    });
   }, []);
 
   return { announce, message };

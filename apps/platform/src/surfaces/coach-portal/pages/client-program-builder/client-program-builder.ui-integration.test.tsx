@@ -1251,6 +1251,26 @@ describe("the week refit in the program builder", () => {
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 
+  it("says a warning and the offer together when she types daily calories that bring both", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK });
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    const dailyCalories = screen.getByRole("textbox", {
+      name: "Daily calories",
+    });
+
+    // act
+    await user.clear(dailyCalories);
+    await user.type(dailyCalories, "1200");
+    await user.tab();
+
+    // assert
+    const said = await screen.findByText(/ Refit the week offered$/);
+    expect(said).toHaveRole("status");
+    expect(said).toHaveTextContent(/resting rate\. Refit the week offered$/);
+    expect(offer()).toHaveTextContent("2,093 to 1,200 kcal");
+  });
+
   it("takes the suggested targets, refits the week and undoes it, by keyboard alone", async () => {
     // arrange
     storeDraft({ mealPlan: WEEK }, NEWER_WEIGHT);
@@ -1269,6 +1289,9 @@ describe("the week refit in the program builder", () => {
     );
     await user.keyboard("{Enter}");
     await waitFor(() => expect(refitButton()).toHaveFocus());
+    const saidOnceTaken = await screen.findByText(
+      "Suggested targets in use. Refit the week offered",
+    );
     await saves(1);
     await user.keyboard("{Enter}");
     await tabTo(
@@ -1283,6 +1306,7 @@ describe("the week refit in the program builder", () => {
 
     // assert
     expect(refitButton()).toHaveFocus();
+    expect(saidOnceTaken).toHaveRole("status");
     const [taken, refitted, undone] = savedNutritions();
     expect(taken).toMatchObject({
       dailyTargets: { dailyCalories: 2057 },
@@ -1346,6 +1370,9 @@ describe("the week refit in the program builder", () => {
     expect(
       screen.queryByRole("group", { name: "Week refitted" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Refit can no longer be undone. Dinner removed"),
+    ).toHaveRole("status");
     const refittedFrom2160 = weekHolding({ ...APPLE, grams: 194 });
     expect(savedNutritions()[0]?.mealPlan).toEqual({
       ...refittedFrom2160,

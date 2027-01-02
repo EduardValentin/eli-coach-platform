@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -457,6 +459,67 @@ describe("the week refit", () => {
     expect(onceChangedElsewhere).toBeNull();
     expect(builder().refitUndo).toBeNull();
     expect(builder().mealPlan).toEqual(EMPTY_WEEK);
+  });
+
+  async function announces(message: RegExp) {
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(message),
+    );
+  }
+
+  it("is announced when it is offered and when it no longer is, and not before", async () => {
+    // arrange
+    await openWith(WEEK);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    // act
+    changeDailyCaloriesTo(2124);
+
+    // assert
+    await announces(/^Refit the week offered$/);
+
+    // act
+    changeDailyCaloriesTo(2160);
+
+    // assert
+    await announces(/^Refit the week no longer offered$/);
+  });
+
+  it("announces nothing when the daily calories change for a week that holds no food", async () => {
+    // arrange
+    await openWith(EMPTY_WEEK);
+
+    // act
+    changeDailyCaloriesTo(2124);
+    await lastSaved();
+
+    // assert
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("announces that it can no longer be undone once the meal plan changes", async () => {
+    // arrange
+    await openWith(WEEK);
+    refitTo(2124);
+    await announces(/^Refit the week offered$/);
+
+    // act
+    act(() => builder().updateMealPlan((plan) => ({ ...plan })));
+
+    // assert
+    await announces(/^Refit can no longer be undone$/);
+  });
+
+  it("announces nothing when the meal plan changes with no refit to undo", async () => {
+    // arrange
+    await openWith(WEEK);
+
+    // act
+    act(() => builder().updateMealPlan((plan) => ({ ...plan })));
+    await lastSaved();
+
+    // assert
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("is dismissed with the week as it was", async () => {
