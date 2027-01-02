@@ -14,6 +14,7 @@ import {
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
+  WeightSuggestion,
   textOf,
   textsInLanguage,
   withStandardText,
@@ -24,6 +25,7 @@ import {
   type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
+  type NewWeight,
   type PlaceRefusal,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -307,6 +309,19 @@ export function useBuilderState(view: DraftView) {
     }));
   }
 
+  function dismissWeight(weight: NewWeight) {
+    change((current) => ({
+      ...current,
+      content: {
+        ...current.content,
+        nutrition: WeightSuggestion.dismissed(
+          current.content.nutrition ?? {},
+          weight,
+        ),
+      },
+    }));
+  }
+
   function updateCyclePhases(
     update: (current: CyclePhaseTargets | undefined) => CyclePhaseTargets,
   ) {
@@ -392,6 +407,7 @@ export function useBuilderState(view: DraftView) {
     resetText,
     updateBlocks,
     updateDailyTargets,
+    dismissWeight,
     updateCyclePhases,
     mealPlan,
     updateMealPlan,

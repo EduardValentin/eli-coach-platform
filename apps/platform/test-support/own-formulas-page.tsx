@@ -91,11 +91,13 @@ export async function renderOwnFormulasPage({
           cycle={NO_CYCLE}
           cyclePhases={undefined}
           facts={facts}
+          newWeight={null}
           onChange={(targets) => {
             onChange(targets);
             setStored(targets);
           }}
           onCyclePhasesChange={vi.fn()}
+          onDismissWeight={vi.fn()}
           ownFormulas={ownFormulas}
           stored={stored}
         />

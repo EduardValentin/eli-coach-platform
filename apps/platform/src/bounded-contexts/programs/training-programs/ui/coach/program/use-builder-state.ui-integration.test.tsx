@@ -23,11 +23,13 @@ import {
   programDraftSavePath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import {
+  DailyTargetsCalculation,
   MealFilling,
   MealPlanEditing,
   type MealPlan,
   type MealSlot,
   type PlacedFood,
+  type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import type { OpenMealPanel } from "./copy-wording";
@@ -127,7 +129,7 @@ function draftView(mealPlan?: MealPlan): DraftView {
 }
 
 const server = setupServer();
-const savedMealPlans: (MealPlan | undefined)[] = [];
+const savedNutritions: ProgramContent["nutrition"][] = [];
 let storedView = draftView();
 let opened: BuilderState | undefined;
 
@@ -167,11 +169,11 @@ async function openBuilder(view: DraftView) {
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 
 beforeEach(() => {
-  savedMealPlans.length = 0;
+  savedNutritions.length = 0;
   server.use(
     http.put(`*${programDraftSavePath(CLIENT_ID)}`, async ({ request }) => {
       const body = (await request.json()) as Pick<DraftView, "content">;
-      savedMealPlans.push(body.content.nutrition?.mealPlan);
+      savedNutritions.push(body.content.nutrition);
 
       return HttpResponse.json({ status: "saved", updatedAt: SAVED_AT });
     }),
@@ -208,8 +210,10 @@ describe("the builder's meal plan", () => {
     // assert
     await waitFor(
       () =>
-        expect(savedMealPlans).toEqual([
-          { meals, filledMeals: [{ ...slot, items: [APPLE] }] },
+        expect(savedNutritions).toEqual([
+          {
+            mealPlan: { meals, filledMeals: [{ ...slot, items: [APPLE] }] },
+          },
         ]),
       { timeout: 3000 },
     );
@@ -218,6 +222,52 @@ describe("the builder's meal plan", () => {
       "Lunch",
       "Dinner",
     ]);
+  });
+});
+
+describe("a new weight", () => {
+  it("is dismissed in the draft, with the daily targets as they were", async () => {
+    // arrange
+    const calculation = new DailyTargetsCalculation({
+      ageYears: 34,
+      heightCm: 180,
+      weightKg: 70.6,
+      activityLevel: "Active",
+      gender: "female",
+    });
+    const dailyTargets = calculation.withAdjustment(
+      calculation.shown(undefined),
+      -10,
+    );
+    const view = draftView();
+    await openBuilder({
+      ...view,
+      content: { ...view.content, nutrition: { dailyTargets } },
+    });
+
+    // act
+    act(() =>
+      builder().dismissWeight({
+        weightKg: 68.1,
+        recordedAt: "2026-11-22T08:00:00.000Z",
+        usedWeightKg: 70.6,
+      }),
+    );
+
+    // assert
+    await waitFor(
+      () =>
+        expect(savedNutritions).toEqual([
+          {
+            dailyTargets,
+            dismissedWeight: {
+              weightKg: 68.1,
+              recordedAt: "2026-11-22T08:00:00.000Z",
+            },
+          },
+        ]),
+      { timeout: 3000 },
+    );
   });
 });
 

@@ -28,8 +28,6 @@ type MacrosCardProps = {
   onChange: (targets: DailyTargets) => void;
 };
 
-type MacroAmounts = Record<Macro, MacroAmount>;
-
 const SHARE_PROBLEM = "Enter a whole percentage from 0 to 100.";
 
 const MACRO_LABELS: Record<Macro, string> = {
@@ -86,13 +84,10 @@ function useShareField({
   });
 }
 
-function MacroTargetTiles({
-  dailyCalories,
-  amounts,
-}: {
-  dailyCalories: number | null;
-  amounts: MacroAmounts;
-}) {
+export function MacroTargetTiles({ targets }: { targets: DailyTargets }) {
+  const { dailyCalories } = targets;
+  const amounts = DailyTargetsCalculation.amountsOf(targets);
+
   return (
     <dl className="grid grid-cols-4 gap-2">
       <ValueTile
@@ -184,7 +179,7 @@ export function MacrosCard({ targets, onChange }: MacrosCardProps) {
   const [unfinishedShares, setUnfinishedShares] = useState<MacroShares | null>(
     null,
   );
-  const { dailyCalories, macroShares } = targets;
+  const { macroShares } = targets;
   const shares = unfinishedShares ?? macroShares;
   const amounts = DailyTargetsCalculation.amountsOf(targets);
 
@@ -231,7 +226,7 @@ export function MacrosCard({ targets, onChange }: MacrosCardProps) {
       >
         Macros
       </h3>
-      <MacroTargetTiles amounts={amounts} dailyCalories={dailyCalories} />
+      <MacroTargetTiles targets={targets} />
       <div className="mt-4">
         <MacroSplitBar shares={macroShares} />
       </div>

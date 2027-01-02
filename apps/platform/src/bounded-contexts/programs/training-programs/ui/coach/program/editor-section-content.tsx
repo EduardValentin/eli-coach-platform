@@ -2,11 +2,13 @@ import { buttonVariants } from "~/shared/design-system/primitives";
 import { ArrowRight } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
-import type {
-  LibraryPicks,
-  LibraryTarget,
-  MealSlot,
-  Weekday,
+import {
+  WeightSuggestion,
+  type LibraryPicks,
+  type LibraryTarget,
+  type MealSlot,
+  type NewWeight,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
@@ -45,6 +47,16 @@ type EditorSectionContentProps = {
   mealOpening: MealOpening;
   onAddBlock: () => void;
 };
+
+/** None once the draft changed elsewhere, so its dialog gives way to the one that says so. */
+function newWeightIn(
+  { draft, saving }: BuilderState,
+  { nutritionFacts }: DraftView,
+): NewWeight | null {
+  return saving.state === "changed-elsewhere"
+    ? null
+    : WeightSuggestion.newWeightOf(draft.content.nutrition, nutritionFacts);
+}
 
 function ContinueToTexts({ clientId }: { clientId: string }) {
   const { search } = useLocation();
@@ -128,17 +140,23 @@ function StructureSection({
   }
 
   if (selected.kind === "daily-targets") {
+    const newWeight = newWeightIn(builder, view);
+
     return (
       <DailyTargetsPage
         client={view.client}
         cycle={view.cycle}
         cyclePhases={draft.content.nutrition?.cyclePhases}
         facts={view.nutritionFacts}
+        newWeight={newWeight}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
         ownFormulas={view.ownFormulas}
         onCyclePhasesChange={(cyclePhases) =>
           builder.updateCyclePhases(() => cyclePhases)
         }
+        onDismissWeight={() => {
+          if (newWeight) builder.dismissWeight(newWeight);
+        }}
         stored={draft.content.nutrition?.dailyTargets}
       />
     );

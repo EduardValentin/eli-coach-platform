@@ -1021,6 +1021,130 @@ describe("the coach's own formulas in the program builder", () => {
   });
 });
 
+describe("a new weight in the program builder", () => {
+  const DAILY_TARGETS_HASH = "#daily-targets";
+  const FACTS_IN_USE = nutritionFacts({
+    activityLevel: "Active",
+    heightCm: 180,
+    weightKg: 70.6,
+  });
+
+  function savedNutrition() {
+    return saveRequests.at(-1)?.content.nutrition;
+  }
+
+  async function enterShare(
+    user: ReturnType<typeof userEvent.setup>,
+    macro: string,
+    share: string,
+  ) {
+    const field = screen.getByRole("textbox", { name: `${macro} share` });
+    await user.clear(field);
+    await user.type(field, share);
+    await user.tab();
+  }
+
+  beforeEach(() => {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS_IN_USE,
+      gender: CLIENT.gender,
+    });
+    storedView = draftView({
+      content: {
+        ...beginnerPlan(),
+        nutrition: {
+          dailyTargets: calculation.withAdjustment(
+            calculation.shown(undefined),
+            -10,
+          ),
+        },
+      },
+      nutritionFacts: {
+        ...FACTS_IN_USE,
+        weightKg: 68.1,
+        weightRecordedAt: "2026-11-22T08:00:00.000Z",
+      },
+    });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+  });
+
+  it("saves the suggested targets she takes", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(savedNutrition()?.dailyTargets).toMatchObject({
+        adjustmentPercent: -10,
+        dailyCalories: 2057,
+        facts: { ageYears: 34, heightCm: 180, weightKg: 68.1 },
+      }),
+    );
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("saves the weight she dismisses and stops suggesting targets for it", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Dismiss suggested targets" }),
+    );
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(savedNutrition()?.dismissedWeight).toEqual({
+        recordedAt: "2026-11-22T08:00:00.000Z",
+        weightKg: 68.1,
+      }),
+    );
+    expect(
+      screen.queryByRole("group", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toHaveFocus();
+  });
+
+  it("gives way to the changed-elsewhere dialog when a save under way is refused while its dialog is open", async () => {
+    // arrange
+    answerSaves(refused("changed-elsewhere"));
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await enterShare(user, "Protein", "35");
+    await enterShare(user, "Carbs", "35");
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+    await screen.findByRole("dialog", { name: "New weight" });
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "New weight" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("the Meal plan in the program builder", () => {
   const MEAL_PLAN_HASH = "#meal-plan";
   const HER_HABITS: MealHabits = {

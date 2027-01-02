@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
 import {
@@ -8,6 +9,7 @@ import {
   TargetWarnings,
   type CyclePhaseTargets,
   type DailyTargets,
+  type NewWeight,
   type OwnFormulaNumbers,
   type TargetFacts,
   type TargetWarning,
@@ -20,6 +22,8 @@ import { copyOf } from "./formula-select";
 import { MacrosCard } from "./macros-card";
 import { ManageFormulasDialog } from "./manage-formulas-dialog";
 import { NewFormulaDialog } from "./new-formula-dialog";
+import { NewWeightNotice, NoticeStack } from "./nutrition-notices";
+import { usePlaceHeading } from "./place-heading";
 import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
 
@@ -30,8 +34,12 @@ type DailyTargetsPageProps = {
   stored: DailyTargets | undefined;
   ownFormulas: OwnFormulaView[];
   cyclePhases: CyclePhaseTargets | undefined;
+  newWeight: NewWeight | null;
+  /** Stand under the new-weight notice. */
+  notices?: ReactNode;
   onChange: (targets: DailyTargets) => void;
   onCyclePhasesChange: (cyclePhases: CyclePhaseTargets) => void;
+  onDismissWeight: () => void;
 };
 
 type FormulaDialog = "none" | "new" | "manage";
@@ -114,17 +122,24 @@ export function DailyTargetsPage({
   stored,
   ownFormulas,
   cyclePhases,
+  newWeight,
+  notices,
   onChange,
   onCyclePhasesChange,
+  onDismissWeight,
 }: DailyTargetsPageProps) {
   const [formulaDialog, setFormulaDialog] = useState<FormulaDialog>("none");
   const formulaSelectRef = useRef<HTMLButtonElement>(null);
+  const noticeStack = useRef<HTMLDivElement>(null);
+  const placeHeading = usePlaceHeading();
   const announce = useEditorAnnouncer();
   const calculation = new DailyTargetsCalculation({
     ...facts,
     gender: client.gender,
   });
   const targets = calculation.shown(stored);
+  const suggested =
+    newWeight && calculation.withWeight(targets, newWeight.weightKg);
   const clientName = `${client.firstName} ${client.lastName}`;
   const formulaDialogProps = {
     client: { name: clientName },
@@ -154,23 +169,45 @@ export function DailyTargetsPage({
     return TargetWarnings.of(facts, daily, phasesInUse);
   }
 
-  function announceWarnings(nextWarnings: readonly TargetWarning[]) {
+  function warningNewsIn(
+    nextWarnings: readonly TargetWarning[],
+  ): string | null {
     const appeared = newlyWarned(warnings, nextWarnings);
 
     if (appeared.length > 0) {
-      announce(
-        appeared
-          .map((warning) => targetWarningText(warning, client.firstName))
-          .join(" "),
-      );
-    } else if (anyCleared(warnings, nextWarnings)) {
-      announce("Warning cleared.");
+      return appeared
+        .map((warning) => targetWarningText(warning, client.firstName))
+        .join(" ");
     }
+
+    return anyCleared(warnings, nextWarnings) ? "Warning cleared." : null;
+  }
+
+  function announceWarnings(nextWarnings: readonly TargetWarning[]) {
+    const news = warningNewsIn(nextWarnings);
+    if (news) announce(news);
   }
 
   function change(next: DailyTargets) {
     announceWarnings(warningsFor(next, cyclePhases));
     onChange(next);
+  }
+
+  // One message, because a second announcement would replace the first.
+  function takeSuggested(next: DailyTargets) {
+    const news = warningNewsIn(warningsFor(next, cyclePhases));
+    announce(
+      news ? `Suggested targets in use. ${news}` : "Suggested targets in use",
+    );
+    onChange(next);
+  }
+
+  function dismissWeight() {
+    flushSync(onDismissWeight);
+    const nextControl =
+      noticeStack.current?.querySelector<HTMLElement>("button");
+    (nextControl ?? placeHeading.current)?.focus();
+    announce("Suggested targets dismissed");
   }
 
   function changeCyclePhases(next: CyclePhaseTargets) {
@@ -187,6 +224,20 @@ export function DailyTargetsPage({
         <FactsLine facts={targets.facts} />
       </div>
       <TargetWarningList firstName={client.firstName} warnings={warnings} />
+      {(newWeight || notices) && (
+        <NoticeStack ref={noticeStack}>
+          {newWeight && suggested && (
+            <NewWeightNotice
+              current={targets}
+              onDismiss={dismissWeight}
+              onUse={() => takeSuggested(suggested)}
+              suggested={suggested}
+              weight={newWeight}
+            />
+          )}
+          {notices}
+        </NoticeStack>
+      )}
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <CaloriesCard
           calculation={calculation}
