@@ -19,6 +19,11 @@ describe("MethodSteps.of", () => {
       "2 eggs, beaten\n1.5 cups of milk",
       ["2 eggs, beaten", "1.5 cups of milk"],
     ],
+    [
+      "no step from a line holding only a typed number",
+      "1.\nCook rice.\n2) \nBoil carrots.",
+      ["Cook rice.", "Boil carrots."],
+    ],
     ["one line as one step", "Just mix everything.", ["Just mix everything."]],
     ["no step from empty instructions", "", []],
     ["no step from blank instructions", "  \n ", []],
