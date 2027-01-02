@@ -624,6 +624,7 @@ const OWN_EXERCISE_PAGE = "/client/exercises";
 
 const OWN_VERSIONS_ADDRESS = "/api/client/program/versions";
 const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
+const OWN_RECIPE_PHOTO_ADDRESS = "/api/client/program/recipes";
 
 const PUBLISHING_TIME_ZONE = "Europe/London";
 
@@ -645,6 +646,8 @@ export type OwnExerciseVideo = {
   videoId: string;
   range?: string;
 };
+
+export type OwnRecipePhoto = { recipeId: string; photoId: string };
 
 export function coachClientPage(clientId: string): string {
   return `/coach/clients/${clientId}`;
@@ -913,6 +916,17 @@ export class TrainingProgramsJourney {
       requester,
       `${OWN_EXERCISE_VIDEO_ADDRESS}/${exerciseId}/video/${videoId}`,
       { headers: range ? { Range: range } : {} },
+    );
+  }
+
+  /** The request her recipe page sends for one recipe's photo, answered as it comes. */
+  openOwnRecipePhoto(
+    requester: Requester,
+    { recipeId, photoId }: OwnRecipePhoto,
+  ): Promise<Response> {
+    return this.send(
+      requester,
+      `${OWN_RECIPE_PHOTO_ADDRESS}/${recipeId}/photo/${photoId}`,
     );
   }
 

@@ -44,6 +44,10 @@ export const trainingProgramsApiRoutes = [
     "./adapters/inbound/http/client/own-exercise-video.ts",
   ),
   route(
+    TRAINING_PROGRAMS_API_PATHS.ownRecipePhoto.slice(1),
+    "./adapters/inbound/http/client/own-recipe-photo.ts",
+  ),
+  route(
     TRAINING_PROGRAMS_API_PATHS.ownWhatChangedDismissal.slice(1),
     "./adapters/inbound/http/client/own-what-changed-dismissal.ts",
   ),

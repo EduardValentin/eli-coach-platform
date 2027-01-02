@@ -7,6 +7,7 @@ import {
   COACH_CLIENTS_ROUTE_SEGMENT,
   coachClientPath,
 } from "../../../clients/public/paths";
+import type { Weekday } from "../domain/program";
 
 const PROGRAM_SETUP_SEGMENT = "program/new";
 
@@ -46,6 +47,35 @@ export const CLIENT_EXERCISES_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_EXERCISES_S
 
 export const CLIENT_EXERCISE_ROUTE_SEGMENT = `${CLIENT_EXERCISES_SEGMENT}/:exerciseId`;
 
+const CLIENT_RECIPES_SEGMENT = "recipes";
+
+export const CLIENT_RECIPES_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_RECIPES_SEGMENT}`;
+
+export const CLIENT_RECIPE_ROUTE_SEGMENT = `${CLIENT_RECIPES_SEGMENT}/:placedRecipeId`;
+
+/** The names a program page keeps its reader's week, day and view under in its address. */
+export const PROGRAM_VIEW_QUERY = {
+  week: "week",
+  day: "day",
+  view: "view",
+} as const;
+
+export const NUTRITION_VIEW = "nutrition";
+
+/** The names her recipe page reads the version and the week she came from under. */
+export const OWN_RECIPE_QUERY = {
+  version: "version",
+  week: PROGRAM_VIEW_QUERY.week,
+} as const;
+
+export type OwnRecipeAddress = {
+  placedRecipeId: string;
+  versionNumber: number;
+  week: number | null;
+};
+
+export type ProgramDay = { week: number | null; day: Weekday };
+
 export const PROGRAM_SETUP_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SETUP_SEGMENT}`;
 
 export const PROGRAM_PAGE_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SEGMENT}`;
@@ -68,6 +98,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   ownFormulas: OWN_FORMULAS_API,
   ownFormula: `${OWN_FORMULAS_API}/:formulaId`,
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
+  ownRecipePhoto: `${CLIENT_PROGRAM_API}/recipes/:recipeId/photo/:photoId`,
   ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/${WHAT_CHANGED_DISMISSAL_SEGMENT}`,
 } as const;
 
@@ -135,6 +166,34 @@ export function ownExerciseVideoPath(
   videoId: string,
 ): string {
   return `${CLIENT_PROGRAM_API}/exercises/${encodeURIComponent(exerciseId)}/video/${encodeURIComponent(videoId)}`;
+}
+
+/** A week of `null` is the current week, which the address leaves out. */
+export function ownRecipePath({
+  placedRecipeId,
+  versionNumber,
+  week,
+}: OwnRecipeAddress): string {
+  const query = new URLSearchParams({
+    [OWN_RECIPE_QUERY.version]: String(versionNumber),
+  });
+  if (week !== null) query.set(OWN_RECIPE_QUERY.week, String(week));
+
+  return `${CLIENT_RECIPES_PATH}/${encodeURIComponent(placedRecipeId)}?${query}`;
+}
+
+/** Her program page on the Nutrition view of the day, in the current week when the week is `null`. */
+export function ownProgramNutritionPath({ week, day }: ProgramDay): string {
+  const query = new URLSearchParams();
+  if (week !== null) query.set(PROGRAM_VIEW_QUERY.week, String(week));
+  query.set(PROGRAM_VIEW_QUERY.day, day);
+  query.set(PROGRAM_VIEW_QUERY.view, NUTRITION_VIEW);
+
+  return `${CLIENT_PROGRAM_PATH}?${query}`;
+}
+
+export function ownRecipePhotoPath(recipeId: string, photoId: string): string {
+  return `${CLIENT_PROGRAM_API}/recipes/${encodeURIComponent(recipeId)}/photo/${encodeURIComponent(photoId)}`;
 }
 
 export function ownWhatChangedDismissalPath(versionNumber: number): string {

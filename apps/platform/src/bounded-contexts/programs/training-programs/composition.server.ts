@@ -10,10 +10,12 @@ import {
   FindPublishedProgramUseCase,
   ListPublishedProgramsUseCase,
   OpenOwnExerciseVideoUseCase,
+  OpenOwnRecipePhotoUseCase,
   PublishProgramUseCase,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
+  ReadOwnRecipeUseCase,
   ReadProgramCardUseCase,
   ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
@@ -30,6 +32,7 @@ import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
 import type { NutritionUsageFacade } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-usage-facade";
 import type { PlaceableNutritionFacade } from "~/bounded-contexts/programs/nutrition-library/public/placeable-nutrition-facade";
+import type { RecipePhotosFacade } from "~/bounded-contexts/programs/nutrition-library/public/recipe-photos-facade";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
@@ -61,6 +64,7 @@ import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/progr
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { NutritionLibraryNutritionUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-nutrition-usage-adapter.server";
 import { NutritionLibraryPlaceableNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-placeable-nutrition-adapter.server";
+import { NutritionLibraryRecipePhotosAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/nutrition-library/nutrition-library-recipe-photos-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
 import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
@@ -77,6 +81,7 @@ type TrainingProgramsFeatureHandles = {
   exerciseVideosFacade: ExerciseVideosFacade;
   placeableNutritionFacade: PlaceableNutritionFacade;
   nutritionUsageFacade: NutritionUsageFacade;
+  recipePhotosFacade: RecipePhotosFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientBellFacade: ClientBellFacade;
   clientLookupFacade: Pick<
@@ -173,6 +178,9 @@ export function composeTrainingProgramsFeature(
   const clientCyclePort = new ClientsClientCycleAdapter(
     handles.clientCoachingFacade,
   );
+  const recipePhotosPort = new NutritionLibraryRecipePhotosAdapter(
+    handles.recipePhotosFacade,
+  );
 
   return {
     ownProgramController: new OwnProgramController({
@@ -208,6 +216,17 @@ export function composeTrainingProgramsFeature(
         ownClientPort,
         programStorePort: postgresProgramStoreRepository,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      readOwnRecipeUseCase: new ReadOwnRecipeUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        recipePhotosPort,
+      }),
+      openOwnRecipePhotoUseCase: new OpenOwnRecipePhotoUseCase({
+        ownClientPort,
+        coachingEndedPort: programReads.coachingEndedPort,
+        programStorePort: postgresProgramStoreRepository,
+        recipePhotosPort,
       }),
       publicAppUrl: handles.publicAppUrl,
       appBasePath: handles.appBasePath,
