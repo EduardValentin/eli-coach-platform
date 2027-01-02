@@ -1600,6 +1600,43 @@ describe("swapping a recipe on her Nutrition day", () => {
       expect(shownDay().queryByRole("alert")).toBeNull();
     });
 
+    it.each<[string, () => Response]>([
+      ["is saved", () => HttpResponse.json({ outcome: "undone" })],
+      ["fails", () => HttpResponse.error()],
+    ])(
+      "leaves focus on the day she opened meanwhile when the undo %s",
+      async (_case, answerOf) => {
+        // arrange
+        let answer!: () => void;
+        const held = new Promise<void>((release) => {
+          answer = release;
+        });
+        answerSwaps("delete", async () => {
+          await held;
+
+          return answerOf();
+        });
+        const user = await renderServed(
+          programWithLunch({
+            swaps: [SWAPPED_TO_TUNA, { ...SWAPPED_TO_TUNA, day: "2026-12-29" }],
+          }),
+        );
+        await user.click(undoButton());
+        const tuesday = screen.getByRole("tab", { name: /^Tuesday 29/ });
+        await user.click(tuesday);
+        expect(undoButton()).toHaveAttribute("aria-disabled", "true");
+
+        // act
+        answer();
+
+        // assert
+        await waitFor(() =>
+          expect(undoButton()).not.toHaveAttribute("aria-disabled"),
+        );
+        expect(tuesday).toHaveFocus();
+      },
+    );
+
     it("says under the row that the day has passed, and hands focus to the recipe's link once Undo is gone", async () => {
       // arrange
       refuseSwaps("delete", {

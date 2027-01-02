@@ -372,7 +372,7 @@ export function useRecipeSwapping({
     if (!undo) return;
     const line = undoLineOf(outcome);
     setUndo(line === null ? null : { ...undo, line });
-    setUndoSettledAt({ ...undo.place });
+    if (undo.shownOn === shownOn) setUndoSettledAt({ ...undo.place });
     if (line === null) announce("Swap undone");
   });
 
