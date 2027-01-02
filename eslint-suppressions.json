@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/draft-review.tsx": {
-    "no-shadow": {
-      "count": 1
-    }
-  },
   "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/program-builder.tsx": {
     "no-shadow": {
       "count": 1

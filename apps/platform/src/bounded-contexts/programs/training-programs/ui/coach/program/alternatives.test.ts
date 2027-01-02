@@ -77,6 +77,7 @@ describe("safetyOf", () => {
     const finding = safetyOf(recipe, {
       status: "recorded",
       known: ["milk", "sesame"],
+      inOwnWords: [],
     });
 
     // assert

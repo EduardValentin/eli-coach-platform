@@ -18,6 +18,7 @@ import {
   ClientOnboardingJourney,
   REGULAR_LAST_PERIOD_START,
   regularSubmission,
+  submissionReportingAllergies,
   type OnboardingSubmission,
 } from "~integration-test-config/client-onboarding-journey";
 import {
@@ -977,7 +978,77 @@ describe("a client's training program, from her profile", () => {
       expect(raw).not.toContain("cycleRegularity");
     });
 
-    it("is given her listed allergens without those in her own words, and the allergens of each recipe's ingredients", async () => {
+    it("is given her allergens and what the coach's foods hold now, an archived food's included", async () => {
+      // arrange
+      const clientId = await clientAllergicToSesameAndKiwi();
+      const tahini = await foods.createAccepted(COACH_SESSION, {
+        ...BANANA,
+        name: "Tahini",
+        allergens: [],
+      });
+      const banana = await foods.createAccepted(COACH_SESSION, BANANA);
+      const oats = await foods.createAccepted(COACH_SESSION, {
+        ...OATS,
+        allergens: ["gluten"],
+      });
+      await expectSaved(
+        saveNutrition(clientId, {
+          mealPlan: mealPlanFilledWith(
+            [tahini, banana, oats].map(placedFoodOf),
+          ),
+        }),
+      );
+      await foods.edit(COACH_SESSION, tahini.id, {
+        ...BANANA,
+        name: "Tahini",
+        allergens: ["sesame"],
+      });
+      await foods.archive(oats.id);
+
+      // act
+      const { clientAllergens, foodAllergens } = await openedDraftOf(clientId);
+
+      // assert
+      expect(clientAllergens).toEqual({
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: ["kiwi"],
+      });
+      expect(foodAllergens).toEqual({
+        [tahini.id]: ["sesame"],
+        [banana.id]: null,
+        [oats.id]: ["gluten"],
+      });
+    });
+
+    it("is given nothing about another coach's food, even one her stored draft names", async () => {
+      // arrange
+      const clientId = await clientAllergicToSesameAndKiwi();
+      await rig.provisionOtherCoach();
+      const own = await foods.createAccepted(COACH_SESSION, OATS);
+      const others = await foods.createAccepted(OTHER_COACH_SESSION, {
+        ...BANANA,
+        allergens: ["sesame"],
+      });
+      await expectSaved(
+        saveNutrition(clientId, {
+          mealPlan: mealPlanFilledWith([placedFoodOf(own)]),
+        }),
+      );
+      await storeDraftNamingInstead(clientId, {
+        foodId: own.id,
+        replacement: others.id,
+      });
+
+      // act
+      const { content, foodAllergens } = await openedDraftOf(clientId);
+
+      // assert
+      expect(JSON.stringify(content)).toContain(others.id);
+      expect(foodAllergens).toEqual({ [own.id]: null });
+    });
+
+    it("is given her listed allergens, those in her own words, and the allergens of each recipe's ingredients", async () => {
       // arrange
       const clientId = await programs.approvedClient(
         ANA_CLIENT,
@@ -994,14 +1065,16 @@ describe("a client's training program, from her profile", () => {
       const response = await programs.openBuilderData(COACH_SESSION, clientId);
 
       // assert
-      const raw = await response.clone().text();
       const { clientAllergens, nutritionLibrary } = await pageDataIn<{
         clientAllergens: unknown;
         nutritionLibrary: { recipes: unknown[] };
       }>(response, BUILDER_PAGE_ROUTE);
 
-      expect(clientAllergens).toEqual({ status: "recorded", known: ["milk"] });
-      expect(raw).not.toContain("kiwi");
+      expect(clientAllergens).toEqual({
+        status: "recorded",
+        known: ["milk"],
+        inOwnWords: ["kiwi"],
+      });
       expect(nutritionLibrary.recipes).toEqual([
         expect.objectContaining({
           ingredients: [
@@ -2456,6 +2529,29 @@ function fullWeekOf({ oats, porridge }: StoredPorridge) {
   };
 }
 
+async function clientAllergicToSesameAndKiwi(): Promise<string> {
+  const clientId = await programs.approvedClient(
+    ANA_CLIENT,
+    submissionReportingAllergies(["Sesame", "kiwi"]),
+  );
+  await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+
+  return clientId;
+}
+
+/** Writes the row itself: the application refuses to save a draft naming a food of another coach. */
+async function storeDraftNamingInstead(
+  clientId: string,
+  { foodId, replacement }: { foodId: string; replacement: string },
+): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `update app.program_versions set content = replace(content::text, $2, $3)::jsonb
+      where status = 'draft'
+        and program_id = (select id from app.programs where client_id = $1)`,
+    values: [clientId, foodId, replacement],
+  });
+}
+
 /** Her draft's nutrition and the coach's nutrition library, as the builder is given them. */
 async function openedDraftOf(clientId: string) {
   return pageDataIn<{
@@ -2464,6 +2560,8 @@ async function openedDraftOf(clientId: string) {
       foods: { foodId: string; name: string }[];
       recipes: unknown[];
     };
+    clientAllergens: unknown;
+    foodAllergens: unknown;
   }>(
     await programs.openBuilderData(COACH_SESSION, clientId),
     BUILDER_PAGE_ROUTE,

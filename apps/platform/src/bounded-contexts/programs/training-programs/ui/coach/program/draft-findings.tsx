@@ -1,15 +1,22 @@
 import { cn } from "~/shared/design-system/lib";
-import { Button } from "~/shared/design-system/primitives";
+import { Button, InlineWarning } from "~/shared/design-system/primitives";
 import { RotateCcw } from "lucide-react";
 
+import { coachClientFoodAllergensPath } from "~/bounded-contexts/clients/public/paths";
 import {
+  NutritionWarnings,
   PublishWarnings,
   weekdayAbbreviation,
   type Block,
+  type MealSlot,
+  type NutritionWarning,
   type PublishWarning,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { FindingRow, FindingSection } from "./finding-list";
+import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+import { FindingLinkRow, FindingRow, FindingSection } from "./finding-list";
+import { nutritionWarningText } from "./nutrition-warning-text";
 import { isPlaceRefusal } from "./place-refusals";
 import {
   PublishRefusalList,
@@ -17,116 +24,180 @@ import {
   type ListedRefusal,
 } from "./publish-refusal-list";
 
-export type FindingTarget = { blockId: string; sessionId?: string };
+export type DraftWarning = PublishWarning | NutritionWarning;
 
-/** Who the keep-her-place refusals are about, and the one action that puts back what she has trained. */
-export type PlaceRepair = { firstName: string; onRestore: () => void };
+export type FindingTarget =
+  | { kind: "block"; blockId: string; sessionId?: string }
+  | { kind: "meal"; slot: MealSlot }
+  | { kind: "day"; day: Weekday }
+  | {
+      kind: "meal-item";
+      slot: MealSlot;
+      itemId: string;
+      ingredientPosition: number | null;
+    }
+  | { kind: "client-allergens" };
+
+/** Who the findings are about. */
+export type FindingsClient = {
+  clientId: string;
+  firstName: string;
+  gender: ClientGender;
+};
 
 type RestoreLayout = "full-width" | "content-from-sm";
 
 export type ListedFindings = {
   refusals: readonly ListedRefusal[];
-  warnings: readonly PublishWarning[];
+  warnings: readonly DraftWarning[];
 };
 
 type DraftFindingsProps = ListedFindings & {
   refusalsHeading?: string;
   blocks: readonly Block[];
-  gender: ClientGender;
-  placeRepair: PlaceRepair;
+  client: FindingsClient;
   restoreLayout: RestoreLayout;
   onOpen: (target: FindingTarget) => void;
+  /** Puts back what the client has already trained. */
+  onRestore: () => void;
 };
 
-function publishWarningText(warning: PublishWarning): string {
+export function worthALookText(warnings: readonly DraftWarning[]): string {
+  return `${counted(warnings.length, "thing")} worth a look`;
+}
+
+function warningText(warning: DraftWarning, clientFirstName: string): string {
   switch (warning.code) {
     case "loading-weeks-without-deload":
-      return `More than ${warning.limit} loading weeks without a Deload`;
+      return `More than ${warning.limit} loading weeks without a Deload.`;
     case "strength-for-beginner":
-      return "Strength for a client whose level is beginner";
+      return "Strength for a client whose level is beginner.";
     case "large-muscle-on-one-day":
-      return `${warning.muscleGroup} is trained on fewer than 2 days`;
+      return `${warning.muscleGroup} is trained on fewer than 2 days.`;
     case "hard-days-in-a-row": {
       const [first, second] = warning.days;
 
-      return `Two hard days in a row without rest or easy cardio (${weekdayAbbreviation(first)} and ${weekdayAbbreviation(second)})`;
+      return `Two hard days in a row without rest or easy cardio (${weekdayAbbreviation(first)} and ${weekdayAbbreviation(second)}).`;
     }
     case "hard-rounds-before-heavy-legs":
-      return `HIIT the day before ${warning.sessionName}`;
+      return `HIIT the day before ${warning.sessionName}.`;
     case "too-many-hard-rounds":
-      return `More than ${warning.limit} HIIT sessions a week`;
+      return `More than ${warning.limit} HIIT sessions a week.`;
     case "superset-same-muscle":
-      return `${warning.sessionName} supersets two exercises on the same muscle`;
+      return `${warning.sessionName} supersets two exercises on the same muscle.`;
     case "session-over-target":
-      return `${warning.sessionName}, ${warning.minutes} min runs over the target`;
+      return `${warning.sessionName}, ${warning.minutes} min runs over the target.`;
+    default:
+      return nutritionWarningText(warning, clientFirstName);
   }
 }
 
-function findingTargetOf(warning: PublishWarning): FindingTarget | null {
-  if (!("blockId" in warning)) return null;
-
-  return {
-    blockId: warning.blockId,
-    sessionId: "sessionId" in warning ? warning.sessionId : undefined,
-  };
+function warningKey(warning: DraftWarning): string {
+  switch (warning.code) {
+    case "empty-meals":
+    case "day-off-target":
+    case "allergen-in-food":
+    case "unchecked-food":
+    case "own-word-allergens":
+    case "allergens-not-asked":
+      return NutritionWarnings.identityOf(warning);
+    default:
+      return PublishWarnings.identityOf(warning);
+  }
 }
 
-type WarningTextProps = { message: string };
+function findingTargetOf(warning: DraftWarning): FindingTarget | null {
+  switch (warning.code) {
+    case "empty-meals":
+      return { kind: "meal", slot: warning.first };
+    case "day-off-target":
+      return { kind: "day", day: warning.day };
+    case "allergen-in-food":
+    case "unchecked-food": {
+      const { slot, itemId, ingredientPosition } = warning;
 
-function OpeningWarningText({ message }: WarningTextProps) {
-  return (
-    <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 group-hover/finding:underline">
-      {message}
+      return { kind: "meal-item", slot, itemId, ingredientPosition };
+    }
+    case "own-word-allergens":
+    case "allergens-not-asked":
+      return { kind: "client-allergens" };
+    default:
+      if (!("blockId" in warning)) return null;
+
+      return {
+        kind: "block",
+        blockId: warning.blockId,
+        sessionId: "sessionId" in warning ? warning.sessionId : undefined,
+      };
+  }
+}
+
+type WarningRowProps = {
+  warning: DraftWarning;
+  client: FindingsClient;
+  onOpen: (target: FindingTarget) => void;
+};
+
+function WarningRow({ warning, client, onOpen }: WarningRowProps) {
+  const target = findingTargetOf(warning);
+  const sentence = (
+    <span className="min-w-0 flex-1">
+      <InlineWarning>
+        <span className="min-w-0 wrap-anywhere underline-offset-4 group-hover/finding:underline">
+          {warningText(warning, client.firstName)}
+        </span>
+      </InlineWarning>
     </span>
   );
-}
 
-function WarningText({ message }: WarningTextProps) {
+  if (target?.kind === "client-allergens") {
+    return (
+      <FindingLinkRow
+        onOpen={() => onOpen(target)}
+        to={coachClientFoodAllergensPath(client.clientId)}
+      >
+        {sentence}
+      </FindingLinkRow>
+    );
+  }
+
   return (
-    <span className="min-w-0 flex-1 text-sm leading-snug text-text-secondary">
-      {message}
-    </span>
+    <FindingRow onOpen={target ? () => onOpen(target) : undefined}>
+      {sentence}
+    </FindingRow>
   );
 }
 
 function WorthALook({
   warnings,
+  client,
   onOpen,
-}: Pick<DraftFindingsProps, "warnings" | "onOpen">) {
+}: Pick<DraftFindingsProps, "warnings" | "client" | "onOpen">) {
   return (
-    <FindingSection heading="Worth a look">
-      {warnings.map((warning) => {
-        const target = findingTargetOf(warning);
-        const message = publishWarningText(warning);
-
-        return (
-          <li key={PublishWarnings.identityOf(warning)}>
-            <FindingRow onOpen={target ? () => onOpen(target) : undefined}>
-              {target ? (
-                <OpeningWarningText message={message} />
-              ) : (
-                <WarningText message={message} />
-              )}
-            </FindingRow>
-          </li>
-        );
-      })}
+    <FindingSection heading={worthALookText(warnings)}>
+      {warnings.map((warning) => (
+        <li key={warningKey(warning)}>
+          <WarningRow client={client} onOpen={onOpen} warning={warning} />
+        </li>
+      ))}
     </FindingSection>
   );
 }
 
 function RestoreAction({
-  placeRepair,
+  firstName,
   layout,
+  onRestore,
 }: {
-  placeRepair: PlaceRepair;
+  firstName: string;
   layout: RestoreLayout;
+  onRestore: () => void;
 }) {
   return (
     <div className="mt-3 grid gap-1.5">
       <Button
         className={cn("w-full", { "sm:w-fit": layout === "content-from-sm" })}
-        onClick={placeRepair.onRestore}
+        onClick={onRestore}
         size="sm"
         type="button"
         variant="outline"
@@ -134,7 +205,7 @@ function RestoreAction({
         <RotateCcw aria-hidden="true" />
         Restore started blocks
       </Button>
-      <p className="text-xs text-text-secondary">{`Puts back what ${placeRepair.firstName} has already trained. Your other changes stay.`}</p>
+      <p className="text-xs text-text-secondary">{`Puts back what ${firstName} has already trained. Your other changes stay.`}</p>
     </div>
   );
 }
@@ -145,14 +216,14 @@ export function DraftFindings({
   warnings,
   refusalsHeading,
   blocks,
-  gender,
-  placeRepair,
+  client,
   restoreLayout,
   onOpen,
+  onRestore,
 }: DraftFindingsProps) {
   const placeRefusals = refusals.filter(isPlaceRefusal);
   const otherRefusals = refusals.filter((refusal) => !isPlaceRefusal(refusal));
-  const openBlock = (blockId: string) => onOpen({ blockId });
+  const openBlock = (blockId: string) => onOpen({ kind: "block", blockId });
 
   return (
     <div className="grid gap-6">
@@ -160,10 +231,14 @@ export function DraftFindings({
         <PublishRefusalList
           blocks={blocks}
           footer={
-            <RestoreAction layout={restoreLayout} placeRepair={placeRepair} />
+            <RestoreAction
+              firstName={client.firstName}
+              layout={restoreLayout}
+              onRestore={onRestore}
+            />
           }
-          gender={gender}
-          heading={`${placeRepair.firstName}’s place in the plan`}
+          gender={client.gender}
+          heading={`${client.firstName}’s place in the plan`}
           onOpenBlock={openBlock}
           refusals={placeRefusals}
         />
@@ -171,14 +246,14 @@ export function DraftFindings({
       {otherRefusals.length > 0 && (
         <PublishRefusalList
           blocks={blocks}
-          gender={gender}
+          gender={client.gender}
           heading={refusalsHeading}
           onOpenBlock={openBlock}
           refusals={otherRefusals}
         />
       )}
       {warnings.length > 0 && (
-        <WorthALook onOpen={onOpen} warnings={warnings} />
+        <WorthALook client={client} onOpen={onOpen} warnings={warnings} />
       )}
     </div>
   );

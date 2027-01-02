@@ -7,8 +7,14 @@ import type { ClientCycleFacts } from "./client-cycle-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { ClientNutritionFacts } from "./client-nutrition-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
+import type { MealPlan } from "./meal-filling";
 import { OwnFormula } from "./own-formula";
-import type { PlaceableNutrition } from "./placeable-nutrition-port";
+import type { FoodAllergensPort } from "./food-allergens-port";
+import type { FoodAllergens } from "./nutrition-warnings";
+import type {
+  PlaceableNutrition,
+  PlaceableRecipe,
+} from "./placeable-nutrition-port";
 import { Program } from "./program";
 import type { Block, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
@@ -94,6 +100,8 @@ const HER_NUTRITION: PlaceableNutrition = {
   mealTimeTags: [{ id: "mt-breakfast", label: "Breakfast" }],
 };
 
+const FOOD_ALLERGENS: FoodAllergens = { banana: null };
+
 const NO_NUTRITION: PlaceableNutrition = {
   foods: [],
   recipes: [],
@@ -150,6 +158,7 @@ const CYCLE_FACTS: ClientCycleFacts = {
 const CLIENT_ALLERGENS: ClientAllergens = {
   status: "recorded",
   known: ["sesame"],
+  inOwnWords: ["kiwi"],
 };
 
 const HOURS_EAST_OF_UTC: Record<string, number> = {
@@ -207,6 +216,49 @@ const DRAFT_VERSION: ProgramVersionSnapshot = {
   updatedAt: SAVED,
   publishedAt: null,
 };
+
+const PER_100G = { kcal: 89, protein: 1.1, carb: 22.8, fat: 0.3 };
+
+function planPlacing(...foodIds: string[]): MealPlan {
+  return {
+    meals: [{ id: "breakfast", name: "Breakfast", time: "08:00" }],
+    filledMeals: [
+      {
+        day: "mon",
+        mealId: "breakfast",
+        items: foodIds.map((foodId) => ({
+          id: `placed-${foodId}`,
+          kind: "food",
+          foodId,
+          name: foodId,
+          icon: "other",
+          grams: 100,
+          per100g: PER_100G,
+        })),
+      },
+    ],
+  };
+}
+
+function porridgeMadeOf(...foodIds: string[]): PlaceableRecipe {
+  return {
+    recipeId: "porridge",
+    name: "Porridge",
+    icon: null,
+    prepMinutes: 5,
+    cookMinutes: 10,
+    instructions: "",
+    tagIds: [],
+    ingredients: foodIds.map((foodId) => ({
+      foodId,
+      name: foodId,
+      grams: 40,
+      method: "boiled",
+      ...PER_100G,
+      allergens: null,
+    })),
+  };
+}
 
 function foundationOf(weeks: number): Block {
   return {
@@ -270,6 +322,8 @@ type Arrangement = {
   allergensOf?: (clientId: string) => Promise<ClientAllergens>;
   timeZone?: string | null;
   now?: Date;
+  nutritionLibrary?: PlaceableNutrition;
+  allergensOfFoods?: FoodAllergensPort["allergensOf"];
 };
 
 function readDraft({
@@ -282,6 +336,8 @@ function readDraft({
   allergensOf = async () => CLIENT_ALLERGENS,
   timeZone = "Europe/Bucharest",
   now = NOW,
+  nutritionLibrary = HER_NUTRITION,
+  allergensOfFoods = async () => FOOD_ALLERGENS,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
     clientIdentityPort: {
@@ -292,6 +348,7 @@ function readDraft({
     clientCoachingPort: { find: async () => clientCoaching },
     clientNutritionPort: { factsOf },
     clientAllergensPort: { allergensOf },
+    foodAllergensPort: { allergensOf: allergensOfFoods },
     clientCyclePort: { factsOf: async () => CYCLE_FACTS },
     clientTimeZonePort: { timeZoneOf: async () => timeZone },
     zonedDaysPort: { dayOf: dayAtFixedOffset },
@@ -302,7 +359,7 @@ function readDraft({
     },
     placeableNutritionPort: {
       listFor: async (coachAccountId) =>
-        coachAccountId === COACH_ACCOUNT_ID ? HER_NUTRITION : NO_NUTRITION,
+        coachAccountId === COACH_ACCOUNT_ID ? nutritionLibrary : NO_NUTRITION,
     },
     ownFormulasPort: {
       list: async (ownerAccountId) =>
@@ -356,6 +413,8 @@ describe("ReadProgramDraftUseCase", () => {
       },
       libraryExercises: [WALKING, ARCHIVED_SQUAT],
       nutritionLibrary: HER_NUTRITION,
+      clientAllergens: CLIENT_ALLERGENS,
+      foodAllergens: FOOD_ALLERGENS,
       coachingFacts: {
         goal: "Build muscle",
         level: "intermediate",
@@ -375,12 +434,48 @@ describe("ReadProgramDraftUseCase", () => {
       },
       ownFormulas: [STRENGTH_CLIENTS],
       cycle: { ...CYCLE_FACTS, today: "2026-11-22" },
-      clientAllergens: CLIENT_ALLERGENS,
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,
       now: NOW,
       dayOne: null,
       publishedPlan: null,
+    });
+  });
+
+  it("asks once what the placed foods and the library's foods and recipe ingredients hold, each food once", async () => {
+    // arrange
+    const allergensOfFoods = vi.fn<FoodAllergensPort["allergensOf"]>(
+      async () => FOOD_ALLERGENS,
+    );
+    const readProgramDraftUseCase = readDraft({
+      programs: [
+        anasProgram([
+          {
+            ...DRAFT_VERSION,
+            content: {
+              ...CONTENT,
+              nutrition: { mealPlan: planPlacing("banana", "archived-tahini") },
+            },
+          },
+        ]),
+      ],
+      nutritionLibrary: {
+        ...HER_NUTRITION,
+        recipes: [porridgeMadeOf("banana", "archived-oats")],
+      },
+      allergensOfFoods,
+    });
+
+    // act
+    await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(allergensOfFoods).toHaveBeenCalledExactlyOnceWith({
+      coachAccountId: COACH_ACCOUNT_ID,
+      foodIds: ["banana", "archived-tahini", "archived-oats"],
     });
   });
 

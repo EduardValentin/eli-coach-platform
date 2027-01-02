@@ -18,6 +18,13 @@ type ProgramPublicationIncident = {
 
 type SavedDraft = { clientId: string; versionNumber: number };
 
+/** Kinds and counts only: what a warning says may name the client's allergies. */
+export type PublishedWithWarnings = {
+  clientId: string;
+  versionNumber: number;
+  warningCounts: Readonly<Record<string, number>>;
+};
+
 type DraftSaveRefusal = {
   clientId: string;
   reason: "unreadable" | Exclude<SaveProgramDraftResult["status"], "saved">;
@@ -28,6 +35,10 @@ export interface ProgramIncidentsPort {
   paidCoachingNotSettled(incident: ClientFailure): void;
   programPublicationEmailFailed(incident: ProgramPublicationIncident): void;
   programPublicationBellFailed(incident: ProgramPublicationIncident): void;
+  programPublished(publication: PublishedWithWarnings): void;
+  publicationWarningsNotCounted(
+    incident: ClientFailure & { versionNumber: number },
+  ): void;
   draftSaved(draft: SavedDraft): void;
   draftSaveRefused(refusal: DraftSaveRefusal): void;
   ownFormulaSaved(incident: { formulaId: string }): void;

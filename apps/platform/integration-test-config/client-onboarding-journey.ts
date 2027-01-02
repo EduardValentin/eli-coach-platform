@@ -237,6 +237,25 @@ export function regularSubmission(): OnboardingSubmission {
   };
 }
 
+/** The regular answers, reporting these allergies. */
+export function submissionReportingAllergies(
+  allergies: readonly string[],
+): OnboardingSubmission {
+  const submission = regularSubmission();
+
+  return {
+    ...submission,
+    answers: {
+      ...submission.answers,
+      "nutrition-lifestyle": {
+        ...submission.answers["nutrition-lifestyle"],
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: [...allergies],
+      },
+    },
+  };
+}
+
 export function givenConsents(): OnboardingConsentInstants {
   return {
     specialCategoryAt: CONSENT_GIVEN_AT.toISOString(),

@@ -10,7 +10,7 @@ export type RecipeSafetyFinding = {
   uncheckedFoods: string[];
 };
 
-/** Whether a recipe's foods are safe for one client. */
+/** Whether foods are safe for one client: a recipe's, or one placed food. */
 export class RecipeSafety {
   static of(
     client: ClientAllergens,

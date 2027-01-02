@@ -16,6 +16,7 @@ import { ApiIntegrationTestSuite } from "~integration-test-config/api-integratio
 import {
   ClientOnboardingJourney,
   regularSubmission,
+  submissionReportingAllergies,
 } from "~integration-test-config/client-onboarding-journey";
 import { CheckInsJourney } from "~integration-test-config/check-ins-journey";
 import { ClientsJourney } from "~integration-test-config/clients-journey";
@@ -24,6 +25,7 @@ import {
   type ExerciseFields,
   type PlayableExercise,
 } from "~integration-test-config/exercise-library-journey";
+import { FoodLibraryJourney } from "~integration-test-config/food-library-journey";
 import { NotificationsJourney } from "~integration-test-config/notifications-journey";
 import {
   CLIENT_SESSION,
@@ -47,13 +49,17 @@ import {
 } from "~integration-test-config/subscriptions-journey";
 import {
   BACK_SQUAT,
+  BANANA,
   beginnerPlan,
   clientSessionOf,
   coachClientPage,
+  DAILY_TARGETS,
   exerciseRow,
   filledPlan,
   intervalsSegment,
+  MEAL_PLAN,
   NO_TEXTS,
+  placedFoodOf,
   planBlock,
   PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
@@ -84,6 +90,7 @@ const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const clients = new ClientsJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
+const foods = new FoodLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 const checkIns = new CheckInsJourney(rig);
 const notifications = new NotificationsJourney(rig);
@@ -628,6 +635,46 @@ describe("publishing a client's program, and discarding its draft", () => {
       expect(await programs.publicationRowsOf(clientId)).toEqual([
         expect.objectContaining({ number: 1, status: "published" }),
       ]);
+    });
+
+    it("publishes a draft whose food carries her allergen, with every other nutrition warning beside it, and keeps her allergies out of the version", async () => {
+      // arrange
+      const clientId = await clientWithEveryFoodWarning();
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "published" });
+      const [version] = await programs.versionRowsOf(clientId);
+      const content = JSON.stringify(version.content);
+      expect(version.status).toBe("published");
+      expect(content).toContain("Tahini");
+      expect(content).not.toMatch(/allerg|sesame|kiwi/i);
+    });
+
+    it("stays published when the allergens of its food cannot be read", async () => {
+      // arrange
+      const clientId = await clientWithEveryFoodWarning();
+      await suite.postgres.executeSql({
+        sql: "alter table app.foods rename to foods_out_of_reach",
+      });
+
+      try {
+        // act
+        const response = await programs.publishStoredDraft(clientId);
+
+        // assert
+        expect(response.status).toBe(200);
+        expect(await programs.publicationRowsOf(clientId)).toEqual([
+          expect.objectContaining({ number: 1, status: "published" }),
+        ]);
+      } finally {
+        await suite.postgres.executeSql({
+          sql: "alter table app.foods_out_of_reach rename to foods",
+        });
+      }
     });
 
     it("publishes a cardio day whose intervals segment names an exercise", async () => {
@@ -1867,6 +1914,41 @@ async function clientWithDraft(
   );
   await programs.start(clientId, setup);
   await programs.saveOverStoredDraft(clientId, content);
+
+  return clientId;
+}
+
+/** Her draft holds tahini she is allergic to and an unchecked banana on a Monday off its target, every other day empty; kiwi is in her own words. */
+async function clientWithEveryFoodWarning(): Promise<string> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const tahini = await foods.createAccepted(COACH_SESSION, {
+    ...BANANA,
+    name: "Tahini",
+    allergens: ["sesame"],
+  });
+  const banana = await foods.createAccepted(COACH_SESSION, BANANA);
+  const clientId = await programs.approvedClient(
+    ANA_CLIENT,
+    submissionReportingAllergies(["Sesame", "kiwi"]),
+  );
+  await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+  await programs.saveOverStoredDraft(clientId, {
+    ...filledPlan(squat.id),
+    nutrition: {
+      dailyTargets: DAILY_TARGETS,
+      mealPlan: {
+        ...MEAL_PLAN,
+        filledMeals: MEAL_PLAN.meals.map(({ id: mealId }) => ({
+          day: "mon",
+          mealId,
+          items: [tahini, banana].map((food) => ({
+            ...placedFoodOf(food),
+            id: `${mealId}-${food.id}`,
+          })),
+        })),
+      },
+    },
+  });
 
   return clientId;
 }

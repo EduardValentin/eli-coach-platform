@@ -5,9 +5,11 @@ import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PaidCoachingPort } from "./paid-coaching-port";
 import type { Program, PublishedPlan } from "./program";
+import type { ProgramContent } from "./program-content";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+import type { ClientLevel } from "./vocabulary";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
 type PublishProgramCommand = {
@@ -28,8 +30,14 @@ type ProgramPublication = {
   publishedAt: Date;
 };
 
+type PublishedDraft = { level: ClientLevel; content: ProgramContent };
+
 export type PublishProgramResult =
-  | { status: "published"; publication: ProgramPublication }
+  | {
+      status: "published";
+      publication: ProgramPublication;
+      draft: PublishedDraft;
+    }
   | { status: "refused"; refusals: ProgramPublishRefusal[]; now: Date }
   | {
       status:
@@ -139,6 +147,7 @@ export class PublishProgramUseCase {
         versionNumber: draft.versionNumber,
         publishedAt: now,
       },
+      draft: { level: program.level, content: draft.content },
     };
   }
 

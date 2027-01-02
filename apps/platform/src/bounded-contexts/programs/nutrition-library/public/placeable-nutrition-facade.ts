@@ -47,7 +47,20 @@ export type NutritionOwnershipQuestion = {
   recipeIds: readonly string[];
 };
 
+export type FoodAllergensQuestion = {
+  coachAccountId: string;
+  foodIds: readonly string[];
+};
+
+export type FoodAllergensDto = {
+  foodId: string;
+  allergens: string[] | null; // null when nobody checked the food
+};
+
 export interface PlaceableNutritionFacade {
   listPlaceable(coachAccountId: string): Promise<PlaceableNutrition>;
+  allergensOfFoods(
+    question: FoodAllergensQuestion,
+  ): Promise<FoodAllergensDto[]>;
   ownsAll(question: NutritionOwnershipQuestion): Promise<boolean>;
 }

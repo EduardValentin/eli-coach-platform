@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -12,7 +13,12 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterProvider,
+  type LoaderFunction,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -28,20 +34,32 @@ import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   programBuilderPath,
   programDraftSavePath,
+  programTextsPath,
+  programPublicationPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  DailyTargetsCalculation,
+  MealFilling,
+  NutritionWarnings,
   ProgramSuggestions,
+  PublishWarnings,
   type Block,
   type BlockSetup,
   type ExerciseRow,
   type LibraryExercise,
+  type MealPlan,
+  type PlacedFood,
+  type PlacedRecipe,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { Toaster } from "~/shared/design-system/toast";
 
 import ProgramBuilderRoute from "~/surfaces/coach-portal/pages/client-program-builder/client-program-builder";
-import { stubMatchMedia } from "~test-support/viewport";
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
+
+import { DraftReview } from "./draft-review";
+import { dayHeaderOf } from "./meal-week";
 
 type User = ReturnType<typeof userEvent.setup>;
 type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
@@ -52,10 +70,10 @@ const SAVED_AT = "2026-11-23T09:01:00.000Z";
 const TODAY = "2026-12-04T12:00:00.000Z";
 const HER_START = "2026-12-13T08:00:00.000Z";
 const HARD_DAYS =
-  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
-const BEGINNER_STRENGTH = "Strength for a client whose level is beginner";
+  "Two hard days in a row without rest or easy cardio (Fri and Sat).";
+const BEGINNER_STRENGTH = "Strength for a client whose level is beginner.";
 const FULL_BODY_B_SUPERSET =
-  "Full Body B supersets two exercises on the same muscle";
+  "Full Body B supersets two exercises on the same muscle.";
 
 const BLOCK_SETUP: BlockSetup = {
   splitShape: "full-body",
@@ -227,6 +245,8 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
       mealHabits: null,
     },
     ownFormulas: [],
+    clientAllergens: { status: "not-asked" },
+    foodAllergens: {},
     nutritionLibrary: { foods: [], recipes: [], mealTimeTags: [] },
     cycle: {
       cycleMode: null,
@@ -234,7 +254,6 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
       cycleLengthDays: null,
       today: "2026-11-22",
     },
-    clientAllergens: { status: "none" },
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
@@ -274,6 +293,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -283,16 +303,41 @@ afterAll(() => {
 });
 
 async function renderBuilder(view: DraftView): Promise<User> {
+  return renderBuilderAt(programBuilderPath(CLIENT_ID), () => view);
+}
+
+/** Opens the builder on its Texts, where leaving them loads the draft again: the section a warning opens shows only once `finishLoading` is called. */
+async function renderTextsLeavingSlowly(view: DraftView) {
+  let finishLoading = () => {};
+  const loaded = new Promise<void>((resolve) => {
+    finishLoading = resolve;
+  });
+  const user = await renderBuilderAt(
+    programTextsPath(CLIENT_ID),
+    async ({ request }) => {
+      if (!request.url.endsWith(programTextsPath(CLIENT_ID))) await loaded;
+
+      return view;
+    },
+  );
+
+  return { user, finishLoading };
+}
+
+async function renderBuilderAt(
+  path: string,
+  loader: LoaderFunction,
+): Promise<User> {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const router = createMemoryRouter(
     [
       {
         Component: ProgramBuilderRoute,
-        loader: () => view,
+        loader,
         path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
       },
     ],
-    { initialEntries: [programBuilderPath(CLIENT_ID)] },
+    { initialEntries: [path] },
   );
   render(
     <>
@@ -328,7 +373,13 @@ function entriesUnder(part: HTMLElement): string[] {
 }
 
 function worthALook(): HTMLElement {
-  return within(review()).getByRole("region", { name: "Worth a look" });
+  return within(review()).getByRole("region", {
+    name: /worth a look$/,
+  });
+}
+
+function focused(): HTMLElement {
+  return document.activeElement as HTMLElement;
 }
 
 function entryHolding(element: HTMLElement): HTMLElement {
@@ -427,7 +478,7 @@ describe("the draft review count in the top bar", () => {
     ).toEqual(["The plan cannot start with a Deload"]);
     expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
     expect(
-      within(review()).getByRole("list", { name: "Worth a look" }),
+      within(review()).getByRole("list", { name: "1 thing worth a look" }),
     ).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
@@ -462,7 +513,7 @@ describe("the draft review count in the top bar", () => {
     expect(countNames()).toEqual(["2 things worth a look"]);
     await openReview(user, "2 things worth a look");
     expect(entriesUnder(worthALook())).toEqual([
-      "More than 5 loading weeks without a Deload",
+      "More than 5 loading weeks without a Deload.",
       HARD_DAYS,
     ]);
   });
@@ -541,7 +592,7 @@ describe("the Review the draft list", () => {
     expect(headings).toEqual([
       "Review the draft",
       "Before you can publish",
-      "Worth a look",
+      "1 thing worth a look",
     ]);
   });
 
@@ -706,6 +757,824 @@ describe("the Review the draft list", () => {
       ).not.toBeInTheDocument(),
     );
     expect(theCount).toHaveFocus();
+  });
+});
+
+describe("nutrition in the Review the draft list", () => {
+  const TAHINI: PlacedFood = {
+    id: "item-tahini",
+    kind: "food",
+    foodId: "tahini",
+    name: "Tahini",
+    icon: "apple",
+    grams: 100,
+    per100g: { kcal: 595, protein: 17, carb: 21, fat: 54 },
+  };
+  const CALCULATION = new DailyTargetsCalculation({
+    ...draftView().nutritionFacts,
+    gender: "female",
+  });
+  const ONE_MEAL_HELD: MealPlan = {
+    meals: [{ id: "lunch", name: "Lunch", time: "13:00" }],
+    filledMeals: [{ day: "tue", mealId: "lunch", items: [TAHINI] }],
+  };
+
+  function draftHolding(mealPlan: MealPlan): Partial<DraftView> {
+    return {
+      content: {
+        ...withBlock(filledPlan(), 1, supersetInFullBodyB),
+        nutrition: {
+          mealPlan,
+          dailyTargets: CALCULATION.withDailyCalories(
+            CALCULATION.shown(undefined),
+            451,
+          ),
+        },
+      },
+      libraryExercises: [BARBELL_SQUAT],
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: [],
+      },
+      foodAllergens: { tahini: ["sesame"] },
+    };
+  }
+
+  it("lists training and nutrition warnings together, as many as the count says", async () => {
+    // arrange
+    const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+
+    // act
+    await openReview(user, "5 things worth a look");
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "5 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+      "6 meals are empty.",
+      "Tuesday is 144 kcal over.",
+      "Tuesday lunch contains sesame (Tahini).",
+    ]);
+  });
+
+  it("counts and lists the training warnings alone once the last placed item is removed", async () => {
+    // arrange
+    const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Program sections" }),
+      ).getByRole("button", { name: "Meal plan" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+    );
+    expect(countNames()).toEqual(["5 things worth a look"]);
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Remove Tahini" }),
+    );
+    await openReview(user, "2 things worth a look");
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+    ]);
+  });
+
+  it("recounts in place when the last placed item goes while the list is open", async () => {
+    // arrange
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { client, content } = draftView();
+    const reviewOf = (mealPlan: MealPlan) => (
+      <MemoryRouter>
+        <DraftReview
+          blocks={content.plan.blocks}
+          client={client}
+          coachingEnded={false}
+          arriveAtFinding={() => null}
+          onOpenFinding={() => {}}
+          onRestore={() => {}}
+          refusals={[]}
+          warnings={[
+            ...PublishWarnings.of(
+              withBlock(content, 1, supersetInFullBodyB).plan.blocks,
+              {
+                level: "beginner",
+                exercisesById: new Map([[BARBELL_SQUAT.id, BARBELL_SQUAT]]),
+              },
+            ),
+            ...NutritionWarnings.of({
+              mealPlan,
+              dailyCalories: 451,
+              clientAllergens: {
+                status: "recorded",
+                known: ["sesame"],
+                inOwnWords: [],
+              },
+              foodAllergens: { tahini: ["sesame"] },
+            }),
+          ]}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(reviewOf(ONE_MEAL_HELD));
+    await openReview(user, "5 things worth a look");
+
+    // act
+    rerender(reviewOf(MealFilling.withoutItem(ONE_MEAL_HELD, TAHINI.id)));
+
+    // assert
+    expect(
+      within(worthALook()).getByRole("heading", {
+        name: "2 things worth a look",
+      }),
+    ).toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([
+      HARD_DAYS,
+      FULL_BODY_B_SUPERSET,
+    ]);
+    expect(countNames()).toEqual(["2 things worth a look"]);
+  });
+
+  const SESAME_BOWL: PlacedRecipe = {
+    id: "item-bowl",
+    kind: "recipe",
+    recipeId: "bowl",
+    name: "Sesame bowl",
+    icon: null,
+    prepMinutes: 5,
+    cookMinutes: 10,
+    instructions: "",
+    ingredients: [
+      {
+        foodId: "rice",
+        name: "Rice",
+        grams: 100,
+        method: "boiled",
+        per100g: { kcal: 130, protein: 3, carb: 28, fat: 0 },
+      },
+      {
+        foodId: "tahini",
+        name: "Tahini",
+        grams: 20,
+        method: "raw",
+        per100g: TAHINI.per100g,
+      },
+    ],
+  };
+  const TAHINI_TWICE_AROUND_A_BOWL: MealPlan = {
+    ...ONE_MEAL_HELD,
+    filledMeals: [
+      {
+        day: "tue",
+        mealId: "lunch",
+        items: [TAHINI, SESAME_BOWL, { ...TAHINI, id: "item-tahini-again" }],
+      },
+    ],
+  };
+  const TAHINI_ALONE = "Tuesday lunch contains sesame (Tahini).";
+  const TUESDAY_OVER = "Tuesday is 144 kcal over.";
+
+  function draftWithBowl(): Partial<DraftView> {
+    return {
+      ...draftHolding(TAHINI_TWICE_AROUND_A_BOWL),
+      foodAllergens: { tahini: ["sesame"], rice: [] },
+    };
+  }
+
+  function railEntry(name: string): HTMLElement {
+    return within(
+      screen.getByRole("navigation", { name: "Program sections" }),
+    ).getByRole("button", { name });
+  }
+
+  function mealPane(name: string): HTMLElement | null {
+    return screen.queryByRole("complementary", { name });
+  }
+
+  function tuesdayHeader(): HTMLElement {
+    return screen.getByRole("rowheader", { name: "Tuesday" });
+  }
+
+  function openDrawer(name: string): HTMLElement | null {
+    return screen.queryByRole("dialog", { name, hidden: true });
+  }
+
+  const LEAVING = "list-out";
+
+  /** jsdom runs no CSS animation, so a closed list leaves at once there. This keeps it leaving, as a browser does, until `finishLeaving`. */
+  function keepClosedListsLeaving() {
+    const computedStyleOf = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation(
+      (element, pseudoElement) => {
+        const style = computedStyleOf(element, pseudoElement);
+        if (element.getAttribute("role") !== "dialog") return style;
+
+        return new Proxy(style, {
+          get(real, property) {
+            if (property === "animationName") {
+              return element.getAttribute("data-state") === "closed"
+                ? LEAVING
+                : "list-in";
+            }
+            const value: unknown = Reflect.get(real, property);
+
+            return typeof value === "function" ? value.bind(real) : value;
+          },
+        });
+      },
+    );
+  }
+
+  function finishLeaving(list: HTMLElement) {
+    const ended = new Event("animationend", { bubbles: true });
+    fireEvent(list, Object.assign(ended, { animationName: LEAVING }));
+  }
+
+  describe.each([
+    {
+      list: "Review the draft",
+      opener: { name: /worth a look$/ },
+    },
+    {
+      list: "Publish version 1",
+      opener: { name: "Publish" },
+    },
+  ])("a nutrition warning chosen under $list", ({ list, opener }) => {
+    /** Chooses the warning, or the one at `position` among those reading the same, and waits for the list to go. */
+    async function choose(user: User, sentence: string, position = 0) {
+      await user.click(screen.getByRole("button", opener));
+      const listed = await screen.findByRole("dialog", { name: list });
+      await user.click(
+        within(listed).getAllByRole("button", { name: sentence })[position],
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: list }),
+        ).not.toBeInTheDocument(),
+      );
+    }
+
+    it("opens the first empty meal on its picker, with focus on the meal's title", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+
+      // act
+      await choose(user, "6 meals are empty.");
+
+      // assert
+      await waitFor(() =>
+        expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/),
+      );
+      expect(railEntry("Meal plan")).toHaveAttribute("aria-current", "true");
+      expect(
+        within(mealPane("Monday · Lunch")!).getByRole("tablist", {
+          name: "What to add",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows the week with focus on the day's row header, which says how far off target the day is", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      await user.click(railEntry("Meal plan"));
+      await user.click(
+        await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+      );
+      expect(mealPane("Tuesday · Lunch")).toBeInTheDocument();
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+      // act
+      await choose(user, TUESDAY_OVER);
+
+      // assert
+      await waitFor(() => expect(tuesdayHeader()).toHaveFocus());
+      expect(mealPane("Tuesday · Lunch")).not.toBeInTheDocument();
+      expect(tuesdayHeader()).toHaveAccessibleDescription(
+        "144 kcal over target",
+      );
+      const row = tuesdayHeader().closest("tr");
+      expect(row).toHaveClass("has-[th:focus]:bg-surface-brand-soft");
+      expect(tuesdayHeader()).toHaveClass("focus:bg-surface-brand-soft");
+      expect(scrollIntoView.mock.contexts).toContain(row);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({
+        behavior: "instant",
+        block: "center",
+        inline: "start",
+      });
+
+      // act
+      await user.tab();
+
+      // assert
+      expect(tuesdayHeader()).not.toHaveFocus();
+      scrollIntoView.mockRestore();
+    });
+
+    it("opens the meal with focus on the name of a food placed on its own", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      const name = await within(
+        await screen.findByRole("complementary", { name: "Tuesday · Lunch" }),
+      ).findByRole("heading", { level: 3, name: "Tahini" });
+      await waitFor(() => expect(name).toHaveFocus());
+      expect(name.closest("li")).toHaveClass(
+        "has-[[data-item-name]:focus]:bg-surface-brand-soft",
+        "rounded-field",
+      );
+      expect(scrollIntoView.mock.contexts).toContain(name);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({
+        behavior: "instant",
+        block: "center",
+      });
+      scrollIntoView.mockRestore();
+    });
+
+    it("gives the focus to the ingredient's name when the food is part of a recipe", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftWithBowl()));
+
+      // act
+      await choose(
+        user,
+        "Tuesday lunch contains sesame (Tahini in Sesame bowl).",
+      );
+
+      // assert
+      const ingredients = within(
+        await screen.findByRole("complementary", { name: "Tuesday · Lunch" }),
+      ).getByRole("list", { name: "Ingredients of Sesame bowl" });
+      await waitFor(() => expect(ingredients).toContainElement(focused()));
+      expect(focused()).toHaveTextContent(/^Tahini · raw$/);
+      const row = focused().closest("li");
+      expect(row).toHaveClass(
+        "has-[[data-ingredient-name]:focus]:bg-surface-brand-soft",
+      );
+      expect(row).not.toHaveClass("rounded-field");
+    });
+
+    it("gives the focus to the second of two placements of one food when its own warning is chosen", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftWithBowl()));
+
+      // act
+      await choose(user, TAHINI_ALONE, 1);
+
+      // assert
+      const pane = await screen.findByRole("complementary", {
+        name: "Tuesday · Lunch",
+      });
+      const [first, second] = within(pane).getAllByRole("heading", {
+        level: 3,
+        name: "Tahini",
+      });
+      await waitFor(() => expect(second).toHaveFocus());
+      expect(first).not.toHaveFocus();
+    });
+
+    it("shows the placed items of a meal that was open on its picker", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      await user.click(railEntry("Meal plan"));
+      await user.click(
+        await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Add recipe or food" }),
+      );
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(
+          within(mealPane("Tuesday · Lunch")!).getByRole("heading", {
+            level: 3,
+            name: "Tahini",
+          }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it("shows the placed items of a meal that was open on a recipe's alternatives", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftWithBowl()));
+      await user.click(railEntry("Meal plan"));
+      await user.click(
+        await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Add an alternative to Sesame bowl",
+        }),
+      );
+      expect(mealPane("Alternatives")).toBeInTheDocument();
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(
+          within(mealPane("Tuesday · Lunch")!).getAllByRole("heading", {
+            level: 3,
+            name: "Tahini",
+          })[0],
+        ).toHaveFocus(),
+      );
+    });
+
+    it("closes Meals & times beside the week", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      await user.click(railEntry("Meal plan"));
+      await user.click(
+        await screen.findByRole("button", { name: "Meals & times" }),
+      );
+      expect(mealPane("Meals & times")).toBeInTheDocument();
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(mealPane("Tuesday · Lunch")).toBeInTheDocument(),
+      );
+      expect(mealPane("Meals & times")).not.toBeInTheDocument();
+    });
+
+    it("selects the Meal plan first when the day is chosen from a block", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      await openBlock(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+
+      // act
+      await choose(user, TUESDAY_OVER);
+
+      // assert
+      await waitFor(() => expect(tuesdayHeader()).toHaveFocus());
+      expect(railEntry("Meal plan")).toHaveAttribute("aria-current", "true");
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toBeInTheDocument();
+    });
+
+    it("selects the Meal plan first when a placed food is chosen from Daily targets", async () => {
+      // arrange
+      const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+      await user.click(railEntry("Daily targets"));
+      await screen.findByRole("heading", { level: 2, name: "Daily targets" });
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(
+          within(mealPane("Tuesday · Lunch")!).getByRole("heading", {
+            level: 3,
+            name: "Tahini",
+          }),
+        ).toHaveFocus(),
+      );
+      expect(railEntry("Meal plan")).toHaveAttribute("aria-current", "true");
+    });
+
+    describe("when the list has closed before the Meal plan shows", () => {
+      it.each([
+        {
+          sentence: TUESDAY_OVER,
+          place: "the day's row header",
+          destination: () => tuesdayHeader(),
+        },
+        {
+          sentence: TAHINI_ALONE,
+          place: "the placed food's name",
+          destination: () =>
+            within(mealPane("Tuesday · Lunch")!).getByRole("heading", {
+              level: 3,
+              name: "Tahini",
+            }),
+        },
+      ])(
+        "gives the focus to $place once it shows, and never scrolls to it again",
+        async ({ sentence, destination }) => {
+          // arrange
+          const { user, finishLoading } = await renderTextsLeavingSlowly(
+            draftView(draftHolding(ONE_MEAL_HELD)),
+          );
+          await choose(user, sentence);
+          await waitFor(() => expect(focused().tagName).toBe("H1"));
+          const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+          // act
+          finishLoading();
+
+          // assert
+          await waitFor(() => expect(destination()).toHaveFocus());
+          expect(scrollIntoView).toHaveBeenLastCalledWith(
+            expect.objectContaining({ behavior: "instant", block: "center" }),
+          );
+
+          // act
+          scrollIntoView.mockClear();
+          await user.tab();
+          destination().focus();
+
+          // assert
+          expect(scrollIntoView).not.toHaveBeenCalled();
+        },
+      );
+
+      it("gives the focus to the empty meal's title once its panel shows", async () => {
+        // arrange
+        const { user, finishLoading } = await renderTextsLeavingSlowly(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+        await choose(user, "6 meals are empty.");
+        await waitFor(() => expect(focused().tagName).toBe("H1"));
+
+        // act
+        finishLoading();
+
+        // assert
+        await waitFor(() =>
+          expect(focused()).toHaveTextContent(/^Monday · Lunch$/),
+        );
+      });
+
+      it("leaves the focus where she moved it meanwhile", async () => {
+        // arrange
+        const { user, finishLoading } = await renderTextsLeavingSlowly(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+        await choose(user, TUESDAY_OVER);
+        await waitFor(() => expect(focused().tagName).toBe("H1"));
+        const publish = screen.getByRole("button", { name: "Publish" });
+        publish.focus();
+        const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+        // act
+        finishLoading();
+        await waitFor(() => expect(tuesdayHeader()).toBeInTheDocument());
+
+        // assert
+        expect(publish).toHaveFocus();
+
+        // act
+        tuesdayHeader().focus();
+
+        // assert
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("on a phone", () => {
+      beforeEach(() => {
+        stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+      });
+
+      afterEach(() => {
+        stubMatchMedia((query) => query.includes("min-width"));
+      });
+
+      it("gives the focus to the day's row header", async () => {
+        // arrange
+        const user = await renderBuilder(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+
+        // act
+        await choose(user, TUESDAY_OVER);
+
+        // assert
+        await waitFor(() => expect(tuesdayHeader()).toHaveFocus());
+      });
+
+      it("opens the meal's drawer with the focus on the item", async () => {
+        // arrange
+        const user = await renderBuilder(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+
+        // act
+        await choose(user, TAHINI_ALONE);
+
+        // assert
+        await waitFor(() =>
+          expect(openDrawer("Tuesday · Lunch")).toBeInTheDocument(),
+        );
+        await waitFor(() =>
+          expect(
+            within(openDrawer("Tuesday · Lunch")!).getByRole("heading", {
+              level: 3,
+              name: "Tahini",
+            }),
+          ).toHaveFocus(),
+        );
+      });
+    });
+
+    describe("on a screen narrower than 80em", () => {
+      beforeEach(() => {
+        stubMatchMedia(
+          (query) => query.includes("min-width") && !query.includes("80em"),
+        );
+      });
+
+      afterEach(() => {
+        stubMatchMedia((query) => query.includes("min-width"));
+      });
+
+      it("gives the focus to the item inside the meal's drawer, and to the meal's cell once the drawer closes", async () => {
+        // arrange
+        const user = await renderBuilder(
+          draftView(draftHolding(ONE_MEAL_HELD)),
+        );
+        const focusedInTurn: string[] = [];
+        const noteFocus = () => focusedInTurn.push(focused().textContent ?? "");
+        document.addEventListener("focusin", noteFocus);
+
+        // act
+        await choose(user, TAHINI_ALONE);
+
+        // assert
+        const drawer = await screen.findByRole("dialog", {
+          name: "Tuesday · Lunch",
+        });
+        await waitFor(() =>
+          expect(
+            within(drawer).getByRole("heading", { level: 3, name: "Tahini" }),
+          ).toHaveFocus(),
+        );
+        expect(focusedInTurn).not.toContain("Tuesday · Lunch");
+        document.removeEventListener("focusin", noteFocus);
+
+        // act
+        await user.click(within(drawer).getByRole("button", { name: "Close" }));
+
+        // assert
+        await waitFor(() =>
+          expect(
+            screen.getByRole("button", { name: /^Tuesday, Lunch:/ }),
+          ).toHaveFocus(),
+        );
+      });
+
+      it.each([
+        {
+          warning: "6 meals are empty.",
+          drawer: "Monday · Lunch",
+          focus: /^Monday · Lunch$/,
+        },
+        { warning: TAHINI_ALONE, drawer: "Tuesday · Lunch", focus: /^Tahini$/ },
+      ])(
+        "opens the drawer of $drawer only once the list has left",
+        async ({ warning, drawer, focus }) => {
+          // arrange
+          keepClosedListsLeaving();
+          const user = await renderBuilder(
+            draftView(draftHolding(ONE_MEAL_HELD)),
+          );
+          await user.click(screen.getByRole("button", opener));
+          const listed = await screen.findByRole("dialog", { name: list });
+
+          // act
+          await user.click(
+            within(listed).getByRole("button", { name: warning }),
+          );
+
+          // assert
+          await waitFor(() => expect(dayHeaderOf("tue")).toBeInTheDocument());
+          expect(listed).toBeInTheDocument();
+          expect(openDrawer(drawer)).not.toBeInTheDocument();
+
+          // act
+          finishLeaving(listed);
+
+          // assert
+          await waitFor(() => expect(openDrawer(drawer)).toBeInTheDocument());
+          expect(listed).not.toBeInTheDocument();
+          await waitFor(() => expect(focused()).toHaveTextContent(focus));
+        },
+      );
+    });
+
+    it("asks about unsaved changes only once the list has left", async () => {
+      // arrange
+      keepClosedListsLeaving();
+      server.use(
+        http.put(
+          `*${programDraftSavePath(CLIENT_ID)}`,
+          () => new HttpResponse(null, { status: 500 }),
+        ),
+      );
+      const user = await renderBuilder(
+        draftView({
+          ...draftHolding(ONE_MEAL_HELD),
+          clientAllergens: { status: "not-asked" },
+        }),
+      );
+      await chooseOption(user, "Level", "Advanced");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await screen.findByRole("alert");
+      await user.click(screen.getByRole("button", opener));
+      const listed = await screen.findByRole("dialog", { name: list });
+
+      // act
+      await user.click(
+        within(listed).getByRole("link", {
+          name: "Jane has not been asked about allergies.",
+        }),
+      );
+
+      // assert
+      await waitFor(() =>
+        expect(listed).toHaveAttribute("data-state", "closed"),
+      );
+      expect(openDrawer("Unsaved changes")).not.toBeInTheDocument();
+
+      // act
+      finishLeaving(listed);
+
+      // assert
+      await waitFor(() =>
+        expect(openDrawer("Unsaved changes")).toBeInTheDocument(),
+      );
+      expect(listed).not.toBeInTheDocument();
+    });
+  });
+
+  it("publishes nothing and keeps her unsaved edits when a warning is chosen in the publish dialog", async () => {
+    // arrange
+    const publications: Request[] = [];
+    server.use(
+      http.put(
+        `*${programDraftSavePath(CLIENT_ID)}`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+      http.post(`*${programPublicationPath(CLIENT_ID)}`, ({ request }) => {
+        publications.push(request);
+
+        return HttpResponse.json({ error: "no-program" }, { status: 404 });
+      }),
+    );
+    const user = await renderBuilder(draftView(draftHolding(ONE_MEAL_HELD)));
+    await user.click(railEntry("Meal plan"));
+    await user.click(
+      await screen.findByRole("button", { name: /^Tuesday, Lunch:/ }),
+    );
+    const grams = screen.getByRole("textbox", { name: "Grams of Tahini" });
+    await user.clear(grams);
+    await user.type(grams, "110");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const publishing = await screen.findByRole("dialog", {
+      name: "Publish version 1",
+    });
+
+    // act
+    await user.click(
+      within(publishing).getByRole("button", { name: TAHINI_ALONE }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Publish version 1" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        within(mealPane("Tuesday · Lunch")!).getByRole("heading", {
+          level: 3,
+          name: "Tahini",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Grams of Tahini" }),
+    ).toHaveValue("110");
+    expect(publications).toEqual([]);
   });
 });
 

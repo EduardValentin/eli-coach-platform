@@ -38,6 +38,8 @@ function announce({
         paidCoachingNotSettled: vi.fn(),
         programPublicationEmailFailed: emailFailed,
         programPublicationBellFailed: bellFailed,
+        programPublished: vi.fn(),
+        publicationWarningsNotCounted: vi.fn(),
         draftSaved: vi.fn(),
         draftSaveRefused: vi.fn(),
         ownFormulaSaved: vi.fn(),

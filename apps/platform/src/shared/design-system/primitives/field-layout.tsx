@@ -23,6 +23,8 @@ type FieldLayoutProps = Omit<
   children: (controlAttributes: FieldControlAttributes) => React.ReactNode;
   error?: string;
   hint?: string;
+  /** For a group around the field that the hint also describes. */
+  hintId?: string;
   hintPlacement?: FieldHintPlacement;
   label: React.ReactNode;
   labelAdornment?: React.ReactNode;
@@ -37,6 +39,7 @@ export function FieldLayout({
   className,
   error,
   hint,
+  hintId: givenHintId,
   hintPlacement = "before-control",
   label,
   labelAdornment,
@@ -47,7 +50,7 @@ export function FieldLayout({
   ...props
 }: FieldLayoutProps) {
   const controlId = React.useId();
-  const hintId = `${controlId}-hint`;
+  const hintId = givenHintId ?? `${controlId}-hint`;
   const messageId = `${controlId}-message`;
   const invalid = error !== undefined;
   const hintLine = hint && <FieldHint id={hintId}>{hint}</FieldHint>;

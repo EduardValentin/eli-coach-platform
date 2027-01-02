@@ -100,6 +100,7 @@ export {
 export { OpenPlacedRecipePhotoUseCase } from "./open-placed-recipe-photo-use-case";
 export { OpenRecipePhotoUseCase } from "./open-recipe-photo-use-case";
 export { type PickableFoods } from "./pickable-foods";
+export { ReadFoodAllergensUseCase } from "./read-food-allergens-use-case";
 export { ReadPlacedRecipePhotoIdUseCase } from "./read-placed-recipe-photo-id-use-case";
 export { Recipe, type RecipeSnapshot } from "./recipe";
 export {

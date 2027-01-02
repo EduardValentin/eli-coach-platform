@@ -270,6 +270,7 @@ describe("PublishProgramUseCase", () => {
         versionNumber: 1,
         publishedAt: NOW,
       },
+      draft: { level: "beginner", content: publishableContent() },
     });
     expect(writes).toHaveLength(1);
     expect(writes[0].expectedUpdatedAt).toEqual(SAVED);

@@ -19,6 +19,7 @@ import {
   OpenRecipePhotoUseCase,
   ReadPlacedRecipePhotoIdUseCase,
   RECIPE_PHOTO_RENDITION,
+  ReadFoodAllergensUseCase,
   RecipeLibraryReading,
   RecipePhotoSaving,
   RecordNutritionUsageUseCase,
@@ -201,6 +202,9 @@ export function composeNutritionLibraryFacades(handles: {
           }),
         }),
         nutritionOwnership,
+        readFoodAllergensUseCase: new ReadFoodAllergensUseCase({
+          foodLibraryPort: postgresFoodLibraryRepository,
+        }),
         unitOfWork,
       }),
       nutritionUsageFacade: new NutritionUsageFacadeAdapter({
