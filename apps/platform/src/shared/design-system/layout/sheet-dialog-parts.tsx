@@ -6,12 +6,14 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
 
 import { cn } from "../lib/cn";
+import { SCROLL_AREA_FOCUS_RING_CLASS } from "../lib/scroll-area-focus-ring";
 import { buttonVariants } from "../primitives/button";
 
 export type ShownHeader = { description?: string };
@@ -23,6 +25,8 @@ export const ShownHeaderContext = createContext<
 export type SheetClose = "none" | "shown";
 
 export const SheetCloseContext = createContext<SheetClose>("none");
+
+export const SheetTitleContext = createContext<string | undefined>(undefined);
 
 type SheetBodyPresence = { shown: boolean; registerBody: () => () => void };
 
@@ -124,31 +128,95 @@ export function SheetDialogHeader({
   );
 }
 
+type SheetBodyEndSpace = "standard" | "none";
+
 type SheetDialogBodyProps = {
   children: ReactNode;
-  endSpace?: "standard" | "none";
+  endSpace?: SheetBodyEndSpace;
+  scroll?: "pointer" | "keyboard";
 };
+
+function bodyClass(endSpace: SheetBodyEndSpace) {
+  return cn("min-h-0 flex-1 overflow-y-auto px-5 pt-5 md:px-8 md:pt-6", {
+    "pb-6 md:pb-8": endSpace === "standard",
+  });
+}
 
 export function SheetDialogBody({
   children,
   endSpace = "standard",
+  scroll = "pointer",
 }: SheetDialogBodyProps) {
   const { registerBody } = useContext(SheetBodyContext);
 
   useLayoutEffect(() => registerBody(), [registerBody]);
 
+  if (scroll === "keyboard") {
+    return (
+      <KeyboardScrolledBody endSpace={endSpace}>
+        {children}
+      </KeyboardScrolledBody>
+    );
+  }
+
+  return <div className={bodyClass(endSpace)}>{children}</div>;
+}
+
+type KeyboardScrolledBodyProps = {
+  children: ReactNode;
+  endSpace: SheetBodyEndSpace;
+};
+
+function KeyboardScrolledBody({
+  children,
+  endSpace,
+}: KeyboardScrolledBodyProps) {
+  const title = useContext(SheetTitleContext);
+  const { scrollArea, content, isTaller } = useTallerThanBody();
+  const focusableRegion = {
+    "aria-label": title,
+    role: "region",
+    tabIndex: 0,
+  };
+
   return (
     <div
       className={cn(
-        "min-h-0 flex-1 overflow-y-auto px-5 pt-5 md:px-8 md:pt-6",
-        {
-          "pb-6 md:pb-8": endSpace === "standard",
-        },
+        "flex min-h-0 flex-1 flex-col",
+        SCROLL_AREA_FOCUS_RING_CLASS,
       )}
     >
-      {children}
+      <div
+        className={cn("isolate", bodyClass(endSpace))}
+        data-focus-inset
+        ref={scrollArea}
+        {...(isTaller ? focusableRegion : {})}
+      >
+        <div ref={content}>{children}</div>
+      </div>
     </div>
   );
+}
+
+function useTallerThanBody() {
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [isTaller, setIsTaller] = useState(false);
+
+  useLayoutEffect(() => {
+    const area = scrollArea.current;
+    if (!area || !content.current) return;
+    const measure = () => setIsTaller(area.scrollHeight > area.clientHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    observer.observe(content.current);
+
+    return () => observer.disconnect();
+  }, []);
+
+  return { scrollArea, content, isTaller };
 }
 
 type SheetDialogFooterProps = {

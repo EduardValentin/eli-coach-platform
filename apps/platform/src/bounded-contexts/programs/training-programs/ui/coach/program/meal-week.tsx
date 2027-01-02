@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 
-import { cn } from "~/shared/design-system/lib";
+import { cn, SCROLL_AREA_FOCUS_RING_CLASS } from "~/shared/design-system/lib";
 import { Card, IconActionButton } from "~/shared/design-system/primitives";
 
 import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-visuals";
@@ -41,10 +41,6 @@ const TOTALS_WIDTH_WITH_DIFFERENCE = "20.25rem";
 
 const DAY_COLUMN_CLASS =
   "sticky left-0 pr-1 pl-4 text-left text-sm font-semibold text-text-primary";
-
-/** The Day column stays above the scroll area and would cover its focus ring, so the card draws the ring over both. */
-const FOCUS_RING_CLASS =
-  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:-outline-offset-2 after:outline-focus-ring has-[>:focus-visible]:after:outline-2";
 
 /** The cell button fills its box by percentage. Chrome and Safari need a set height for that; in Firefox a set height keeps the row from growing with a long name. */
 const MEAL_CELL_BOX_CLASS = "h-22 p-1 supports-[-moz-appearance:none]:h-full";
@@ -474,7 +470,10 @@ export function MealWeek(props: MealWeekProps) {
   const hasDailyCalories = (dailyTargets?.dailyCalories ?? null) !== null;
 
   return (
-    <Card className={cn("overflow-hidden", FOCUS_RING_CLASS)} variant="panel">
+    <Card
+      className={cn("overflow-hidden", SCROLL_AREA_FOCUS_RING_CLASS)}
+      variant="panel"
+    >
       <div
         className="relative scroll-pl-14 overflow-x-auto rounded-[inherit]"
         data-focus-inset

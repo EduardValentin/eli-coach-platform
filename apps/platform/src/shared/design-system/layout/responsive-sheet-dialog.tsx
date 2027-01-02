@@ -13,6 +13,7 @@ import { BottomSheet } from "./bottom-sheet";
 import {
   SheetBodyPresenceProvider,
   SheetCloseContext,
+  SheetTitleContext,
   ShownHeaderContext,
   type SheetClose,
   type ShownHeader,
@@ -63,9 +64,11 @@ export function ResponsiveSheetDialog({
   const [shownHeader, setShownHeader] = useState<ShownHeader | null>(null);
   const spokenDescription = shownHeader ? shownHeader.description : description;
   const content = (
-    <ShownHeaderContext.Provider value={setShownHeader}>
-      <SheetBodyPresenceProvider>{children}</SheetBodyPresenceProvider>
-    </ShownHeaderContext.Provider>
+    <SheetTitleContext.Provider value={title}>
+      <ShownHeaderContext.Provider value={setShownHeader}>
+        <SheetBodyPresenceProvider>{children}</SheetBodyPresenceProvider>
+      </ShownHeaderContext.Provider>
+    </SheetTitleContext.Provider>
   );
 
   if (isMobileViewport) {

@@ -4,6 +4,7 @@ export {
   AccordionItem,
   AccordionTrigger,
 } from "./accordion";
+export { ActionNotice } from "./action-notice";
 export { Alert, AlertAction } from "./alert";
 export { Avatar } from "./avatar";
 export { Badge } from "./badge";

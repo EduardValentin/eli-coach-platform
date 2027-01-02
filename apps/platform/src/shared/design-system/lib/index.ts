@@ -58,6 +58,7 @@ export {
   VALUE_LG_CLASS,
   WIDGET_TITLE_CLASS,
 } from "./typography";
+export { SCROLL_AREA_FOCUS_RING_CLASS } from "./scroll-area-focus-ring";
 export { toggled } from "./toggled";
 export { useDisplayTimeZone } from "./use-display-time-zone";
 export { useIntervalWhileVisible } from "./use-interval-while-visible";
