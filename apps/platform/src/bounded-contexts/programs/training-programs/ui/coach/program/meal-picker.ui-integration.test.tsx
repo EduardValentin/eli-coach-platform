@@ -25,7 +25,12 @@ import {
 import { stubBrowserApis } from "~test-support/program-session-harness";
 
 import { MealPicker } from "./meal-picker";
-import { closestFirst, placedFoodFrom, placedRecipeFrom } from "./placing";
+import {
+  closestFirst,
+  placedFoodFrom,
+  placedRecipeFrom,
+  remainingShare,
+} from "./placing";
 
 const BREAKFAST: Meal = { id: "breakfast", name: "Breakfast", time: "08:00" };
 const AFTERNOON: Meal = {
@@ -143,7 +148,7 @@ type PickerStart = {
   mealPlan?: MealPlan;
   dailyTargets?: DailyTargets | null;
   nutritionLibrary?: Partial<PlaceableNutrition>;
-  onBack?: () => void;
+  back?: { label: string; onBack: () => void };
 };
 
 function renderPicker({
@@ -151,18 +156,16 @@ function renderPicker({
   mealPlan = planHolding(),
   dailyTargets = TARGETS,
   nutritionLibrary,
-  onBack,
+  back,
 }: PickerStart = {}) {
   const onPlace = vi.fn<(item: PlacedItem) => void>();
   render(
     <MealPicker
-      dailyTargets={dailyTargets ?? undefined}
-      meal={meal}
-      mealPlan={mealPlan}
+      back={back}
+      mealName={meal.name}
       nutritionLibrary={{ ...LIBRARY, ...nutritionLibrary }}
-      onBack={onBack}
       onPlace={onPlace}
-      slot={{ day: "mon", mealId: meal.id }}
+      share={remainingShare(mealPlan, "mon", dailyTargets ?? undefined)}
     />,
   );
 
@@ -521,10 +524,10 @@ describe("moving around the picker", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers a way back only when there is a meal to go back to", async () => {
+  it("offers a way back, named by its panel, only when there is one", async () => {
     // arrange
     const onBack = vi.fn();
-    const { user } = renderPicker({ onBack });
+    const { user } = renderPicker({ back: { label: "Back to meal", onBack } });
 
     // act
     await user.click(screen.getByRole("button", { name: "Back to meal" }));
@@ -538,7 +541,7 @@ describe("moving around the picker", () => {
 
     // assert
     expect(
-      screen.queryByRole("button", { name: "Back to meal" }),
+      screen.queryByRole("button", { name: /^Back to/ }),
     ).not.toBeInTheDocument();
   });
 });

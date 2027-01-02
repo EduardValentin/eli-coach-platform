@@ -45,6 +45,7 @@ import {
   type Block,
   type BlockType,
   type CalendarDay,
+  type CyclePhase,
   type LibraryExercise,
   type LibraryTarget,
   type MealSlot,
@@ -95,6 +96,8 @@ import { LibraryPanel } from "./library-panel";
 import { MealPanel, placedNameOf } from "./meal-panel";
 import { dayHeaderOf } from "./meal-week";
 import { MealsPanel } from "./meals-panel";
+import { PhaseExtrasPanel } from "./phase-extras-panel";
+import { phaseWeeksOf } from "./phase-week";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
@@ -276,6 +279,9 @@ function dayCopiedBy(shown: OpenMealPanel | null): Weekday | null {
     : null;
 }
 
+/** The phase whose week stands in for the base week, and whether its extras are open beside it. */
+type ShownPhase = { phase: CyclePhase; extrasOpen: boolean };
+
 /** The day or placed food a finding shows the coach, until it has taken the focus. */
 type Arrival = Extract<FindingTarget, { kind: "day" | "meal-item" }>;
 
@@ -361,6 +367,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const panel = useLibraryPanel();
   const [mealsOpen, setMealsOpen] = useState(false);
   const mealsButton = useRef<HTMLButtonElement>(null);
+  const [shownPhase, setShownPhase] = useState<ShownPhase | null>(null);
+  const extrasButton = useRef<HTMLButtonElement>(null);
+  const extrasTitle = useRef<HTMLDivElement>(null);
+  const justOpenedExtras = useRef(false);
   const mealTitle = useRef<HTMLDivElement>(null);
   const justOpenedMealPanel = useRef<OpenMealPanel | null>(null);
   const [arrival, setArrival] = useState<Arrival | null>(null);
@@ -427,6 +437,25 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     selected.kind === "meal-plan" && mealsOpen && !sidePanel.open;
   const shownMealPanel =
     selected.kind === "meal-plan" && !sidePanel.open ? builder.mealPanel : null;
+  const { nutrition } = draft.content;
+  const phaseWeeks = phaseWeeksOf({
+    dailyTargets: nutrition?.dailyTargets,
+    cyclePhases: nutrition?.cyclePhases,
+    client: { ...view.cycle, gender: view.client.gender },
+  });
+  const shownWeek =
+    (selected.kind === "meal-plan" &&
+      phaseWeeks.find(({ phase }) => phase === shownPhase?.phase)) ||
+    null;
+  if (shownPhase && !shownWeek) setShownPhase(null);
+  const extrasShow =
+    shownWeek?.takesExtras === true &&
+    shownPhase?.extrasOpen === true &&
+    !sidePanel.open;
+  const mealPanelClient = {
+    firstName: view.client.firstName,
+    allergens: view.clientAllergens,
+  };
   const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
@@ -457,6 +486,12 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     justOpenedMealPanel.current = null;
     mealTitle.current?.focus();
   }, [shownMealPanel]);
+
+  useEffect(() => {
+    if (!extrasShow || !justOpenedExtras.current) return;
+    justOpenedExtras.current = false;
+    extrasTitle.current?.focus();
+  }, [extrasShow]);
 
   // A layout effect: the meal's drawer gives the focus while effects run,
   // before a passive one would be listening.
@@ -495,9 +530,11 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     setMealsOpen(!mealsShow);
   }
 
+  /** Also returns to the base week, the only week a meal or a day opens in. */
   function closePanelsBesideTheWeek() {
     if (sidePanel.open) sidePanel.onClose();
     setMealsOpen(false);
+    setShownPhase(null);
     panel.close();
   }
 
@@ -519,6 +556,24 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   function closeMeals() {
     setMealsOpen(false);
     focusLater(() => mealsButton.current);
+  }
+
+  function showWeekOf(phase: CyclePhase | null) {
+    setMealsOpen(false);
+    builder.closeMealPanel();
+    setShownPhase(phase && { phase, extrasOpen: false });
+  }
+
+  function toggleExtras() {
+    if (!shownWeek) return;
+    if (sidePanel.open) sidePanel.onClose();
+    justOpenedExtras.current = !extrasShow;
+    setShownPhase({ phase: shownWeek.phase, extrasOpen: !extrasShow });
+  }
+
+  function closeExtras() {
+    setShownPhase((shown) => shown && { ...shown, extrasOpen: false });
+    focusLater(() => extrasButton.current);
   }
 
   function addFromLibrary(
@@ -747,6 +802,16 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                     onCopyDay: (day) => openCopyOf({ kind: "day", day }),
                   }}
                   onAddBlock={startAddingBlock}
+                  phaseView={{
+                    weeks: phaseWeeks,
+                    shown: shownWeek,
+                    onShow: showWeekOf,
+                    extrasPanel: {
+                      open: extrasShow,
+                      onToggle: toggleExtras,
+                      button: extrasButton,
+                    },
+                  }}
                   sessionOpening={sessionOpening}
                   view={view}
                 />
@@ -779,11 +844,8 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             {shownMealPanel && (
               <MealPanel
                 arrival={arrival?.kind === "meal-item" ? arrival : null}
-                client={{
-                  firstName: view.client.firstName,
-                  allergens: view.clientAllergens,
-                }}
-                dailyTargets={draft.content.nutrition?.dailyTargets}
+                client={mealPanelClient}
+                dailyTargets={nutrition?.dailyTargets}
                 mealPlan={builder.mealPlan}
                 nutritionLibrary={builder.nutritionLibrary}
                 onChange={builder.updateMealPlan}
@@ -793,6 +855,19 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 open={shownMealPanel}
                 presentation={presentation}
                 titleRef={mealTitle}
+              />
+            )}
+            {extrasShow && (
+              <PhaseExtrasPanel
+                baseCalories={nutrition?.dailyTargets?.dailyCalories ?? null}
+                client={mealPanelClient}
+                mealPlan={builder.mealPlan}
+                nutritionLibrary={builder.nutritionLibrary}
+                onChange={builder.updateMealPlan}
+                onClose={closeExtras}
+                phaseWeek={shownWeek}
+                presentation={presentation}
+                titleRef={extrasTitle}
               />
             )}
             {sidePanel.open && sidePanel.render(presentation)}

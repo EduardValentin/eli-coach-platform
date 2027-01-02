@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import type { FilledMeal } from "./meal-filling";
+import type { FilledMeal, PhaseExtra } from "./meal-filling";
 import {
-  LONGEST_MEAL_NAME,
-  MEAL_TIMES,
   MealPlanEditing,
   MOST_MEALS,
   type Meal,
   type MealPlan,
 } from "./meal-plan";
+import { LONGEST_MEAL_NAME, MEAL_TIMES } from "./meal-rules";
 
 const BREAKFAST: Meal = { id: "breakfast", name: "Breakfast", time: "08:00" };
 const LUNCH: Meal = { id: "lunch", name: "Lunch", time: "12:30" };
 const DINNER: Meal = { id: "dinner", name: "Dinner", time: "19:30" };
+const SNACK: PhaseExtra = {
+  id: "extra",
+  phase: "luteal",
+  name: "Extra snack",
+  time: "21:00",
+  items: [],
+};
 
 function threeMeals(): MealPlan {
   return { meals: [BREAKFAST, LUNCH, DINNER] };
@@ -145,6 +151,31 @@ describe("MealPlanEditing", () => {
     });
   });
 
+  it("keeps the phase extras when a meal is retimed or removed", () => {
+    // arrange
+    const plan: MealPlan = { ...threeMeals(), phaseExtras: [SNACK] };
+
+    // act
+    const retimed = MealPlanEditing.retimed(plan, "breakfast", "13:00");
+    const without = MealPlanEditing.without(plan, "lunch");
+
+    // assert
+    expect(retimed.phaseExtras).toEqual([SNACK]);
+    expect(without.phaseExtras).toEqual([SNACK]);
+  });
+
+  it("stays well formed when a meal is retimed onto a phase extra's time", () => {
+    // act
+    const retimed = MealPlanEditing.retimed(
+      { ...threeMeals(), phaseExtras: [SNACK] },
+      "dinner",
+      SNACK.time,
+    );
+
+    // assert
+    expect(MealPlanEditing.isWellFormed(retimed)).toBe(true);
+  });
+
   it("changes no plan it is given", () => {
     // arrange
     const plan = threeMeals();
@@ -267,6 +298,10 @@ describe("MealPlanEditing", () => {
     [
       "food in a meal the day does not have",
       { ...threeMeals(), filledMeals: [bananaIn("mon", "supper")] },
+    ],
+    [
+      "a phase extra without a name",
+      { ...threeMeals(), phaseExtras: [{ ...SNACK, name: "" }] },
     ],
     ["an empty id", { meals: [{ ...LUNCH, id: "" }] }],
   ])("is not well formed with %s", (_case, plan) => {

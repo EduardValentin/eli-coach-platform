@@ -1,4 +1,6 @@
+import type { CyclePhase } from "./cycle-phase-port";
 import { MealFilling, type MealPlan, type PlacedItem } from "./meal-filling";
+import { PhaseExtras } from "./phase-extras";
 import { type Weekday } from "./vocabulary";
 
 export type Macros = {
@@ -44,6 +46,12 @@ export class MealTotals {
       plan.meals.map((meal) =>
         MealTotals.ofMeal(MealFilling.itemsOf(plan, { day, mealId: meal.id })),
       ),
+    );
+  }
+
+  static ofExtras(plan: MealPlan, phase: CyclePhase): Macros {
+    return MealTotals.ofMeal(
+      PhaseExtras.of(plan, phase).flatMap(({ items }) => items),
     );
   }
 

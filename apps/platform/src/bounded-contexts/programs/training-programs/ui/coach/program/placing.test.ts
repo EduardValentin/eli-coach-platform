@@ -8,8 +8,10 @@ import {
   type PlaceableRecipe,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import type { PhaseWeek } from "./phase-week";
 import {
   closestFirst,
+  extrasShare,
   mealTimeTagFor,
   placedFoodFrom,
   placedRecipeFrom,
@@ -205,6 +207,62 @@ describe("remainingShare", () => {
 
     expect(remainingShare(plan, "mon", targets)).toBeNull();
   });
+});
+
+describe("extrasShare", () => {
+  const LUTEAL: PhaseWeek = {
+    phase: "luteal",
+    change: 180,
+    targets: targetsOf(2340),
+    takesExtras: true,
+  };
+
+  function planWithLutealExtras(...kcal: number[]): MealPlan {
+    return {
+      meals: [{ id: "breakfast", name: "Breakfast", time: "08:00" }],
+      phaseExtras: [
+        {
+          id: "follicular-extra",
+          phase: "follicular",
+          name: "Extra snack",
+          time: "21:00",
+          items: [
+            placedFoodFrom(
+              { ...CHICKEN, kcal: 500 },
+              { id: "other-phase", grams: 100 },
+            ),
+          ],
+        },
+        ...kcal.map((held, index) => ({
+          id: `extra-${index}`,
+          phase: "luteal" as const,
+          name: "Extra snack",
+          time: `2${index}:00`,
+          items: [
+            placedFoodFrom(
+              { ...CHICKEN, kcal: held },
+              { id: `item-${index}`, grams: 100 },
+            ),
+          ],
+        })),
+      ],
+    };
+  }
+
+  it("is the whole change while the phase has no extras", () => {
+    expect(extrasShare(planWithLutealExtras(), LUTEAL)).toBe(180);
+  });
+
+  it("is the change less what the phase's extras hold", () => {
+    expect(extrasShare(planWithLutealExtras(60, 40), LUTEAL)).toBe(80);
+  });
+
+  it.each([180, 250])(
+    "is nothing once the extras hold %d of the 180 kcal",
+    (held) => {
+      expect(extrasShare(planWithLutealExtras(held), LUTEAL)).toBeNull();
+    },
+  );
 });
 
 describe("closestFirst", () => {

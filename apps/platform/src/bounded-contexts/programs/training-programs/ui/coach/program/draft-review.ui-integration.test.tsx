@@ -41,6 +41,7 @@ import type { ProgramDraftView } from "~/bounded-contexts/programs/training-prog
 import {
   DailyTargetsCalculation,
   MealFilling,
+  NO_CALORIE_CHANGES,
   NutritionWarnings,
   ProgramSuggestions,
   PublishWarnings,
@@ -1221,6 +1222,47 @@ describe("nutrition in the Review the draft list", () => {
         expect(mealPane("Tuesday · Lunch")).toBeInTheDocument(),
       );
       expect(mealPane("Meals & times")).not.toBeInTheDocument();
+    });
+
+    it("returns to the base week from the week of a phase, closing its extras", async () => {
+      // arrange
+      const held = draftHolding(ONE_MEAL_HELD);
+      const user = await renderBuilder(
+        draftView({
+          ...held,
+          content: {
+            ...held.content!,
+            nutrition: {
+              ...held.content!.nutrition,
+              cyclePhases: {
+                calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 100 },
+              },
+            },
+          },
+          cycle: {
+            cycleMode: "adapted",
+            lastPeriodStart: "2026-11-09",
+            cycleLengthDays: 28,
+            today: "2026-11-23",
+          },
+        }),
+      );
+      await user.click(railEntry("Meal plan"));
+      await chooseOption(user, "Week shown", "Luteal +100 kcal");
+      await user.click(screen.getByRole("button", { name: "Luteal extras" }));
+      expect(mealPane("Luteal extras")).toBeInTheDocument();
+
+      // act
+      await choose(user, TAHINI_ALONE);
+
+      // assert
+      await waitFor(() =>
+        expect(mealPane("Tuesday · Lunch")).toBeInTheDocument(),
+      );
+      expect(mealPane("Luteal extras")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: "Week shown" }),
+      ).toHaveTextContent("Base week");
     });
 
     it("selects the Meal plan first when the day is chosen from a block", async () => {

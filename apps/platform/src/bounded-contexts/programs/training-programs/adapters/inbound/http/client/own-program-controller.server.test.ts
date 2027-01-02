@@ -120,6 +120,7 @@ const NUTRITION: VersionNutrition = {
     sat: [],
     sun: [],
   },
+  phaseExtras: { menstrual: [], follicular: [], ovulatory: [], luteal: [] },
   notes: "Eat protein.",
 };
 

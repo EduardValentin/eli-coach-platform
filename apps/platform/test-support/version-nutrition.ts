@@ -12,6 +12,7 @@ export function notesOnlyNutrition(notes: string): VersionNutrition {
     },
     cycle: null,
     mealWeek: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
+    phaseExtras: { menstrual: [], follicular: [], ovulatory: [], luteal: [] },
     notes,
   };
 }

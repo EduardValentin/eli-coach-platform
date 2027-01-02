@@ -154,6 +154,7 @@ export {
   type FilledMeal,
   type FoodValuesPer100g,
   type MealSlot,
+  type PhaseExtra,
   type PlacedAlternative,
   type PlacedFood,
   type PlacedIngredient,
@@ -161,13 +162,13 @@ export {
   type PlacedRecipe,
 } from "./meal-filling";
 export {
-  LONGEST_MEAL_NAME,
-  MEAL_TIMES,
   MealPlanEditing,
   MOST_MEALS,
   type Meal,
   type MealPlan,
 } from "./meal-plan";
+export { LONGEST_MEAL_NAME, MEAL_TIMES } from "./meal-rules";
+export { MOST_EXTRAS_IN_A_PHASE, PhaseExtras } from "./phase-extras";
 export { MealSuggestion, type MealHabits } from "./meal-suggestion";
 export { MealTotals, type Macros } from "./meal-totals";
 export {
