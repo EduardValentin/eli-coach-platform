@@ -14,6 +14,10 @@ export class ClientRecipePage {
     return this.page.getByRole("main");
   }
 
+  private title(recipe: string): Locator {
+    return this.main.getByRole("heading", { name: recipe, exact: true });
+  }
+
   private card(name: "Ingredients" | "Method"): Locator {
     return this.page.getByRole("region", { name, exact: true });
   }
@@ -37,9 +41,7 @@ export class ClientRecipePage {
     await tabTo(this.page, this.mealRow(recipe));
     await this.page.keyboard.press("Enter");
     await this.expectOpen(recipe);
-    await expect(
-      this.page.getByRole("heading", { level: 1, name: recipe }),
-    ).toBeFocused();
+    await expect(this.title(recipe)).toBeFocused();
   }
 
   async openAt(address: string): Promise<void> {
@@ -50,9 +52,7 @@ export class ClientRecipePage {
     await expect(this.page).toHaveURL((url) =>
       url.pathname.startsWith(`${CLIENT_RECIPES_PATH}/`),
     );
-    await expect(
-      this.page.getByRole("heading", { level: 1, name: recipe }),
-    ).toBeVisible();
+    await expect(this.title(recipe)).toBeVisible();
     await expect(this.page).toHaveTitle(`${recipe} | Evoa`);
   }
 
