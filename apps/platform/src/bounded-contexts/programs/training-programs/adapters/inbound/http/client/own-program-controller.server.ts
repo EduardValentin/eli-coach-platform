@@ -85,15 +85,13 @@ const RECIPE_SWAP_REQUEST_MAX_BYTES = 1024;
 
 const idSchema = z.uuid();
 
-const placedIdSchema = z.string().min(1).max(100);
-
 const recipeSwapUndoRequestSchema = z.object({
   day: z.iso.date(),
-  placedRecipeId: placedIdSchema,
+  placedRecipeId: idSchema,
 });
 
 const recipeSwapRequestSchema = recipeSwapUndoRequestSchema.extend({
-  alternativeId: placedIdSchema,
+  alternativeId: idSchema,
 });
 
 export class OwnProgramController {

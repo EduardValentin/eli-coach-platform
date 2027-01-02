@@ -242,6 +242,11 @@ export function placedRecipeOf(recipe: RecipeRow, foods: readonly FoodRow[]) {
   };
 }
 
+/** As the builder names it: each placed recipe has a UUID of its own. */
+function placedRecipeUnderOwnId(recipe: RecipeRow, foods: readonly FoodRow[]) {
+  return { ...placedRecipeOf(recipe, foods), id: randomUUID() };
+}
+
 function valuesPer100gOf({ kcal, protein, carb, fat }: FoodRow) {
   return { kcal, protein, carb, fat };
 }
@@ -779,15 +784,15 @@ export class TrainingProgramsJourney {
     const turkeyWrap = await this.storedRecipe("Turkey wrap", [rice, turkey]);
     const porridge = await this.storedRecipe("Rice porridge", [rice]);
     const ricePudding = await this.storedRecipe("Rice pudding", [rice]);
-    const placedTunaBowl = placedRecipeOf(tunaBowl, [rice, tuna]);
-    const placedTurkeyWrap = placedRecipeOf(turkeyWrap, [rice, turkey]);
-    const placedRicePudding = placedRecipeOf(ricePudding, [rice]);
+    const placedTunaBowl = placedRecipeUnderOwnId(tunaBowl, [rice, tuna]);
+    const placedTurkeyWrap = placedRecipeUnderOwnId(turkeyWrap, [rice, turkey]);
+    const placedRicePudding = placedRecipeUnderOwnId(ricePudding, [rice]);
     const placedPilaf = {
-      ...placedRecipeOf(pilaf, [rice]),
+      ...placedRecipeUnderOwnId(pilaf, [rice]),
       alternatives: [placedTunaBowl, placedTurkeyWrap],
     };
     const placedPorridge = {
-      ...placedRecipeOf(porridge, [rice]),
+      ...placedRecipeUnderOwnId(porridge, [rice]),
       alternatives: [placedRicePudding],
     };
 
