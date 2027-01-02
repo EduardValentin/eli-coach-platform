@@ -287,6 +287,7 @@ describe("PhaseExtras", () => {
       "a repeated id",
       planWith(YOGURT, { ...YOGURT, phase: "menstrual", time: "10:00" }),
     ],
+    ["an empty list of extras", { ...planWith(), phaseExtras: [] }],
   ])("is not well formed with %s", (_case, plan) => {
     // act
     const wellFormed = PhaseExtras.isWellFormed(plan);

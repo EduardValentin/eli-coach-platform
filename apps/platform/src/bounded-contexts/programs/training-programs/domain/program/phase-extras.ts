@@ -98,6 +98,7 @@ export class PhaseExtras {
     const { phaseExtras = [] } = plan;
 
     return (
+      plan.phaseExtras?.length !== 0 &&
       new Set(phaseExtras.map(({ id }) => id)).size === phaseExtras.length &&
       phaseExtras.every(
         (extra) =>
