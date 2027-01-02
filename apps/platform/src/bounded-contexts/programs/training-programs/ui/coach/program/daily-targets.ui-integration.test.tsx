@@ -10,7 +10,13 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef, useRef, useState, type ReactNode } from "react";
+import {
+  createRef,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OwnFormulaView } from "~/bounded-contexts/programs/training-programs/public/own-formulas";
@@ -30,6 +36,7 @@ import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 import { DailyTargetsPage } from "./daily-targets";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import { FormulaSelect } from "./formula-select";
+import { RefitNotices } from "./nutrition-notices";
 import { PlaceHeadingContext } from "./place-heading";
 import type { DraftView } from "./use-builder-state";
 
@@ -2044,5 +2051,159 @@ describe("a new weight", () => {
 
     // assert
     expect(screen.getByRole("button", { name: "Next notice" })).toHaveFocus();
+  });
+});
+
+describe("the week refit on Daily targets", () => {
+  const NEWER_WEIGHT = {
+    weightKg: 68.1,
+    weightRecordedAt: "2026-12-27T08:00:00.000Z",
+  };
+
+  function tenPercentBelow(): DailyTargets {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS,
+      gender: MARA.gender,
+    });
+
+    return calculation.withAdjustment(calculation.shown(undefined), -10);
+  }
+
+  function refitNotices(
+    standing: Pick<ComponentProps<typeof RefitNotices>, "offer" | "undo">,
+  ) {
+    return (
+      <RefitNotices
+        {...standing}
+        mealPlan={{ meals: [] }}
+        onDismiss={vi.fn()}
+        onRefit={vi.fn()}
+        onUndo={vi.fn()}
+      />
+    );
+  }
+
+  function noticeNames(): (string | null)[] {
+    return screen
+      .getAllByRole("group")
+      .map((notice) => notice.getAttribute("aria-label"));
+  }
+
+  it("is offered under the heading, naming both daily calories", () => {
+    // arrange, act
+    renderPage({
+      notices: refitNotices({ offer: { from: 2160, to: 2124 }, undo: null }),
+    });
+
+    // assert
+    const offer = screen.getByRole("group", { name: "Daily calories changed" });
+    expect(within(offer).getByText("2,160 to 2,124 kcal")).toHaveClass(
+      "sr-only",
+    );
+    expect(
+      within(offer).getByRole("button", { name: "Refit the week" }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole("heading", { level: 2, name: "Daily targets" })
+        .compareDocumentPosition(offer),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      offer.compareDocumentPosition(
+        screen.getByRole("heading", { level: 3, name: "Calories" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("stands after the new weight, with a week refitted earlier last", () => {
+    // arrange, act
+    renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2124, to: 2093 },
+        undo: { to: 2124 },
+      }),
+    });
+
+    // assert
+    expect(noticeNames()).toEqual([
+      "New weight",
+      "Daily calories changed",
+      "Week refitted",
+    ]);
+  });
+
+  it("takes the focus when the new weight above it is dismissed", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2124, to: 2093 },
+        undo: { to: 2124 },
+      }),
+    });
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Dismiss suggested targets" }),
+    );
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: "Refit the week" }),
+    ).toHaveFocus();
+  });
+
+  it("takes the focus once the suggested targets are in use", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({
+        offer: { from: 2093, to: 2057 },
+        undo: { to: 2093 },
+      }),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Refit the week" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("leaves the focus on the place heading when the suggested targets bring no offer", async () => {
+    // arrange
+    const { user } = renderPage({
+      facts: NEWER_WEIGHT,
+      stored: tenPercentBelow(),
+      notices: refitNotices({ offer: null, undo: { to: 2093 } }),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+      ).toHaveFocus(),
+    );
   });
 });

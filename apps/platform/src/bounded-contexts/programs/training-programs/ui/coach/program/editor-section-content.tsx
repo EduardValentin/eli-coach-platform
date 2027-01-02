@@ -17,6 +17,7 @@ import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
 import { MealPlanPage, type MealsPanelToggle } from "./meal-plan-page";
+import { RefitNotices } from "./nutrition-notices";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
@@ -56,6 +57,24 @@ function newWeightIn(
   return saving.state === "changed-elsewhere"
     ? null
     : WeightSuggestion.newWeightOf(draft.content.nutrition, nutritionFacts);
+}
+
+/** None while nothing stands, so the page leaves out the stack. None once the draft changed elsewhere, as with a new weight. */
+function refitNoticesIn(builder: BuilderState) {
+  const { refitOffer, refitUndo, saving } = builder;
+  if (saving.state === "changed-elsewhere") return null;
+  if (!refitOffer && !refitUndo) return null;
+
+  return (
+    <RefitNotices
+      mealPlan={builder.mealPlan}
+      offer={refitOffer}
+      onDismiss={builder.dismissRefit}
+      onRefit={builder.refitWeek}
+      onUndo={builder.undoRefit}
+      undo={refitUndo}
+    />
+  );
 }
 
 function ContinueToTexts({ clientId }: { clientId: string }) {
@@ -149,6 +168,7 @@ function StructureSection({
         cyclePhases={draft.content.nutrition?.cyclePhases}
         facts={view.nutritionFacts}
         newWeight={newWeight}
+        notices={refitNoticesIn(builder)}
         onChange={(targets) => builder.updateDailyTargets(() => targets)}
         ownFormulas={view.ownFormulas}
         onCyclePhasesChange={(cyclePhases) =>
@@ -169,6 +189,7 @@ function StructureSection({
         dailyTargets={draft.content.nutrition?.dailyTargets}
         mealPlan={builder.mealPlan}
         mealsPanel={mealsPanel}
+        notices={refitNoticesIn(builder)}
         onCopyDay={mealOpening.onCopyDay}
         onOpenMeal={mealOpening.onOpenMeal}
         openMeal={mealOpening.openMeal}

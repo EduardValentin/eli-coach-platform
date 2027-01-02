@@ -56,7 +56,7 @@ type FigureRowProps = {
   className?: string;
 };
 
-function FigureRow({ label, children, className }: FigureRowProps) {
+export function FigureRow({ label, children, className }: FigureRowProps) {
   return (
     <div className={cn(ROW_CLASS, className)}>
       <dt className={ROW_LABEL_CLASS}>{label}</dt>

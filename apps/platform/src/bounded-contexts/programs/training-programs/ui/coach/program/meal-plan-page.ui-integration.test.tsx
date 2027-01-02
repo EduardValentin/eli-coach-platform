@@ -2,14 +2,21 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef, type ComponentProps } from "react";
+import { createRef, useRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   WEEKDAY_LABELS,
   WEEKDAYS,
+  type CalorieChange,
   type DailyTargets,
   type FilledMeal,
   type FoodValuesPer100g,
@@ -19,9 +26,13 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { stubBrowserApis } from "~test-support/program-session-harness";
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 
+import { EditorAnnouncerProvider } from "./editor-announcer";
 import { MealPlanPage } from "./meal-plan-page";
 import { dayHeaderOf } from "./meal-week";
+import { RefitNotices } from "./nutrition-notices";
+import { PlaceHeadingContext } from "./place-heading";
 
 const THREE_MEALS: MealPlan = {
   meals: [
@@ -499,5 +510,398 @@ describe("the week of meals", () => {
     // assert
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(week().parentElement).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("the week refit on the Meal plan", () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  type Standing = {
+    offer: CalorieChange | null;
+    undo: { to: number } | null;
+  };
+
+  const CHANGE: CalorieChange = { from: 2160, to: 2124 };
+  const OFFERED: Standing = { offer: CHANGE, undo: null };
+  const REFITTED: Standing = { offer: null, undo: { to: 2124 } };
+  const MONDAY_BREAKFAST: FilledMeal = {
+    day: "mon",
+    mealId: "meal-1",
+    items: [foodGiving("Oats", { kcal: 400, protein: 12, carb: 60, fat: 8 })],
+  };
+  const WEEK = weekHolding(MONDAY_BREAKFAST, MONDAY_LUNCH);
+
+  type HeldRefitProps = {
+    initial: Standing;
+    /** What Undo brings back. */
+    offerBefore: CalorieChange | null;
+    onRefit: () => void;
+    onDismiss: () => void;
+    onUndo: () => void;
+  };
+
+  function HeldRefit({
+    initial,
+    offerBefore,
+    onRefit,
+    onDismiss,
+    onUndo,
+  }: HeldRefitProps) {
+    const [standing, setStanding] = useState(initial);
+    const placeHeading = useRef<HTMLHeadingElement>(null);
+
+    return (
+      <EditorAnnouncerProvider>
+        <PlaceHeadingContext.Provider value={placeHeading}>
+          <h1 ref={placeHeading} tabIndex={-1}>
+            Nutrition
+          </h1>
+          <MealPlanPage
+            copiedDay={null}
+            dailyTargets={{ ...TARGETS, dailyCalories: 2124 }}
+            mealPlan={WEEK}
+            mealsPanel={CLOSED_PANEL}
+            notices={
+              (standing.offer || standing.undo) && (
+                <RefitNotices
+                  {...standing}
+                  mealPlan={WEEK}
+                  onDismiss={() => {
+                    onDismiss();
+                    setStanding({ offer: null, undo: standing.undo });
+                  }}
+                  onRefit={() => {
+                    onRefit();
+                    setStanding(REFITTED);
+                  }}
+                  onUndo={() => {
+                    onUndo();
+                    setStanding({ offer: offerBefore, undo: null });
+                  }}
+                />
+              )
+            }
+            onCopyDay={() => {}}
+            onOpenMeal={() => {}}
+            openMeal={null}
+          />
+        </PlaceHeadingContext.Provider>
+      </EditorAnnouncerProvider>
+    );
+  }
+
+  function renderRefit(
+    initial: Standing = OFFERED,
+    offerBefore: CalorieChange | null = CHANGE,
+  ) {
+    const onRefit = vi.fn();
+    const onDismiss = vi.fn();
+    const onUndo = vi.fn();
+    render(
+      <HeldRefit
+        initial={initial}
+        offerBefore={offerBefore}
+        onDismiss={onDismiss}
+        onRefit={onRefit}
+        onUndo={onUndo}
+      />,
+    );
+
+    return { onDismiss, onRefit, onUndo, user: userEvent.setup() };
+  }
+
+  function offer(): HTMLElement {
+    return screen.getByRole("group", { name: "Daily calories changed" });
+  }
+
+  function weekRefitted(): HTMLElement {
+    return screen.getByRole("group", { name: "Week refitted" });
+  }
+
+  function refitButton(): HTMLElement {
+    return screen.getByRole("button", { name: "Refit the week" });
+  }
+
+  function undoButton(): HTMLElement {
+    return screen.getByRole("button", { name: "Undo" });
+  }
+
+  function placeHeading(): HTMLElement {
+    return screen.getByRole("heading", { level: 1, name: "Nutrition" });
+  }
+
+  async function openDialog(user: User): Promise<HTMLElement> {
+    await user.click(refitButton());
+
+    return screen.findByRole("dialog", { name: "Refit the week" });
+  }
+
+  async function dialogCloses() {
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  }
+
+  function dayIn(dialog: HTMLElement, day: string): HTMLElement {
+    return within(dialog).getByRole("region", { name: day });
+  }
+
+  function mealRow(day: HTMLElement, meal: string): HTMLElement {
+    return within(day).getByText(meal).parentElement as HTMLElement;
+  }
+
+  function tilesUnder(day: HTMLElement, heading: string): (string | null)[] {
+    const tiles = within(day).getByRole("heading", { level: 4, name: heading })
+      .nextElementSibling as HTMLElement;
+
+    return within(tiles)
+      .getAllByRole("definition")
+      .map((figure) => figure.textContent);
+  }
+
+  async function announces(message: string | RegExp) {
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(message),
+    );
+  }
+
+  it("stands between the heading and the week, naming both daily calories", () => {
+    // arrange, act
+    renderRefit();
+
+    // assert
+    expect(offer()).toHaveTextContent("Daily calories changed:");
+    expect(within(offer()).getByText("2,160 to 2,124 kcal")).toHaveClass(
+      "sr-only",
+    );
+    expect(within(offer()).getByText("2,160 → 2,124 kcal")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(
+      within(offer())
+        .getAllByRole("button")
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent,
+        ),
+    ).toEqual(["Refit the week", "Dismiss refit"]);
+    expect(
+      screen
+        .getByRole("heading", { level: 2, name: "Meal plan" })
+        .compareDocumentPosition(offer()),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(offer().compareDocumentPosition(week())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(week()).not.toContainElement(offer());
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("leaves no room for notices while none stands", () => {
+    // arrange, act
+    renderPage();
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Meal plan" }).parentElement
+        ?.nextElementSibling,
+    ).toContainElement(week());
+  });
+
+  it("shows every day, Monday to Sunday, with its meals and its totals before and after", async () => {
+    // arrange
+    const { user } = renderRefit();
+
+    // act
+    const dialog = await openDialog(user);
+
+    // assert
+    expect(
+      within(dialog).getByRole("heading", { level: 2, name: "Refit the week" }),
+    ).toHaveFocus();
+    expect(
+      within(dialog)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(WEEKDAYS.map((weekday) => WEEKDAY_LABELS[weekday]));
+    expect(within(dialog).getAllByRole("region")).toHaveLength(WEEKDAYS.length);
+    const monday = dayIn(dialog, "Monday");
+    expect(mealRow(monday, "Breakfast")).toHaveTextContent("400 to 392 kcal");
+    expect(
+      within(mealRow(monday, "Lunch")).getByText("644 → 631 kcal"),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(mealRow(monday, "Lunch")).getByText("644 to 631 kcal"),
+    ).toHaveClass("sr-only");
+    expect(mealRow(monday, "Dinner")).toHaveTextContent(/^DinnerEmpty$/);
+    expect(tilesUnder(monday, "Before")).toEqual([
+      "1,044",
+      "64g",
+      "124g",
+      "28g",
+    ]);
+    expect(tilesUnder(monday, "After")).toEqual([
+      "1,023",
+      "63g",
+      "122g",
+      "28g",
+    ]);
+  });
+
+  it("says a day with no food is empty, without meals or totals", async () => {
+    // arrange
+    const { user } = renderRefit();
+
+    // act
+    const dialog = await openDialog(user);
+
+    // assert
+    const tuesday = dayIn(dialog, "Tuesday");
+    expect(tuesday).toHaveTextContent(/^TuesdayEmpty$/);
+    expect(within(tuesday).queryByRole("definition")).not.toBeInTheDocument();
+    expect(
+      within(tuesday).queryByRole("heading", { level: 4 }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      way: "Cancel",
+      leave: (user: User) =>
+        user.click(screen.getByRole("button", { name: "Cancel" })),
+    },
+    {
+      way: "the close button",
+      leave: (user: User) =>
+        user.click(screen.getByRole("button", { name: "Close" })),
+    },
+    { way: "Escape", leave: (user: User) => user.keyboard("{Escape}") },
+  ])(
+    "changes nothing on $way and hands focus back to Refit the week",
+    async ({ leave }) => {
+      // arrange
+      const { onDismiss, onRefit, user } = renderRefit();
+      await openDialog(user);
+
+      // act
+      await leave(user);
+
+      // assert
+      await dialogCloses();
+      await waitFor(() => expect(refitButton()).toHaveFocus());
+      expect(onRefit).not.toHaveBeenCalled();
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    },
+  );
+
+  it("refits all 7 days and hands focus to Undo", async () => {
+    // arrange
+    const { onRefit, user } = renderRefit();
+    await openDialog(user);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Refit all 7 days" }));
+
+    // assert
+    await dialogCloses();
+    expect(onRefit).toHaveBeenCalledOnce();
+    expect(weekRefitted()).toHaveTextContent("Week refitted to 2,124 kcal");
+    expect(
+      within(weekRefitted())
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Undo"]);
+    expect(
+      screen.queryByRole("group", { name: "Daily calories changed" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(undoButton()).toHaveFocus());
+    await announces(/^Week refitted to 2,124 kcal$/);
+  });
+
+  it("hands focus on from the phone's sheet, left or refitted", async () => {
+    // arrange
+    stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+    const { user } = renderRefit();
+    const sheet = await openDialog(user);
+    expect(within(sheet).getByTestId("sheet-handle")).toBeInTheDocument();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await dialogCloses();
+    await waitFor(() => expect(refitButton()).toHaveFocus());
+
+    // act
+    await openDialog(user);
+    await user.click(screen.getByRole("button", { name: "Refit all 7 days" }));
+
+    // assert
+    await dialogCloses();
+    await waitFor(() => expect(undoButton()).toHaveFocus());
+  });
+
+  it("is undone, and hands focus to the offer that returns", async () => {
+    // arrange
+    const { onUndo, user } = renderRefit(REFITTED);
+
+    // act
+    await user.click(undoButton());
+
+    // assert
+    expect(onUndo).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole("group", { name: "Week refitted" }),
+    ).not.toBeInTheDocument();
+    expect(refitButton()).toHaveFocus();
+    await announces(/^Refit undone$/);
+  });
+
+  it("hands focus to the place heading when undoing brings back no offer", async () => {
+    // arrange
+    const { user } = renderRefit(REFITTED, null);
+
+    // act
+    await user.click(undoButton());
+
+    // assert
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(placeHeading()).toHaveFocus();
+  });
+
+  it("is dismissed, and hands focus to the place heading", async () => {
+    // arrange
+    const { onDismiss, onRefit, user } = renderRefit();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Dismiss refit" }));
+
+    // assert
+    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(onRefit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(placeHeading()).toHaveFocus();
+    await announces(/^Refit dismissed$/);
+  });
+
+  it("stands above a week refitted earlier, which takes the focus when the offer is dismissed", async () => {
+    // arrange
+    const { user } = renderRefit({
+      offer: { from: 2124, to: 2000 },
+      undo: { to: 2124 },
+    });
+    expect(
+      screen.getAllByRole("group").map((notice) => notice.textContent),
+    ).toEqual([
+      expect.stringContaining("2,124 to 2,000 kcal"),
+      expect.stringContaining("Week refitted to 2,124 kcal"),
+    ]);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Dismiss refit" }));
+
+    // assert
+    expect(undoButton()).toHaveFocus();
   });
 });

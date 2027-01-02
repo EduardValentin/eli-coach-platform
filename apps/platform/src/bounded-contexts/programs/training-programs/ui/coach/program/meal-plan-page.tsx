@@ -1,10 +1,11 @@
 import { SlidersHorizontal } from "lucide-react";
-import type { ComponentProps, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { Button } from "~/shared/design-system/primitives";
 
 import { MealWeek } from "./meal-week";
 import { MEALS_PANEL_TITLE } from "./meals-panel";
+import { NoticeStack } from "./nutrition-notices";
 
 /** The button that opens the meals panel beside the page, and whether that panel is on screen. */
 export type MealsPanelToggle = {
@@ -15,9 +16,15 @@ export type MealsPanelToggle = {
 
 type MealPlanPageProps = ComponentProps<typeof MealWeek> & {
   mealsPanel: MealsPanelToggle;
+  /** Stand between the heading row and the week. */
+  notices?: ReactNode;
 };
 
-export function MealPlanPage({ mealsPanel, ...week }: MealPlanPageProps) {
+export function MealPlanPage({
+  mealsPanel,
+  notices,
+  ...week
+}: MealPlanPageProps) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -35,6 +42,7 @@ export function MealPlanPage({ mealsPanel, ...week }: MealPlanPageProps) {
           {MEALS_PANEL_TITLE}
         </Button>
       </div>
+      {notices && <NoticeStack>{notices}</NoticeStack>}
       <div className="mt-6">
         <MealWeek {...week} />
       </div>

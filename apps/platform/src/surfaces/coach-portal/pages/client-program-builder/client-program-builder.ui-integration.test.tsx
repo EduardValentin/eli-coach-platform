@@ -77,6 +77,7 @@ import {
   type LibraryExercise,
   type MealHabits,
   type MealPlan,
+  type PlacedFood,
   type ProgramContent,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -1033,17 +1034,6 @@ describe("a new weight in the program builder", () => {
     return saveRequests.at(-1)?.content.nutrition;
   }
 
-  async function enterShare(
-    user: ReturnType<typeof userEvent.setup>,
-    macro: string,
-    share: string,
-  ) {
-    const field = screen.getByRole("textbox", { name: `${macro} share` });
-    await user.clear(field);
-    await user.type(field, share);
-    await user.tab();
-  }
-
   beforeEach(() => {
     const calculation = new DailyTargetsCalculation({
       ...FACTS_IN_USE,
@@ -1140,7 +1130,253 @@ describe("a new weight in the program builder", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("dialog", { name: "New weight" }),
+      screen.queryByRole("dialog", { hidden: true, name: "New weight" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the week refit in the program builder", () => {
+  const DAILY_TARGETS_HASH = "#daily-targets";
+  const FACTS_IN_USE = nutritionFacts({
+    activityLevel: "Active",
+    heightCm: 180,
+    weightKg: 70.6,
+  });
+  const NEWER_WEIGHT = {
+    weightKg: 68.1,
+    weightRecordedAt: "2026-11-22T08:00:00.000Z",
+  };
+  const APPLE: PlacedFood = {
+    id: "item-apple",
+    kind: "food",
+    foodId: "apple",
+    name: "Apple",
+    icon: "fruit",
+    grams: 200,
+    per100g: { kcal: 48, protein: 0, carb: 12, fat: 0 },
+  };
+  const WEEK = weekHolding(APPLE);
+  const REFITTED_WEEK = weekHolding({ ...APPLE, grams: 197 });
+
+  function weekHolding(food: PlacedFood): MealPlan {
+    return {
+      meals: [
+        { id: "meal-1", name: "Breakfast", time: "08:00" },
+        { id: "meal-2", name: "Dinner", time: "19:00" },
+      ],
+      filledMeals: [{ day: "mon", mealId: "meal-1", items: [food] }],
+    };
+  }
+
+  function storeDraft(
+    nutrition: Pick<
+      NonNullable<ProgramContent["nutrition"]>,
+      "mealPlan" | "refitFromCalories"
+    >,
+    latest: Partial<typeof NEWER_WEIGHT> = {},
+  ) {
+    const calculation = new DailyTargetsCalculation({
+      ...FACTS_IN_USE,
+      gender: CLIENT.gender,
+    });
+    storedView = draftView({
+      content: {
+        ...beginnerPlan(),
+        nutrition: {
+          ...nutrition,
+          dailyTargets: calculation.withAdjustment(
+            calculation.shown(undefined),
+            -10,
+          ),
+        },
+      },
+      nutritionFacts: { ...FACTS_IN_USE, ...latest },
+    });
+  }
+
+  function offer(): HTMLElement | null {
+    return screen.queryByRole("group", { name: "Daily calories changed" });
+  }
+
+  function refitButton(): HTMLElement {
+    return screen.getByRole("button", { name: "Refit the week" });
+  }
+
+  function undoButton(): HTMLElement {
+    return screen.getByRole("button", { name: "Undo" });
+  }
+
+  function savedNutritions() {
+    return saveRequests.map((request) => request.content.nutrition);
+  }
+
+  async function saves(count: number) {
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(saveRequests).toHaveLength(count));
+  }
+
+  beforeEach(() => {
+    answerSaves(savedAt(FIRST_SAVE_AT));
+  });
+
+  it("is offered on Daily targets and on the Meal plan once the daily calories changed", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK, refitFromCalories: 2160 });
+
+    // act
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    const onDailyTargets = offer()?.textContent;
+    await user.click(railEntry(/^Meal plan$/));
+    await screen.findByRole("heading", { level: 2, name: "Meal plan" });
+
+    // assert
+    expect(onDailyTargets).toContain("2,160 to 2,093 kcal");
+    expect(offer()).toHaveTextContent("2,160 to 2,093 kcal");
+    expect(refitButton()).toBeInTheDocument();
+  });
+
+  it("is offered on neither page while the week is fitted to the daily calories", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK });
+
+    // act
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    const onDailyTargets = offer();
+    await user.click(railEntry(/^Meal plan$/));
+    await screen.findByRole("heading", { level: 2, name: "Meal plan" });
+
+    // assert
+    expect(onDailyTargets).toBeNull();
+    expect(offer()).toBeNull();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("takes the suggested targets, refits the week and undoes it, by keyboard alone", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK }, NEWER_WEIGHT);
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    screen.getByRole("heading", { level: 1, name: "Nutrition" }).focus();
+
+    // act
+    await tabTo(
+      user,
+      screen.getByRole("button", { name: "See suggested targets" }),
+    );
+    await user.keyboard("{Enter}");
+    await tabTo(
+      user,
+      await screen.findByRole("button", { name: "Use suggested targets" }),
+    );
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(refitButton()).toHaveFocus());
+    await saves(1);
+    await user.keyboard("{Enter}");
+    await tabTo(
+      user,
+      await screen.findByRole("button", { name: "Refit all 7 days" }),
+    );
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(undoButton()).toHaveFocus());
+    await saves(2);
+    await user.keyboard("{Enter}");
+    await saves(3);
+
+    // assert
+    expect(refitButton()).toHaveFocus();
+    const [taken, refitted, undone] = savedNutritions();
+    expect(taken).toMatchObject({
+      dailyTargets: { dailyCalories: 2057 },
+      mealPlan: WEEK,
+      refitFromCalories: 2093,
+    });
+    expect(refitted?.mealPlan).toEqual(REFITTED_WEEK);
+    expect(refitted).not.toHaveProperty("refitFromCalories");
+    expect(undone).toEqual(taken);
+  });
+
+  it("can be undone from Daily targets after the week was refitted on the Meal plan", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK, refitFromCalories: 2160 });
+    const user = await renderBuilder({ hash: "#meal-plan" });
+    await user.click(refitButton());
+    await user.click(
+      await screen.findByRole("button", { name: "Refit all 7 days" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("group", { name: "Week refitted" }),
+      ).toHaveTextContent("Week refitted to 2,093 kcal"),
+    );
+    await user.click(railEntry(/^Daily targets$/));
+    await screen.findByRole("heading", { level: 2, name: "Daily targets" });
+
+    // act
+    await user.click(undoButton());
+    await saves(1);
+
+    // assert
+    expect(savedNutritions()[0]).toMatchObject({
+      mealPlan: WEEK,
+      refitFromCalories: 2160,
+    });
+    expect(offer()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Week refitted" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("can no longer be undone once she changes anything else in the meal plan", async () => {
+    // arrange
+    storeDraft({ mealPlan: WEEK, refitFromCalories: 2160 });
+    const user = await renderBuilder({ hash: "#meal-plan" });
+    await user.click(refitButton());
+    await user.click(
+      await screen.findByRole("button", { name: "Refit all 7 days" }),
+    );
+    await waitFor(() => expect(undoButton()).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "Meals & times" }));
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Remove Dinner" }),
+    );
+    await saves(1);
+
+    // assert
+    expect(
+      screen.queryByRole("group", { name: "Week refitted" }),
+    ).not.toBeInTheDocument();
+    const refittedFrom2160 = weekHolding({ ...APPLE, grams: 194 });
+    expect(savedNutritions()[0]?.mealPlan).toEqual({
+      ...refittedFrom2160,
+      meals: refittedFrom2160.meals.slice(0, 1),
+    });
+  });
+
+  it("gives way to the changed-elsewhere dialog when a save under way is refused while its dialog is open", async () => {
+    // arrange
+    answerSaves(refused("changed-elsewhere"));
+    storeDraft({ mealPlan: WEEK, refitFromCalories: 2160 });
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+    await enterShare(user, "Protein", "35");
+    await enterShare(user, "Carbs", "35");
+    await user.click(refitButton());
+    await screen.findByRole("dialog", { name: "Refit the week" });
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { hidden: true, name: "Refit the week" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { hidden: true, name: "Refit the week" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -6273,6 +6509,17 @@ async function openDiscardConfirmation(
     await screen.findByRole("menuitem", { name: "Discard draft" }),
   );
   await screen.findByRole("dialog", { name: "Discard this draft?" });
+}
+
+async function enterShare(
+  user: ReturnType<typeof userEvent.setup>,
+  macro: string,
+  share: string,
+) {
+  const field = screen.getByRole("textbox", { name: `${macro} share` });
+  await user.clear(field);
+  await user.type(field, share);
+  await user.tab();
 }
 
 async function tabTo(

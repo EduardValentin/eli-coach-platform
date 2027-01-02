@@ -26,6 +26,7 @@ import {
   DailyTargetsCalculation,
   MealFilling,
   MealPlanEditing,
+  type DailyTargets,
   type MealPlan,
   type MealSlot,
   type PlacedFood,
@@ -268,6 +269,211 @@ describe("a new weight", () => {
         ]),
       { timeout: 3000 },
     );
+  });
+});
+
+describe("the week refit", () => {
+  const TARGETS: DailyTargets = {
+    facts: { ageYears: 34, heightCm: 170, weightKg: 70 },
+    formulaVersion: null,
+    restingRateKcal: null,
+    activityLevel: null,
+    maintenanceKcal: null,
+    adjustmentPercent: null,
+    dailyCalories: 2160,
+    macroShares: { protein: 30, carbs: 40, fat: 30 },
+  };
+  const EMPTY_WEEK: MealPlan = { meals: [LUNCH, DINNER] };
+  const WEEK: MealPlan = {
+    ...EMPTY_WEEK,
+    filledMeals: [{ ...MONDAY_LUNCH, items: [APPLE] }],
+  };
+  const REFITTED_WEEK: MealPlan = {
+    ...EMPTY_WEEK,
+    filledMeals: [{ ...MONDAY_LUNCH, items: [{ ...APPLE, grams: 98 }] }],
+  };
+
+  function targetsOf(dailyCalories: number): DailyTargets {
+    return { ...TARGETS, dailyCalories };
+  }
+
+  async function openWith(mealPlan: MealPlan) {
+    const view = draftView();
+    await openBuilder({
+      ...view,
+      content: {
+        ...view.content,
+        nutrition: { dailyTargets: TARGETS, mealPlan },
+      },
+    });
+  }
+
+  function changeDailyCaloriesTo(dailyCalories: number) {
+    act(() => builder().updateDailyTargets(() => targetsOf(dailyCalories)));
+  }
+
+  function refitTo(dailyCalories: number) {
+    changeDailyCaloriesTo(dailyCalories);
+    act(() => builder().refitWeek());
+  }
+
+  async function lastSaved() {
+    await waitFor(() => expect(savedNutritions).toHaveLength(1), {
+      timeout: 3000,
+    });
+
+    return savedNutritions[0];
+  }
+
+  it("is offered once the daily calories change with food in the week", async () => {
+    // arrange
+    await openWith(WEEK);
+    const atFirst = builder().refitOffer;
+
+    // act
+    changeDailyCaloriesTo(2124);
+
+    // assert
+    expect(atFirst).toBeNull();
+    expect(builder().refitOffer).toEqual({ from: 2160, to: 2124 });
+    expect(builder().refitUndo).toBeNull();
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: WEEK,
+      refitFromCalories: 2160,
+    });
+  });
+
+  it("is not offered for a week that holds no food", async () => {
+    // arrange
+    await openWith(EMPTY_WEEK);
+
+    // act
+    changeDailyCaloriesTo(2124);
+
+    // assert
+    expect(builder().refitOffer).toBeNull();
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: EMPTY_WEEK,
+    });
+  });
+
+  it("scales the week's portions and forgets the offer", async () => {
+    // arrange
+    await openWith(WEEK);
+    changeDailyCaloriesTo(2124);
+
+    // act
+    act(() => builder().refitWeek());
+
+    // assert
+    expect(builder().refitOffer).toBeNull();
+    expect(builder().refitUndo).toEqual({ to: 2124 });
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: REFITTED_WEEK,
+    });
+  });
+
+  it("is undone with the week and the offer as they were", async () => {
+    // arrange
+    await openWith(WEEK);
+    refitTo(2124);
+
+    // act
+    act(() => builder().undoRefit());
+
+    // assert
+    expect(builder().refitUndo).toBeNull();
+    expect(builder().refitOffer).toEqual({ from: 2160, to: 2124 });
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: WEEK,
+      refitFromCalories: 2160,
+    });
+  });
+
+  it("can still be undone after the targets change again", async () => {
+    // arrange
+    await openWith(WEEK);
+    refitTo(2124);
+
+    // act
+    changeDailyCaloriesTo(2000);
+    const afterTheChange = {
+      offer: builder().refitOffer,
+      undo: builder().refitUndo,
+    };
+    act(() => builder().undoRefit());
+
+    // assert
+    expect(afterTheChange).toEqual({
+      offer: { from: 2124, to: 2000 },
+      undo: { to: 2124 },
+    });
+    expect(builder().refitOffer).toEqual({ from: 2160, to: 2000 });
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2000),
+      mealPlan: WEEK,
+      refitFromCalories: 2160,
+    });
+  });
+
+  it("cannot be undone once anything else in the meal plan changes", async () => {
+    // arrange
+    await openWith(WEEK);
+    refitTo(2124);
+    const withDinner = (plan: MealPlan) =>
+      MealFilling.withItem(
+        plan,
+        { day: "tue", mealId: DINNER.id },
+        { ...APPLE, id: "item-other" },
+      );
+
+    // act
+    act(() => builder().updateMealPlan(withDinner));
+    act(() => builder().undoRefit());
+
+    // assert
+    expect(builder().refitUndo).toBeNull();
+    expect(builder().mealPlan).toEqual(withDinner(REFITTED_WEEK));
+  });
+
+  it("cannot be undone once the draft changed elsewhere, even after it is reloaded", async () => {
+    // arrange
+    await openWith(WEEK);
+    refitTo(2124);
+
+    // act
+    act(() => builder().saving.markChangedElsewhere());
+    const onceChangedElsewhere = builder().refitUndo;
+    storedView = { ...draftView(EMPTY_WEEK), updatedAt: SAVED_AT };
+    act(() => builder().saving.reload());
+    await waitFor(() => expect(builder().mealPlan).toEqual(EMPTY_WEEK));
+    act(() => builder().undoRefit());
+
+    // assert
+    expect(onceChangedElsewhere).toBeNull();
+    expect(builder().refitUndo).toBeNull();
+    expect(builder().mealPlan).toEqual(EMPTY_WEEK);
+  });
+
+  it("is dismissed with the week as it was", async () => {
+    // arrange
+    await openWith(WEEK);
+    changeDailyCaloriesTo(2124);
+
+    // act
+    act(() => builder().dismissRefit());
+
+    // assert
+    expect(builder().refitOffer).toBeNull();
+    expect(builder().refitUndo).toBeNull();
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: WEEK,
+    });
   });
 });
 
