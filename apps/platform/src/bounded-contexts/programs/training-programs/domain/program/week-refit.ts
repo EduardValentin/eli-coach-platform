@@ -47,6 +47,13 @@ export class WeekRefit {
       : unfitted;
   }
 
+  /** Food placed after the week was emptied is portioned for the daily calories of that moment. */
+  static afterMealPlanChange(nutrition: Nutrition): Nutrition {
+    return WeekRefit.holdsFood(nutrition.mealPlan)
+      ? nutrition
+      : WeekRefit.withoutOffer(nutrition);
+  }
+
   static offerOf(nutrition: Nutrition | undefined): CalorieChange | null {
     const from = nutrition?.refitFromCalories;
     const to = nutrition?.dailyTargets?.dailyCalories ?? null;

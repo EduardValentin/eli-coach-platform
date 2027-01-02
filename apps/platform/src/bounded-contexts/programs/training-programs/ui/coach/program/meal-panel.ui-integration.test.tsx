@@ -187,7 +187,7 @@ type PanelStart = {
   nutritionLibrary?: PlaceableNutrition;
   presentation?: SidePanelPresentation;
   startsOpen?: OpenMealPanel | null;
-  changeNews?: string;
+  changeNews?: string[];
 };
 
 function renderPanel({
@@ -195,7 +195,7 @@ function renderPanel({
   nutritionLibrary = LIBRARY,
   presentation = "pane",
   startsOpen = { kind: "meal", slot: MONDAY_LUNCH },
-  changeNews,
+  changeNews = [],
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onOpenMeal = vi.fn<(slot: MealSlot) => void>();
@@ -236,7 +236,7 @@ function renderPanel({
         {openPanel && (
           <MealPanel
             arrival={null}
-            changeNews={changeNews}
+            changeNewsOf={() => changeNews}
             client={CLIENT}
             dailyTargets={undefined}
             mealPlan={mealPlan}
@@ -1228,7 +1228,7 @@ describe("the meal as a drawer", () => {
   it("says the news of a change before its own message", async () => {
     // arrange
     const { user } = renderPanel({
-      changeNews: "Refit can no longer be undone",
+      changeNews: ["Refit can no longer be undone"],
     });
 
     // act
@@ -1246,7 +1246,7 @@ describe("the meal as a drawer", () => {
     // arrange
     const { user } = renderPanel({
       presentation: "drawer",
-      changeNews: "Refit can no longer be undone",
+      changeNews: ["Refit can no longer be undone"],
     });
 
     // act
@@ -1270,7 +1270,7 @@ describe("the meal as a drawer", () => {
         kind: "copy",
         source: { kind: "meal", slot: MONDAY_LUNCH },
       },
-      changeNews: "Refit can no longer be undone",
+      changeNews: ["Refit can no longer be undone"],
     });
     await user.click(dayBox("Tuesday"));
 

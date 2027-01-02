@@ -374,18 +374,37 @@ export function useBuilderState(view: DraftView) {
     }));
   }
 
+  function withMealPlan(
+    current: BuilderDraft,
+    update: (current: MealPlan) => MealPlan,
+  ): Nutrition {
+    return WeekRefit.afterMealPlanChange({
+      ...current.content.nutrition,
+      mealPlan: update(mealPlanOf(current)),
+    });
+  }
+
   function updateMealPlan(update: (current: MealPlan) => MealPlan) {
     setRefitUndo(null);
     change((current) => ({
       ...current,
       content: {
         ...current.content,
-        nutrition: {
-          ...current.content.nutrition,
-          mealPlan: update(mealPlanOf(current)),
-        },
+        nutrition: withMealPlan(current, update),
       },
     }));
+  }
+
+  function mealPlanChangeNewsOf(
+    update: (current: MealPlan) => MealPlan,
+  ): string[] {
+    const news: string[] = [];
+    if (refitUndo) news.push("Refit can no longer be undone");
+    if (refitOffer && !WeekRefit.offerOf(withMealPlan(draft, update))) {
+      news.push("Refit the week no longer offered");
+    }
+
+    return news;
   }
 
   function changeSettings(patch: SettingsPatch) {
@@ -453,7 +472,7 @@ export function useBuilderState(view: DraftView) {
     dismissRefit,
     updateCyclePhases,
     mealPlan,
-    mealPlanChangeNews: refitUndo ? "Refit can no longer be undone" : null,
+    mealPlanChangeNewsOf,
     updateMealPlan,
     nutritionLibrary: view.nutritionLibrary,
     clientAllergens: view.clientAllergens,

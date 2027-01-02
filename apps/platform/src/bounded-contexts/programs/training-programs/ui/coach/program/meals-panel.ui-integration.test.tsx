@@ -62,14 +62,14 @@ type PanelStart = {
   meals?: Meal[];
   filledMeals?: FilledMeal[];
   presentation?: SidePanelPresentation;
-  changeNews?: string;
+  changeNews?: string[];
 };
 
 function renderPanel({
   meals = FOUR_MEALS,
   filledMeals,
   presentation = "pane",
-  changeNews,
+  changeNews = [],
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onClose = vi.fn();
@@ -84,7 +84,7 @@ function renderPanel({
 
     return (
       <MealsPanel
-        changeNews={changeNews}
+        changeNewsOf={() => changeNews}
         mealPlan={mealPlan}
         onChange={(update) => {
           const next = update(mealPlan);
@@ -729,7 +729,7 @@ describe("the panel as a drawer", () => {
   it("says the news of a change before its own message", async () => {
     // arrange
     const { user } = renderPanel({
-      changeNews: "Refit can no longer be undone",
+      changeNews: ["Refit can no longer be undone"],
     });
 
     // act
@@ -747,7 +747,7 @@ describe("the panel as a drawer", () => {
     // arrange
     const { user } = renderPanel({
       presentation: "drawer",
-      changeNews: "Refit can no longer be undone",
+      changeNews: ["Refit can no longer be undone"],
     });
 
     // act

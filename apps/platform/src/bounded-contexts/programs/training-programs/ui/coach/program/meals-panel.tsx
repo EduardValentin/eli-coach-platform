@@ -47,8 +47,8 @@ const CONTROL_SELECTORS = {
 
 type MealsPanelProps = {
   mealPlan: MealPlan;
-  /** What her next change to the meal plan ends elsewhere, said where she hears it. */
-  changeNews?: string | null;
+  /** What a change to the meal plan ends elsewhere, said where she hears it. */
+  changeNewsOf: (update: (current: MealPlan) => MealPlan) => string[];
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onClose: () => void;
   presentation: SidePanelPresentation;
@@ -118,7 +118,7 @@ function MealRemovalQuestion({
 
 export function MealsPanel({
   mealPlan,
-  changeNews,
+  changeNewsOf,
   onChange,
   onClose,
   presentation,
@@ -137,7 +137,7 @@ export function MealsPanel({
   // A modal drawer hides the page's live region, so it speaks from its own while it is open.
   const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
   const change: MealsPanelProps["onChange"] = (update) => {
-    if (changeNews) announce(changeNews);
+    changeNewsOf(update).forEach(announce);
     onChange(update);
   };
   const refusedTimeTakenBy =

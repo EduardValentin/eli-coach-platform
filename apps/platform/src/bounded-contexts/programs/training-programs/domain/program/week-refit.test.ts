@@ -530,6 +530,33 @@ describe("WeekRefit.afterTargetsChange", () => {
   });
 });
 
+describe("WeekRefit.afterMealPlanChange", () => {
+  it.each<[string, MealPlan]>([
+    ["has no filled meals", planOf()],
+    ["has an emptied meal", planOf([{ ...MONDAY_BREAKFAST, items: [] }])],
+  ])("forgets the remembered calories once the week %s", (_case, mealPlan) => {
+    // act
+    const changed = WeekRefit.afterMealPlanChange(
+      nutritionAt(2124, { mealPlan, refitFromCalories: 2160 }),
+    );
+
+    // assert
+    expect(changed).toEqual(nutritionAt(2124, { mealPlan }));
+    expect(changed).not.toHaveProperty("refitFromCalories");
+  });
+
+  it("keeps the remembered calories while the week holds food", () => {
+    // arrange
+    const nutrition = nutritionAt(2124, { refitFromCalories: 2160 });
+
+    // act
+    const changed = WeekRefit.afterMealPlanChange(nutrition);
+
+    // assert
+    expect(changed).toEqual(nutrition);
+  });
+});
+
 describe("WeekRefit.offerOf", () => {
   it("gives the remembered calories and the daily calories when they differ", () => {
     // act

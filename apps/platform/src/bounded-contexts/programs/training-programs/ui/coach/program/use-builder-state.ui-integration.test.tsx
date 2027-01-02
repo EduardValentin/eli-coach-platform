@@ -500,22 +500,50 @@ describe("the week refit", () => {
   it("gives the meal panels the news that a change to the meal plan ends the Undo, for them to say where it is heard", async () => {
     // arrange
     await openWith(WEEK);
-    const beforeRefit = builder().mealPlanChangeNews;
+    const unchanged = (plan: MealPlan) => ({ ...plan });
+    const beforeRefit = builder().mealPlanChangeNewsOf(unchanged);
     refitTo(2124);
     await announces(/^Refit the week offered$/);
 
     // act
-    const whileUndoStands = builder().mealPlanChangeNews;
-    act(() => builder().updateMealPlan((plan) => ({ ...plan })));
+    const whileUndoStands = builder().mealPlanChangeNewsOf(unchanged);
+    act(() => builder().updateMealPlan(unchanged));
     await lastSaved();
 
     // assert
-    expect(beforeRefit).toBeNull();
-    expect(whileUndoStands).toBe("Refit can no longer be undone");
-    expect(builder().mealPlanChangeNews).toBeNull();
+    expect(beforeRefit).toEqual([]);
+    expect(whileUndoStands).toEqual(["Refit can no longer be undone"]);
+    expect(builder().mealPlanChangeNewsOf(unchanged)).toEqual([]);
     expect(screen.getByRole("status")).toHaveTextContent(
       /^Refit the week offered$/,
     );
+  });
+
+  it("is no longer offered once the week is emptied, nor when food is placed again", async () => {
+    // arrange
+    await openWith(WEEK);
+    changeDailyCaloriesTo(2124);
+    const withoutApple = (plan: MealPlan) =>
+      MealFilling.withoutItem(plan, APPLE.id);
+    const withApple = (plan: MealPlan) =>
+      MealFilling.withItem(plan, MONDAY_LUNCH, APPLE);
+
+    // act
+    const newsOfPlacing = builder().mealPlanChangeNewsOf(withApple);
+    const newsOfEmptying = builder().mealPlanChangeNewsOf(withoutApple);
+    act(() => builder().updateMealPlan(withoutApple));
+    const onceEmptied = builder().refitOffer;
+    act(() => builder().updateMealPlan(withApple));
+
+    // assert
+    expect(newsOfPlacing).toEqual([]);
+    expect(newsOfEmptying).toEqual(["Refit the week no longer offered"]);
+    expect(onceEmptied).toBeNull();
+    expect(builder().refitOffer).toBeNull();
+    expect(await lastSaved()).toStrictEqual({
+      dailyTargets: targetsOf(2124),
+      mealPlan: WEEK,
+    });
   });
 
   it("is dismissed with the week as it was", async () => {
