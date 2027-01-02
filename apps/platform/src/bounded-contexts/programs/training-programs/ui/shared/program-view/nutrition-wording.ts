@@ -1,6 +1,7 @@
 import {
   WEEKDAY_LABELS,
   type CyclePhase,
+  type DayNutritionItem,
   type NutritionItem,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
@@ -25,11 +26,17 @@ export function mealsHeading(day: WeekDay): string {
   return `${dayName(day)}'s meals`;
 }
 
-/** A recipe's time or a food's amount; null for a recipe without a time. */
-export function itemDetail(item: NutritionItem): string | null {
+/** A recipe's time, with "Swapped" when she swapped to it, or a food's amount; null for a planned recipe without a time. */
+export function itemDetail(
+  item: NutritionItem | DayNutritionItem,
+): string | null {
   if (item.kind === "food") return `${item.grams} g`;
+  const parts = [
+    ...(item.minutes > 0 ? [`${item.minutes} min`] : []),
+    ...("swappedFrom" in item && item.swappedFrom ? ["Swapped"] : []),
+  ];
 
-  return item.minutes > 0 ? `${item.minutes} min` : null;
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 export function formatCalories(kcal: number | null): string {

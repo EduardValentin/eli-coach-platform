@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
@@ -35,7 +35,16 @@ import {
 import { isNotesOnly } from "./program-reading";
 import type { DatedWeekDay } from "./week-view";
 
-type RecipeItem = Extract<DayNutritionItem, { kind: "recipe" }>;
+export type DayRecipeItem = Extract<DayNutritionItem, { kind: "recipe" }>;
+
+type PicturedItem =
+  | Pick<DayRecipeItem, "kind" | "icon" | "name">
+  | Pick<Extract<DayNutritionItem, { kind: "food" }>, "kind" | "icon" | "name">;
+
+/** The recipe the plan places in a row, whatever she swapped it for. */
+export function placedRecipeIdOf(recipe: DayRecipeItem): string {
+  return recipe.swappedFrom?.placedRecipeId ?? recipe.id;
+}
 
 const CYCLE_ESTIMATE = new CycleEstimate();
 
@@ -63,13 +72,13 @@ function TargetTiles({
   );
 }
 
-function appearanceOf(item: DayNutritionItem) {
+function appearanceOf(item: PicturedItem) {
   return item.kind === "recipe"
     ? { glyph: recipeGlyphOf(item.icon), tint: recipeTintOf(item.icon) }
     : { glyph: foodGlyphOf(item.icon), tint: foodTintOf(item.icon) };
 }
 
-function ItemIcon({ item }: { item: DayNutritionItem }) {
+export function ItemIcon({ item }: { item: PicturedItem }) {
   const { glyph, tint } = appearanceOf(item);
 
   return (
@@ -102,12 +111,12 @@ function PlainItem({ item }: { item: DayNutritionItem }) {
   );
 }
 
-function RecipeLink({ recipe, to }: { recipe: RecipeItem; to: string }) {
+function RecipeLink({ recipe, to }: { recipe: DayRecipeItem; to: string }) {
   const detail = itemDetail(recipe);
 
   return (
     <Link
-      className="group flex min-h-12 items-start gap-2 rounded-compact"
+      className="group flex min-h-12 min-w-0 flex-1 items-start gap-2 rounded-compact"
       to={to}
     >
       <ItemIcon item={recipe} />
@@ -136,12 +145,39 @@ function RecipeLink({ recipe, to }: { recipe: RecipeItem; to: string }) {
   );
 }
 
+/** A recipe she can open, with what she may do to it at the row's end and what went wrong under the row. */
+function RecipeRow({
+  row,
+  to,
+  actions,
+}: {
+  row: RecipeRowContext;
+  to: string;
+  actions?: RecipeActions;
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <RecipeLink recipe={row.item} to={to} />
+        {actions?.controlOf(row)}
+      </div>
+      {actions?.problemOf(row)}
+    </>
+  );
+}
+
+type RecipeReader = {
+  addressOf?: (recipe: DayRecipeItem) => string;
+  rowOf: (item: DayRecipeItem) => RecipeRowContext;
+  actions?: RecipeActions;
+};
+
 function DayMeal({
   meal,
-  addressOf,
+  reader: { addressOf, rowOf, actions },
 }: {
   meal: DayNutritionMeal;
-  addressOf?: (recipe: RecipeItem) => string;
+  reader: RecipeReader;
 }) {
   return (
     <li className="grid gap-2 border-t border-border-subtle py-4 last:pb-0">
@@ -156,9 +192,16 @@ function DayMeal({
       </div>
       <ul className="grid gap-2">
         {meal.items.map((item, index) => (
-          <li key={item.kind === "recipe" ? item.id : index}>
+          <li
+            className="grid gap-1.5"
+            key={item.kind === "recipe" ? placedRecipeIdOf(item) : index}
+          >
             {item.kind === "recipe" && addressOf ? (
-              <RecipeLink recipe={item} to={addressOf(item)} />
+              <RecipeRow
+                actions={actions}
+                row={rowOf(item)}
+                to={addressOf(item)}
+              />
             ) : (
               <PlainItem item={item} />
             )}
@@ -175,10 +218,29 @@ export type RecipeAddress = (recipe: {
   versionNumber: number;
 }) => string;
 
+export type RecipeRowContext = {
+  item: DayRecipeItem;
+  day: DatedWeekDay;
+  versionNumber: number;
+};
+
+/**
+ * What a reader may do to a recipe she can open on this day: the control at
+ * the row's end, a line under the row, and anything rendered once for the card.
+ * The control stands beside the recipe's link in one row element, and the
+ * card's heading, which names its section, can be given focus.
+ */
+export type RecipeActions = {
+  controlOf(row: RecipeRowContext): ReactNode;
+  problemOf(row: RecipeRowContext): ReactNode;
+  aside: ReactNode;
+};
+
 type DayNutritionCardProps = {
   version: VersionNutritionView | null;
   day: DatedWeekDay;
   recipeAddress?: RecipeAddress;
+  recipeActions?: RecipeActions;
 };
 
 /** A day's targets and meals; nothing when notes are all the nutrition its version has. */
@@ -186,6 +248,7 @@ export function DayNutritionCard({
   version,
   day,
   recipeAddress,
+  recipeActions,
 }: DayNutritionCardProps) {
   const headingId = useId();
   if (version === null) {
@@ -202,15 +265,24 @@ export function DayNutritionCard({
     day.date,
     CYCLE_ESTIMATE,
   );
-  const addressOf =
-    recipeAddress &&
-    ((recipe: RecipeItem) =>
-      recipeAddress({ placedRecipeId: recipe.id, versionNumber }));
+  const reader: RecipeReader = {
+    addressOf:
+      recipeAddress &&
+      ((recipe) => recipeAddress({ placedRecipeId: recipe.id, versionNumber })),
+    rowOf: (item) => ({ item, day, versionNumber }),
+    actions: recipeActions,
+  };
 
   return (
     <section aria-labelledby={headingId} className={DAY_CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className={DAY_TITLE_CLASS} id={headingId}>
+        <h3
+          className={cn(DAY_TITLE_CLASS, {
+            "outline-none": recipeActions !== undefined,
+          })}
+          id={headingId}
+          tabIndex={recipeActions ? -1 : undefined}
+        >
           {targets ? targetsHeading(day) : mealsHeading(day)}
         </h3>
         {phase && <PhaseName phase={phase} />}
@@ -219,7 +291,7 @@ export function DayNutritionCard({
       {meals.length > 0 && (
         <ul className="mt-4">
           {meals.map((meal) => (
-            <DayMeal addressOf={addressOf} key={meal.id} meal={meal} />
+            <DayMeal key={meal.id} meal={meal} reader={reader} />
           ))}
         </ul>
       )}
@@ -228,6 +300,7 @@ export function DayNutritionCard({
           No meals planned for this day.
         </p>
       )}
+      {recipeActions?.aside}
     </section>
   );
 }

@@ -10,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, data, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
@@ -29,6 +29,11 @@ import {
   viewerIsIn,
   weekHeading,
 } from "~test-support/program-reader";
+import {
+  everyDayLunchNutrition,
+  SWAPPABLE_PILAF,
+  TURKEY_WRAP,
+} from "~test-support/version-nutrition";
 import { stubMatchMedia } from "~test-support/viewport";
 
 import ClientProgramRoute, { shouldRevalidate, type loader } from "./program";
@@ -82,10 +87,16 @@ const SENT_FORM: OwnCheckInFormView = {
 
 const PUBLISHED_WITH_NOTE = publishedVersion(2, "Squats moved to Friday.");
 
+type SwapAnswer = { body: unknown; status: number };
+
+const SWAP_SAVED: SwapAnswer = { body: { outcome: "swapped" }, status: 200 };
+
 let dismissals: number;
+let swapAnswer: SwapAnswer;
 
 beforeEach(() => {
   dismissals = 0;
+  swapAnswer = SWAP_SAVED;
   viewerIsIn("Europe/Bucharest");
   Element.prototype.scrollIntoView = () => {};
   stubMatchMedia(() => false);
@@ -128,6 +139,11 @@ function renderProgramPage(
           return { status: "dismissed" };
         },
         path: TRAINING_PROGRAMS_API_PATHS.ownWhatChangedDismissal,
+      },
+      {
+        // Single fetch hands the router a swap's answer with its HTTP status.
+        action: () => data(swapAnswer.body, { status: swapAnswer.status }),
+        path: TRAINING_PROGRAMS_API_PATHS.ownRecipeSwap,
       },
     ],
     { initialEntries: [`${CLIENT_PROGRAM_PATH}${search}`] },
@@ -411,6 +427,131 @@ describe("what changed in her version", () => {
     // assert
     expect(weekHeading()).toBeInTheDocument();
     expect(queryWhatChangedNotice()).toBeNull();
+  });
+});
+
+describe("a recipe swap on her Program page", () => {
+  const MONDAY_28_DECEMBER = "2026-12-28T10:00:00.000Z";
+
+  function publishedWithLunch(
+    swaps: { day: string; placedRecipeId: string; alternativeId: string }[],
+    alternatives = SWAPPABLE_PILAF.alternatives,
+  ) {
+    const page = examplePublishedPage({ now: MONDAY_28_DECEMBER });
+
+    return {
+      ...PUBLISHED,
+      plan: page.plan,
+      nutrition: [
+        {
+          versionNumber: 1,
+          nutrition: everyDayLunchNutrition([
+            { ...SWAPPABLE_PILAF, alternatives },
+          ]),
+          swaps,
+        },
+      ],
+    };
+  }
+
+  async function confirmSwap(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      await screen.findByRole("button", { name: "Swap Chicken pilaf" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Swap Chicken pilaf",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Use Tuna rice bowl" }),
+    );
+
+    return dialog;
+  }
+
+  it("reads her page again once the swap is saved, and shows it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let loads = 0;
+    renderProgramPage(() => {
+      loads += 1;
+      return {
+        program: publishedWithLunch(
+          loads === 1
+            ? []
+            : [
+                {
+                  day: "2026-12-28",
+                  placedRecipeId: "pilaf",
+                  alternativeId: "tuna-bowl",
+                },
+              ],
+        ),
+        programStatus: null,
+      };
+    }, "?view=nutrition");
+
+    // act
+    await confirmSwap(user);
+
+    // assert
+    expect(
+      await screen.findByRole("button", {
+        name: "Undo swap to Tuna rice bowl",
+      }),
+    ).toBeVisible();
+    expect(loads).toBe(2);
+  });
+
+  it("reads her page again after a swap the server refused, so the chooser shows what is still offered", async () => {
+    // arrange
+    const user = userEvent.setup();
+    swapAnswer = {
+      body: { outcome: "refused", reason: "not-offered" },
+      status: 409,
+    };
+    let loads = 0;
+    renderProgramPage(() => {
+      loads += 1;
+      return {
+        program: publishedWithLunch(
+          [],
+          loads === 1 ? SWAPPABLE_PILAF.alternatives : [TURKEY_WRAP],
+        ),
+        programStatus: null,
+      };
+    }, "?view=nutrition");
+
+    // act
+    const dialog = await confirmSwap(user);
+
+    // assert
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "That recipe is no longer available. Choose another.",
+    );
+    expect(loads).toBe(2);
+    expect(
+      within(dialog).getByRole("button", { name: "Use Turkey wrap" }),
+    ).toBeVisible();
+  });
+
+  it("does not read her page again when the swap could not be sent", async () => {
+    // arrange
+    const user = userEvent.setup();
+    swapAnswer = { body: { status: "unreachable" }, status: 503 };
+    let loads = 0;
+    renderProgramPage(() => {
+      loads += 1;
+      return { program: publishedWithLunch([]), programStatus: null };
+    }, "?view=nutrition");
+
+    // act
+    const dialog = await confirmSwap(user);
+
+    // assert
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "We could not save your swap. Try again.",
+    );
+    expect(loads).toBe(1);
   });
 });
 

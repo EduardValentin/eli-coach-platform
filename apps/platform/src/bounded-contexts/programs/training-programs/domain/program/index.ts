@@ -442,6 +442,7 @@ export {
 } from "./vocabulary";
 export {
   VersionNutritionReading,
+  type NutritionAlternative,
   type NutritionItem,
   type NutritionMeal,
   type VersionNutrition,

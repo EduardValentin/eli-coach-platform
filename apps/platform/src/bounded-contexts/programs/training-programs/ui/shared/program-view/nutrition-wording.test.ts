@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { NutritionItem } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  DayNutritionItem,
+  NutritionItem,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
   formatCalories,
@@ -60,6 +63,25 @@ describe("an item's detail", () => {
         calories: 48,
       }),
     ).toBe("92 g");
+  });
+});
+
+describe("the detail of a recipe she swapped to", () => {
+  const SWAPPED: DayNutritionItem = {
+    ...SOUP,
+    swappedFrom: { placedRecipeId: "item-stew", name: "Stew", calories: 410 },
+  };
+
+  it("is its time and Swapped", () => {
+    expect(itemDetail(SWAPPED)).toBe("35 min · Swapped");
+  });
+
+  it("is Swapped alone for a recipe without a time", () => {
+    expect(itemDetail({ ...SWAPPED, minutes: 0 })).toBe("Swapped");
+  });
+
+  it("says nothing of a swap for a recipe she did not swap", () => {
+    expect(itemDetail({ ...SOUP, swappedFrom: null })).toBe("35 min");
   });
 });
 

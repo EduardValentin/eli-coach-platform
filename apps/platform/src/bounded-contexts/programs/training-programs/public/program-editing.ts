@@ -150,6 +150,7 @@ export {
   type MissingFact,
   type MovementPattern,
   type Muscle,
+  type NutritionAlternative,
   type NutritionItem,
   type NutritionMeal,
   type NutritionWarning,

@@ -19,6 +19,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-viewer";
 import { useUrlWeekSelection } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 
+import { useRecipeSwapping } from "./recipe-swapping";
+
 type ClientProgramProps = {
   view: Extract<OwnProgramView, { state: "published" }>;
 };
@@ -30,12 +32,15 @@ function unwrittenDescription({ name, start }: UnwrittenBlock): string {
 export function ClientProgram({ view }: ClientProgramProps) {
   const timeZone = useCalendarDayTimeZone();
   const selection = useUrlWeekSelection();
+  const reading = programReadingOf(view, timeZone);
+  const recipeActions = useRecipeSwapping({ reading, shown: selection });
 
   return (
     <ProgramViewer
       archivedMark="hidden"
       planVoice="client"
-      reading={programReadingOf(view, timeZone)}
+      reading={reading}
+      recipeActions={recipeActions}
       recipeAddress={(recipe) =>
         ownRecipePath({ ...recipe, week: selection.week })
       }
