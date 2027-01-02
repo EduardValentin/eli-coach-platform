@@ -319,6 +319,7 @@ describe("the switch between Training and Nutrition", () => {
                         icon: null,
                         minutes: 35,
                         calories: 596,
+                        alternatives: [],
                       },
                     ],
                   },

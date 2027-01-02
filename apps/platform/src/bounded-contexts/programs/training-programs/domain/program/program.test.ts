@@ -2002,6 +2002,7 @@ describe("Program nutritionByVersion", () => {
             icon: "pot",
             minutes: 15,
             calories: 40,
+            alternatives: [],
           },
         ],
       },
@@ -2055,6 +2056,125 @@ describe("Program nutritionByVersion", () => {
 
     // assert
     expect(readings).toEqual([[], []]);
+  });
+});
+
+describe("Program alternatives", () => {
+  function recipeOf(id: string, foodId: string): PlacedAlternative {
+    return {
+      id,
+      kind: "recipe",
+      recipeId: `recipe-${id}`,
+      name: id,
+      icon: null,
+      prepMinutes: 5,
+      cookMinutes: 10,
+      instructions: "",
+      ingredients: [
+        {
+          foodId,
+          name: foodId,
+          grams: 100,
+          method: "raw",
+          per100g: { kcal: 100, protein: 5, carb: 15, fat: 2 },
+        },
+      ],
+    };
+  }
+
+  function contentOffering(
+    ...alternatives: PlacedAlternative[]
+  ): ProgramContent {
+    return {
+      ...EMPTY_CONTENT,
+      nutrition: {
+        mealPlan: {
+          meals: [{ id: "lunch", name: "Lunch", time: "12:30" }],
+          filledMeals: [
+            {
+              day: "mon",
+              mealId: "lunch",
+              items: [{ ...recipeOf("porridge", "oats"), alternatives }],
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  function alternativeIdsByVersion(
+    readings: ReturnType<Program["nutritionByVersion"]>,
+  ) {
+    return readings.map(({ versionNumber, nutrition }) => [
+      versionNumber,
+      nutrition.mealWeek.mon
+        .flatMap((meal) => meal.items)
+        .flatMap((item) => (item.kind === "recipe" ? item.alternatives : []))
+        .map((alternative) => alternative.id),
+    ]);
+  }
+
+  const PROGRAM = programWith(
+    [
+      {
+        ...version(1, "superseded"),
+        publishedAt: NOW,
+        content: contentOffering(
+          recipeOf("old-rice", "rice"),
+          recipeOf("old-tahini", "tahini"),
+        ),
+      },
+      {
+        ...version(2, "published"),
+        publishedAt: NOW,
+        content: contentOffering(
+          recipeOf("new-tahini", "tahini"),
+          recipeOf("new-rice", "rice"),
+        ),
+      },
+      {
+        ...version(3, "draft"),
+        content: contentOffering(recipeOf("drafted-beans", "beans")),
+      },
+    ],
+    NOW,
+  );
+
+  it("lists those offered to the client in the superseded and the published versions, never a draft's", () => {
+    // act
+    const readings = PROGRAM.nutritionByVersion({
+      clientAllergens: {
+        status: "recorded",
+        known: ["sesame"],
+        inOwnWords: [],
+      },
+      foodAllergens: { rice: [], tahini: ["sesame"], beans: [] },
+    });
+
+    // assert
+    expect(alternativeIdsByVersion(readings)).toEqual([
+      [1, ["old-rice"]],
+      [2, ["new-rice"]],
+    ]);
+  });
+
+  it("lists none without the allergen facts", () => {
+    // act
+    const readings = PROGRAM.nutritionByVersion();
+
+    // assert
+    expect(alternativeIdsByVersion(readings)).toEqual([
+      [1, []],
+      [2, []],
+    ]);
+  });
+
+  it("names the foods of the superseded and the published versions' alternatives, each once", () => {
+    // act
+    const foodIds = PROGRAM.alternativeFoodIds();
+
+    // assert
+    expect(foodIds).toEqual(["rice", "tahini"]);
   });
 });
 

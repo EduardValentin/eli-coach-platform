@@ -6,11 +6,24 @@ import {
   type PhaseCalorieChanges,
 } from "./cycle-phase-targets";
 import { type DailyTargets, type MacroShares } from "./daily-targets";
-import { MealFilling, type PlacedItem } from "./meal-filling";
+import {
+  MealFilling,
+  type PlacedAlternative,
+  type PlacedItem,
+  type PlacedRecipe,
+} from "./meal-filling";
 import { type Meal, type MealPlan } from "./meal-plan";
 import { MealTotals } from "./meal-totals";
 import { type ProgramContent } from "./program-content";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
+
+export type NutritionAlternative = {
+  id: string;
+  name: string;
+  icon: string | null;
+  minutes: number;
+  calories: number;
+};
 
 export type NutritionItem =
   | {
@@ -20,6 +33,7 @@ export type NutritionItem =
       icon: string | null;
       minutes: number;
       calories: number;
+      alternatives: NutritionAlternative[];
     }
   | {
       kind: "food";
@@ -45,16 +59,21 @@ export type VersionNutrition = {
   notes: string;
 };
 
+const NONE_OFFERED: ReadonlySet<string> = new Set();
+
 /** What a version gives its reader of its nutrition: the figures and food she follows, none of the coach's working figures. */
 export class VersionNutritionReading {
-  /** Null when the version has no nutrition. */
-  static of(content: ProgramContent): VersionNutrition | null {
+  /** Null when the version has no nutrition. Recipes list only the alternatives whose ids are offered. */
+  static of(
+    content: ProgramContent,
+    offered: ReadonlySet<string> = NONE_OFFERED,
+  ): VersionNutrition | null {
     const { dailyTargets, mealPlan, cyclePhases } = content.nutrition ?? {};
     const reading: VersionNutrition = {
       targets: VersionNutritionReading.targetsOf(dailyTargets),
       phaseCalorieChanges: cyclePhases?.calorieChanges ?? NO_CALORIE_CHANGES,
       cycle: VersionNutritionReading.cycleOf(cyclePhases),
-      mealWeek: VersionNutritionReading.mealWeekOf(mealPlan),
+      mealWeek: VersionNutritionReading.mealWeekOf(mealPlan, offered),
       notes: content.nutritionNotes.trim(),
     };
 
@@ -94,25 +113,27 @@ export class VersionNutritionReading {
 
   private static mealWeekOf(
     plan: MealPlan | undefined,
+    offered: ReadonlySet<string>,
   ): Record<Weekday, NutritionMeal[]> {
     return Object.fromEntries(
-      WEEKDAYS.map((day) => [day, VersionNutritionReading.mealsOn(plan, day)]),
+      WEEKDAYS.map((day) => [
+        day,
+        plan ? VersionNutritionReading.mealsOn(plan, day, offered) : [],
+      ]),
     ) as Record<Weekday, NutritionMeal[]>;
   }
 
   private static mealsOn(
-    plan: MealPlan | undefined,
+    plan: MealPlan,
     day: Weekday,
+    offered: ReadonlySet<string>,
   ): NutritionMeal[] {
-    if (!plan) {
-      return [];
-    }
-
     return plan.meals
       .map((meal) =>
         VersionNutritionReading.mealOf(
           meal,
           MealFilling.itemsOf(plan, { day, mealId: meal.id }),
+          offered,
         ),
       )
       .filter((meal) => meal.items.length > 0);
@@ -121,8 +142,11 @@ export class VersionNutritionReading {
   private static mealOf(
     { id, name, time }: Meal,
     placed: readonly PlacedItem[],
+    offered: ReadonlySet<string>,
   ): NutritionMeal {
-    const items = placed.map(VersionNutritionReading.itemOf);
+    const items = placed.map((item) =>
+      VersionNutritionReading.itemOf(item, offered),
+    );
 
     return {
       id,
@@ -133,24 +157,40 @@ export class VersionNutritionReading {
     };
   }
 
-  private static itemOf(item: PlacedItem): NutritionItem {
-    const calories = MealTotals.ofItem(item).kcal;
+  private static itemOf(
+    item: PlacedItem,
+    offered: ReadonlySet<string>,
+  ): NutritionItem {
+    if (item.kind === "food") {
+      const { name, icon, grams } = item;
 
-    return item.kind === "recipe"
-      ? {
-          id: item.id,
-          kind: "recipe",
-          name: item.name,
-          icon: item.icon,
-          minutes: item.prepMinutes + item.cookMinutes,
-          calories,
-        }
-      : {
-          kind: "food",
-          name: item.name,
-          icon: item.icon,
-          grams: item.grams,
-          calories,
-        };
+      return {
+        kind: "food",
+        name,
+        icon,
+        grams,
+        calories: MealTotals.ofItem(item).kcal,
+      };
+    }
+
+    return {
+      kind: "recipe",
+      ...VersionNutritionReading.recipeFiguresOf(item),
+      alternatives: MealFilling.alternativesOf(item)
+        .filter(({ id }) => offered.has(id))
+        .map(VersionNutritionReading.recipeFiguresOf),
+    };
+  }
+
+  private static recipeFiguresOf(
+    recipe: PlacedRecipe | PlacedAlternative,
+  ): NutritionAlternative {
+    return {
+      id: recipe.id,
+      name: recipe.name,
+      icon: recipe.icon,
+      minutes: recipe.prepMinutes + recipe.cookMinutes,
+      calories: MealTotals.ofItem(recipe).kcal,
+    };
   }
 }

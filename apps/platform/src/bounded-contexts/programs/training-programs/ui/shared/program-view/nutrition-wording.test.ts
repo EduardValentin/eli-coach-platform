@@ -20,6 +20,7 @@ const SOUP: NutritionItem = {
   icon: "soup",
   minutes: 35,
   calories: 320,
+  alternatives: [],
 };
 
 describe("the headings of a day's nutrition", () => {

@@ -541,6 +541,7 @@ const PILAF = {
   icon: null,
   minutes: 35,
   calories: 596,
+  alternatives: [],
 } satisfies NutritionItem;
 const APPLE: NutritionItem = {
   kind: "food",

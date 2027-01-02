@@ -555,6 +555,7 @@ describe("her Program page", () => {
                       icon: "pot",
                       minutes: 15,
                       calories: 156,
+                      alternatives: [],
                     },
                   ],
                 },

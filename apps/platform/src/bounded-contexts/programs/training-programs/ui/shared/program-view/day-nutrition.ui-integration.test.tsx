@@ -37,6 +37,7 @@ const WRAP: NutritionItem = {
   icon: "sandwich",
   minutes: 10,
   calories: 480,
+  alternatives: [],
 };
 const APPLE: NutritionItem = {
   kind: "food",

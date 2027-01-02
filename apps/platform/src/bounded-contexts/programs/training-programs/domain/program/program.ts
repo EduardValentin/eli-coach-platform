@@ -1,3 +1,4 @@
+import { AlternativeOffer, type AllergenFacts } from "./alternative-offer";
 import { BlockFilling } from "./block-filling";
 import type { CalendarDay } from "./calendar-day";
 import type {
@@ -371,8 +372,8 @@ export class Program {
       .sort((first, second) => first.number - second.number);
   }
 
-  /** The nutrition of each published or superseded version that has any, by ascending number. Never a draft's. */
-  nutritionByVersion(): {
+  /** The nutrition of each published or superseded version that has any, by ascending number, with the alternatives the facts let the client be offered, or none without facts. Never a draft's. */
+  nutritionByVersion(facts?: AllergenFacts): {
     versionNumber: number;
     nutrition: VersionNutrition;
   }[] {
@@ -381,10 +382,23 @@ export class Program {
       .filter((version) => version.status !== "draft")
       .sort((first, second) => first.number - second.number)
       .flatMap(({ number, content }) => {
-        const nutrition = VersionNutritionReading.of(content);
+        const nutrition = VersionNutritionReading.of(
+          content,
+          facts && AlternativeOffer.offeredIn(content, facts),
+        );
 
         return nutrition ? [{ versionNumber: number, nutrition }] : [];
       });
+  }
+
+  /** The foods of the alternatives in published and superseded versions, each once. Never a draft's. */
+  alternativeFoodIds(): string[] {
+    const foodIds = this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status !== "draft")
+      .flatMap((version) => AlternativeOffer.foodIdsIn(version.content));
+
+    return [...new Set(foodIds)];
   }
 
   private readingOf(
