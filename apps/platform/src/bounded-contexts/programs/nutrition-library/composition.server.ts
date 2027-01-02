@@ -15,7 +15,9 @@ import {
   ListRecipesUseCase,
   ListSwapGroupsUseCase,
   NutritionOwnership,
+  OpenPlacedRecipePhotoUseCase,
   OpenRecipePhotoUseCase,
+  ReadPlacedRecipePhotoIdUseCase,
   RECIPE_PHOTO_RENDITION,
   ReadFoodAllergensUseCase,
   RecipeLibraryReading,
@@ -47,8 +49,10 @@ import { createRecipePhotoStoreAdapter } from "~/bounded-contexts/programs/nutri
 import type { RecipePhotosConfig } from "~/bounded-contexts/programs/nutrition-library/config.server";
 import { NutritionUsageFacadeAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/facades/nutrition-usage-facade-adapter.server";
 import { PlaceableNutritionFacadeAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/facades/placeable-nutrition-facade-adapter.server";
+import { RecipePhotosFacadeAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/facades/recipe-photos-facade-adapter.server";
 import type { NutritionUsageFacade } from "~/bounded-contexts/programs/nutrition-library/public/nutrition-usage-facade";
 import type { PlaceableNutritionFacade } from "~/bounded-contexts/programs/nutrition-library/public/placeable-nutrition-facade";
+import type { RecipePhotosFacade } from "~/bounded-contexts/programs/nutrition-library/public/recipe-photos-facade";
 
 type RecipePhotoFiles = {
   recipePhotoRenditionsPort: RecipePhotoRenditionsPort;
@@ -59,6 +63,7 @@ type NutritionLibraryFacadesComposition = {
   handles: {
     placeableNutritionFacade: PlaceableNutritionFacade;
     nutritionUsageFacade: NutritionUsageFacade;
+    recipePhotosFacade: RecipePhotosFacade;
   };
 };
 
@@ -170,6 +175,7 @@ export function composeNutritionLibraryFeature(
 
 export function composeNutritionLibraryFacades(handles: {
   database: DatabaseClient;
+  recipePhotoStorePort: RecipePhotoStorePort;
 }): NutritionLibraryFacadesComposition {
   const postgresFoodLibraryRepository = new PostgresFoodLibraryRepository(
     handles.database,
@@ -207,6 +213,16 @@ export function composeNutritionLibraryFacades(handles: {
           nutritionUsagePort: new PostgresNutritionUsageRepository(
             handles.database,
           ),
+        }),
+        unitOfWork,
+      }),
+      recipePhotosFacade: new RecipePhotosFacadeAdapter({
+        readPlacedRecipePhotoIdUseCase: new ReadPlacedRecipePhotoIdUseCase({
+          recipeLibraryPort: postgresRecipeLibraryRepository,
+        }),
+        openPlacedRecipePhotoUseCase: new OpenPlacedRecipePhotoUseCase({
+          recipeLibraryPort: postgresRecipeLibraryRepository,
+          recipePhotoStorePort: handles.recipePhotoStorePort,
         }),
         unitOfWork,
       }),

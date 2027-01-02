@@ -70,15 +70,6 @@ type RecipeResolverContext = {
   pickableFoodIds: readonly string[];
 };
 
-export const COOKING_METHOD_LABELS: Readonly<Record<CookingMethod, string>> = {
-  raw: "Raw",
-  boiled: "Boiled",
-  grilled: "Grilled",
-  baked: "Baked",
-  "pan-fried": "Pan-fried",
-  steamed: "Steamed",
-};
-
 const NAME_PROBLEM_COPY = {
   missing: "Give the recipe a name",
   "too-long": `Keep the name to ${MAX_RECIPE_NAME_LENGTH} characters`,

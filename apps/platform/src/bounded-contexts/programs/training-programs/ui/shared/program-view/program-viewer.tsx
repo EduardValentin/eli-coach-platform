@@ -23,7 +23,7 @@ import type {
 
 import { ArchivedMarkContext, type ArchivedMark } from "./archived-mark";
 import { CoachNotesCard } from "./coach-notes-card";
-import { DayNutritionCard } from "./day-nutrition-card";
+import { DayNutritionCard, type RecipeAddress } from "./day-nutrition-card";
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { LifestyleTexts } from "./lifestyle-texts";
@@ -64,6 +64,7 @@ type ProgramViewerProps = {
   planNotice?: ReactNode;
   archivedMark: ArchivedMark;
   exerciseDetailFooter?: ExerciseDetailFooter;
+  recipeAddress?: RecipeAddress;
   unwrittenDescription: (block: UnwrittenBlock) => string;
   unwrittenAction?: ReactNode;
   versions: ReactNode;
@@ -108,6 +109,7 @@ export function ProgramViewer({
   planNotice,
   archivedMark,
   exerciseDetailFooter,
+  recipeAddress,
   unwrittenDescription,
   unwrittenAction,
   versions,
@@ -121,19 +123,21 @@ export function ProgramViewer({
   const currentWeek = currentWeekOfPlan(reading);
   const offersNutrition = hasNutrition(reading);
   const shownView = offersNutrition ? selection.view : "training";
-  const dayNutrition = nutritionOn(reading, shownDay.date);
+  const dayVersion = nutritionOn(reading, shownDay.date);
   const isDayEmpty =
     shownView === "nutrition" &&
     week.isWritten &&
-    dayNutrition !== null &&
-    isNotesOnly(dayNutrition);
+    dayVersion !== null &&
+    isNotesOnly(dayVersion.nutrition);
   const unwrittenViewPanel =
     offersNutrition && !week.isWritten
       ? { role: "tabpanel", "aria-label": VIEW_LABELS[shownView] }
       : {};
   const notes =
-    shownView === "nutrition" && week.isWritten && dayNutrition?.notes ? (
-      <CoachNotesCard notes={dayNutrition.notes} />
+    shownView === "nutrition" &&
+    week.isWritten &&
+    dayVersion?.nutrition.notes ? (
+      <CoachNotesCard notes={dayVersion.nutrition.notes} />
     ) : null;
 
   function changeWeek(weekOfPlan: number) {
@@ -225,7 +229,8 @@ export function ProgramViewer({
                       {shownView === "nutrition" ? (
                         <DayNutritionCard
                           day={shownDay}
-                          nutrition={dayNutrition}
+                          recipeAddress={recipeAddress}
+                          version={dayVersion}
                         />
                       ) : (
                         <DayPanel

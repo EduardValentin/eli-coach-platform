@@ -76,6 +76,14 @@ export class PostgresRecipeLibraryRepository implements RecipeLibraryPort {
     return row ? this.recipeOf(row) : null;
   }
 
+  async findById(recipeId: string): Promise<Recipe | null> {
+    const [row] = await this.selectRecipes()
+      .where(eq(recipesTable.id, recipeId))
+      .limit(1);
+
+    return row ? this.recipeOf(row) : null;
+  }
+
   async ownedIdsAmong(
     ownerAccountId: string,
     recipeIds: readonly string[],

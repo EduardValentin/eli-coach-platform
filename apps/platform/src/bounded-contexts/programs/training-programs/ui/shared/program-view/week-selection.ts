@@ -2,6 +2,10 @@ import { useState } from "react";
 import { useLocation } from "react-router";
 
 import {
+  NUTRITION_VIEW,
+  PROGRAM_VIEW_QUERY,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
   WEEKDAYS,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -25,10 +29,6 @@ export type WeekSelection = WeekChoice & {
 /** A choice belongs to the router location it was made on; a later router navigation answers for itself. */
 type ChoiceOnLocation = { locationKey: string; choice: WeekChoice };
 
-const WEEK_PARAM = "week";
-const DAY_PARAM = "day";
-const VIEW_PARAM = "view";
-
 function dayOf(value: string | null): ChosenDay {
   if (value === null || value.trim() === "") return null;
 
@@ -42,21 +42,26 @@ function weekOf(value: string | null): number | null {
   return Number.isInteger(week) ? week : null;
 }
 
+/** The week an address names; null when it names none. */
+export function weekIn(params: URLSearchParams): number | null {
+  return weekOf(params.get(PROGRAM_VIEW_QUERY.week));
+}
+
 function viewOf(value: string | null): ProgramView {
-  return value === "nutrition" ? "nutrition" : "training";
+  return value === NUTRITION_VIEW ? NUTRITION_VIEW : "training";
 }
 
 export function weekSearch(week: number): string {
-  return `?${WEEK_PARAM}=${week}`;
+  return `?${PROGRAM_VIEW_QUERY.week}=${week}`;
 }
 
 function choiceIn(search: string): WeekChoice {
   const params = new URLSearchParams(search);
 
   return {
-    week: weekOf(params.get(WEEK_PARAM)),
-    day: dayOf(params.get(DAY_PARAM)),
-    view: viewOf(params.get(VIEW_PARAM)),
+    week: weekIn(params),
+    day: dayOf(params.get(PROGRAM_VIEW_QUERY.day)),
+    view: viewOf(params.get(PROGRAM_VIEW_QUERY.view)),
   };
 }
 
@@ -78,13 +83,13 @@ function writeChoiceInPlace(choice: WeekChoice) {
   const params = new URLSearchParams(search);
   withParam(
     params,
-    WEEK_PARAM,
+    PROGRAM_VIEW_QUERY.week,
     choice.week === null ? null : String(choice.week),
   );
-  withParam(params, DAY_PARAM, choice.day);
+  withParam(params, PROGRAM_VIEW_QUERY.day, choice.day);
   withParam(
     params,
-    VIEW_PARAM,
+    PROGRAM_VIEW_QUERY.view,
     choice.view === "training" ? null : choice.view,
   );
   const query = params.toString();

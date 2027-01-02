@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type {
@@ -17,6 +18,7 @@ import { examplePublishedPage } from "~test-support/published-program-page";
 import { notesOnlyNutrition } from "~test-support/version-nutrition";
 import { stubMatchMedia } from "~test-support/viewport";
 
+import type { RecipeAddress } from "./day-nutrition-card";
 import { programReadingOf } from "./program-reading";
 import { ProgramViewer } from "./program-viewer";
 import type { WeekSelection } from "./week-selection";
@@ -29,6 +31,7 @@ const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const NOTES = "Eat slowly.";
 
 const WRAP: NutritionItem = {
+  id: "item-wrap",
   kind: "recipe",
   name: "Chicken wrap",
   icon: "sandwich",
@@ -95,9 +98,11 @@ const DAY_ONE = "2026-12-04T12:00:00.000Z";
 function Viewer({
   versions,
   opening,
+  recipeAddress,
 }: {
   versions: readonly PublishedVersion[];
   opening: Opening;
+  recipeAddress?: RecipeAddress;
 }) {
   const [choice, setChoice] = useState({
     week: null,
@@ -133,6 +138,7 @@ function Viewer({
       archivedMark="hidden"
       planVoice="client"
       reading={reading}
+      recipeAddress={recipeAddress}
       selection={{
         ...choice,
         choose: (change) =>
@@ -259,7 +265,7 @@ describe("the day's meals", () => {
     ).toEqual(["Chicken wrap10 min", "Apple92 g"]);
   });
 
-  it("offer nothing to open, swap or shop for, and hide their icons from screen readers", () => {
+  it("offer nothing to open, swap or shop for to a reader without recipe addresses, and hide their icons from screen readers", () => {
     renderNutrition(withMealsOn(TARGETS, { wed: [LUNCH] }));
 
     const card = within(dayCard("Today's targets"));
@@ -267,6 +273,33 @@ describe("the day's meals", () => {
     expect(card.queryByRole("link")).toBeNull();
     expect(card.queryByRole("img")).toBeNull();
     expect(screen.queryByText(/shopping list/i)).toBeNull();
+  });
+
+  it("lead to each recipe as one whole-row link for a reader who can open recipes", () => {
+    render(
+      <MemoryRouter>
+        <Viewer
+          opening={{}}
+          recipeAddress={({ placedRecipeId, versionNumber }) =>
+            `/recipes/${placedRecipeId}/${versionNumber}`
+          }
+          versions={[
+            {
+              publishedAt: DAY_ONE,
+              nutrition: withMealsOn(TARGETS, { wed: [BREAKFAST, LUNCH] }),
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const card = within(dayCard("Today's targets"));
+    const withoutTime = card.getByRole("link", { name: "Overnight oats" });
+    const withTime = card.getByRole("link", { name: "Chicken wrap 10 min" });
+    expect(card.getAllByRole("link")).toEqual([withoutTime, withTime]);
+    expect(withTime).toHaveAttribute("href", "/recipes/item-wrap/1");
+    expect(withTime.parentElement).toHaveTextContent(/^Chicken wrap10 min$/);
+    expect(card.queryByRole("img")).toBeNull();
   });
 
   it("are under their own heading without targets", () => {

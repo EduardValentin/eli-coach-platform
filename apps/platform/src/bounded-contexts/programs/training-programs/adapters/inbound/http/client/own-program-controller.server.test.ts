@@ -6,14 +6,19 @@ import type {
   ExerciseVideoOpening,
   LibraryExercise,
   OpenOwnExerciseVideoUseCase,
+  OpenOwnRecipePhotoUseCase,
   OwnExerciseReading,
   OwnProgramDocumentReading,
   OwnProgramReading,
+  OwnRecipeReading,
   ProgramContent,
   PublishedPlan,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
+  ReadOwnRecipeUseCase,
+  RecipePhotoOpening,
+  RecipeReading,
   VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
@@ -27,6 +32,9 @@ import { OwnProgramController } from "./own-program-controller.server";
 
 const EXERCISE_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
 const VIDEO_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+const PLACED_RECIPE_ID = "3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8";
+const RECIPE_ID = "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d";
+const PHOTO_ID = "9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f";
 
 const ANA: SessionAccount = {
   authSubjectId: "user_ana",
@@ -144,6 +152,29 @@ const OPENED: ExerciseVideoOpening = {
   })(),
   sizeBytes: 400,
   served: { start: 100, end: 103 },
+};
+
+const PORRIDGE: RecipeReading = {
+  placedRecipeId: PLACED_RECIPE_ID,
+  libraryRecipeId: RECIPE_ID,
+  name: "Porridge",
+  icon: "pot",
+  weekday: "wed",
+  mealName: "Lunch",
+  servings: 1.5,
+  minutes: 15,
+  macros: { kcal: 228, protein: 8, carb: 41, fat: 4 },
+  ingredients: [{ name: "Oats", grams: 60, method: "boiled" }],
+  steps: ["Simmer the oats.", "Serve warm."],
+};
+
+const PHOTO_OPENED: RecipePhotoOpening = {
+  status: "opened",
+  mediaType: "image/webp",
+  bytes: (async function* () {
+    yield new Uint8Array([5, 6, 7]);
+  })(),
+  sizeBytes: 3,
 };
 
 describe("OwnProgramController.loadOwnProgram", () => {
@@ -494,6 +525,165 @@ describe("OwnProgramController.loadOwnExercise", () => {
   );
 });
 
+describe("OwnProgramController.loadOwnRecipe", () => {
+  it("shows the recipe her version places, with the address of its photo and neither of its ids, read for her own subject", async () => {
+    // arrange
+    const { ownProgramController, readOwnRecipe } = createController({
+      recipe: { status: "recipe", recipe: PORRIDGE, photoId: PHOTO_ID },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnRecipe(
+      recipeArgs(CLIENT_SESSION, "?version=2&week=3"),
+      PLACED_RECIPE_ID,
+    );
+
+    // assert
+    expect(answer).toEqual({
+      state: "recipe",
+      recipe: {
+        name: "Porridge",
+        icon: "pot",
+        weekday: "wed",
+        mealName: "Lunch",
+        servings: 1.5,
+        minutes: 15,
+        macros: { kcal: 228, protein: 8, carb: 41, fat: 4 },
+        ingredients: [{ name: "Oats", grams: 60, method: "boiled" }],
+        steps: ["Simmer the oats.", "Serve warm."],
+        photoPath: `/api/client/program/recipes/${RECIPE_ID}/photo/${PHOTO_ID}`,
+      },
+    });
+    expect(readOwnRecipe).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      placedRecipeId: PLACED_RECIPE_ID,
+      versionNumber: 2,
+    });
+  });
+
+  it("shows no photo address for a recipe without a photo", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      recipe: { status: "recipe", recipe: PORRIDGE, photoId: null },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnRecipe(
+      recipeArgs(CLIENT_SESSION, "?version=2"),
+      PLACED_RECIPE_ID,
+    );
+
+    // assert
+    expect(answer).toMatchObject({
+      state: "recipe",
+      recipe: { photoPath: null },
+    });
+  });
+
+  it("asks for no version in particular when the address names none", async () => {
+    // arrange
+    const { ownProgramController, readOwnRecipe } = createController({});
+
+    // act
+    await ownProgramController.loadOwnRecipe(
+      recipeArgs(CLIENT_SESSION, "?week=3"),
+      PLACED_RECIPE_ID,
+    );
+
+    // assert
+    expect(readOwnRecipe).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      placedRecipeId: PLACED_RECIPE_ID,
+      versionNumber: null,
+    });
+  });
+
+  it("answers 404 for a recipe none of her versions places", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      recipe: { status: "not-found" },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnRecipe(
+      recipeArgs(CLIENT_SESSION, "?version=2"),
+      PLACED_RECIPE_ID,
+    );
+
+    // assert
+    expect(answer).toMatchObject({
+      data: { state: "not-found" },
+      init: { status: 404 },
+    });
+  });
+
+  it.each([["abc"], ["0"], ["1.5"], ["01"], ["-1"], [""]])(
+    "answers 404 for the version %j without asking the use case",
+    async (version) => {
+      // arrange
+      const { ownProgramController, readOwnRecipe } = createController({
+        recipe: { status: "recipe", recipe: PORRIDGE, photoId: PHOTO_ID },
+      });
+
+      // act
+      const answer = await ownProgramController.loadOwnRecipe(
+        recipeArgs(CLIENT_SESSION, `?version=${version}`),
+        PLACED_RECIPE_ID,
+      );
+
+      // assert
+      expect(answer).toMatchObject({
+        data: { state: "not-found" },
+        init: { status: 404 },
+      });
+      expect(readOwnRecipe).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["abc"], ["1"], [undefined]])(
+    "answers 404 for the placed recipe id %s without asking the use case",
+    async (placedRecipeId) => {
+      // arrange
+      const { ownProgramController, readOwnRecipe } = createController({
+        recipe: { status: "recipe", recipe: PORRIDGE, photoId: PHOTO_ID },
+      });
+
+      // act
+      const answer = await ownProgramController.loadOwnRecipe(
+        recipeArgs(CLIENT_SESSION, "?version=2"),
+        placedRecipeId,
+      );
+
+      // assert
+      expect(answer).toMatchObject({
+        data: { state: "not-found" },
+        init: { status: 404 },
+      });
+      expect(readOwnRecipe).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a coach account", COACH_SESSION],
+    ["a signed-out visitor", ANONYMOUS_SESSION],
+  ])("refuses %s and reads nothing", async (_who, session) => {
+    // arrange
+    const { ownProgramController, readOwnRecipe } = createController({
+      recipe: { status: "recipe", recipe: PORRIDGE, photoId: PHOTO_ID },
+    });
+
+    // act
+    const loading = ownProgramController.loadOwnRecipe(
+      recipeArgs(session, "?version=2"),
+      PLACED_RECIPE_ID,
+    );
+
+    // assert
+    await expect(loading).rejects.toBeDefined();
+    expect(readOwnRecipe).not.toHaveBeenCalled();
+  });
+});
+
 describe("OwnProgramController.dismissWhatChanged", () => {
   it("answers a dismissal with its status, asking for her subject and the version", async () => {
     // arrange
@@ -701,16 +891,121 @@ describe("OwnProgramController.openExerciseVideo", () => {
   );
 });
 
+describe("OwnProgramController.openRecipePhoto", () => {
+  it("serves the whole photo the use case opened for her subject, privately", async () => {
+    // arrange
+    const { ownProgramController, openOwnRecipePhoto } = createController({
+      photo: PHOTO_OPENED,
+    });
+
+    // act
+    const response = await ownProgramController.openRecipePhoto(
+      photoArgs(CLIENT_SESSION),
+      { recipeId: RECIPE_ID, photoId: PHOTO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/webp");
+    expect(response.headers.get("Content-Length")).toBe("3");
+    expect(response.headers.get("Cache-Control")).toBe(
+      "private, max-age=31536000, immutable",
+    );
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([5, 6, 7]),
+    );
+    expect(openOwnRecipePhoto).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      recipeId: RECIPE_ID,
+      photoId: PHOTO_ID,
+    });
+  });
+
+  it("answers not found when the use case refuses, the same as for an unknown photo", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      photo: { status: "not-found" },
+    });
+
+    // act
+    const response = await ownProgramController.openRecipePhoto(
+      photoArgs(CLIENT_SESSION),
+      { recipeId: RECIPE_ID, photoId: PHOTO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not Found");
+  });
+
+  it.each([
+    ["a signed-out visitor", ANONYMOUS_SESSION],
+    ["a coach account", COACH_SESSION],
+  ])(
+    "answers not found to %s without asking the use case",
+    async (_who, session) => {
+      // arrange
+      const { ownProgramController, openOwnRecipePhoto } = createController({
+        photo: PHOTO_OPENED,
+      });
+
+      // act
+      const response = await ownProgramController.openRecipePhoto(
+        photoArgs(session),
+        { recipeId: RECIPE_ID, photoId: PHOTO_ID },
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe("Not Found");
+      expect(openOwnRecipePhoto).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a recipe id that is not an id", { recipeId: "abc", photoId: PHOTO_ID }],
+    ["a photo id that is not an id", { recipeId: RECIPE_ID, photoId: "1" }],
+    ["no recipe id", { photoId: PHOTO_ID }],
+    ["no photo id", { recipeId: RECIPE_ID }],
+  ])(
+    "answers not found for %s without asking the use case",
+    async (_case, address) => {
+      // arrange
+      const { ownProgramController, openOwnRecipePhoto } = createController({
+        photo: PHOTO_OPENED,
+      });
+
+      // act
+      const response = await ownProgramController.openRecipePhoto(
+        photoArgs(CLIENT_SESSION),
+        address,
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(openOwnRecipePhoto).not.toHaveBeenCalled();
+    },
+  );
+});
+
 function createController(options: {
   reading?: OwnProgramReading;
   opening?: ExerciseVideoOpening;
   document?: OwnProgramDocumentReading;
   exercise?: OwnExerciseReading;
+  recipe?: OwnRecipeReading;
+  photo?: RecipePhotoOpening;
   dismissal?: DismissWhatChangedResult;
 }) {
   const readOwnExercise = vi
     .fn()
     .mockResolvedValue(options.exercise ?? { status: "not-found" });
+  const readOwnRecipe = vi
+    .fn()
+    .mockResolvedValue(options.recipe ?? { status: "not-found" });
+  const openOwnRecipePhoto = vi
+    .fn()
+    .mockResolvedValue(options.photo ?? { status: "not-found" });
   const readOwnDocument = vi
     .fn()
     .mockResolvedValue(options.document ?? { status: "awaiting" });
@@ -739,6 +1034,12 @@ function createController(options: {
     readOwnExerciseUseCase: {
       execute: readOwnExercise,
     } as unknown as ReadOwnExerciseUseCase,
+    readOwnRecipeUseCase: {
+      execute: readOwnRecipe,
+    } as unknown as ReadOwnRecipeUseCase,
+    openOwnRecipePhotoUseCase: {
+      execute: openOwnRecipePhoto,
+    } as unknown as OpenOwnRecipePhotoUseCase,
     publicAppUrl: "https://evoa.example",
     appBasePath: "/",
   });
@@ -748,7 +1049,9 @@ function createController(options: {
     readOwnProgram,
     readOwnDocument,
     readOwnExercise,
+    readOwnRecipe,
     openOwnExerciseVideo,
+    openOwnRecipePhoto,
     dismissWhatChanged,
   };
 }
@@ -757,6 +1060,24 @@ function pageArgs(session: ResolvedSession) {
   return createRequestArgs({
     session,
     request: new Request("https://evoa.fit/client/program"),
+  });
+}
+
+function recipeArgs(session: ResolvedSession, search: string) {
+  return createRequestArgs({
+    session,
+    request: new Request(
+      `https://evoa.fit/client/recipes/${PLACED_RECIPE_ID}${search}`,
+    ),
+  });
+}
+
+function photoArgs(session: ResolvedSession) {
+  return createRequestArgs({
+    session,
+    request: new Request(
+      `https://evoa.fit/api/client/program/recipes/${RECIPE_ID}/photo/${PHOTO_ID}`,
+    ),
   });
 }
 

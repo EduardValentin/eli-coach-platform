@@ -2,26 +2,17 @@ import {
   ArrowLeftRight,
   ChevronRight,
   ListChecks,
-  SearchX,
   type LucideIcon,
 } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { Link, useLocation } from "react-router";
+import { useId, useRef, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { cn } from "~/shared/design-system/lib";
 import {
-  EmptyState,
   PortalBackLink,
   PortalPageHeader,
   PortalWidget,
 } from "~/shared/design-system/portal";
-import { buttonVariants } from "~/shared/design-system/primitives";
 
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
@@ -30,16 +21,9 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { OwnExerciseView } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
+import { useArrivalFocus } from "~/bounded-contexts/programs/training-programs/ui/client/arrival-focus";
+import { ProgramItemNotFound } from "~/bounded-contexts/programs/training-programs/ui/client/program-item-not-found";
 import { ExerciseVideo } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail";
-
-function useArrivalFocus(heading: RefObject<HTMLHeadingElement | null>) {
-  const { pathname } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-    heading.current?.focus({ preventScroll: true });
-  }, [pathname, heading]);
-}
 
 function GuideSection({
   title,
@@ -83,37 +67,18 @@ function SwapLink({ swap }: { swap: LibraryExercise }) {
   );
 }
 
-function ExerciseNotFound({
-  heading,
-}: {
-  heading: RefObject<HTMLHeadingElement | null>;
-}) {
-  return (
-    <div>
-      <PortalPageHeader title="Exercise" headingRef={heading} />
-      <EmptyState
-        icon={SearchX}
-        title="We couldn't find this exercise"
-        description="It may have changed since your program was shared. Your program always has the latest."
-        action={
-          <Link
-            to={CLIENT_PROGRAM_PATH}
-            className={buttonVariants({ size: "sm" })}
-          >
-            Go to your program
-          </Link>
-        }
-      />
-    </div>
-  );
-}
-
 export function OwnExercise({ view }: { view: OwnExerciseView }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
 
   if (view.state === "not-found") {
-    return <ExerciseNotFound heading={heading} />;
+    return (
+      <ProgramItemNotFound
+        pageTitle="Exercise"
+        message="We couldn't find this exercise"
+        heading={heading}
+      />
+    );
   }
 
   const { exercise, cues, swaps } = view;

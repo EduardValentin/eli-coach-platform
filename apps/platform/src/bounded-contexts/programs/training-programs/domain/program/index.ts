@@ -183,10 +183,20 @@ export {
 } from "./nutrition-usage-port";
 export { type OwnClientPort } from "./own-client-port";
 export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
+export { OpenOwnRecipePhotoUseCase } from "./open-own-recipe-photo-use-case";
 export {
   ReadOwnExerciseUseCase,
   type OwnExerciseReading,
 } from "./read-own-exercise-use-case";
+export {
+  ReadOwnRecipeUseCase,
+  type OwnRecipeReading,
+} from "./read-own-recipe-use-case";
+export {
+  type RecipePhotoOpening,
+  type RecipePhotoRequest,
+  type RecipePhotosPort,
+} from "./recipe-photos-port";
 export {
   ReadOwnProgramUseCase,
   type OwnProgramReading,
@@ -215,6 +225,7 @@ export {
   type PlaceableNutritionPort,
   type PlaceableRecipe,
 } from "./placeable-nutrition-port";
+export { type RecipeReading } from "./placed-recipe-reading";
 export { PlanCalendar } from "./plan-calendar";
 export {
   PlanUnderWay,
