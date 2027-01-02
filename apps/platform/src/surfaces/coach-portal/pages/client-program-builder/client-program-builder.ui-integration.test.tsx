@@ -1380,6 +1380,36 @@ describe("the week refit in the program builder", () => {
     });
   });
 
+  it("says that it can no longer be undone inside the Meals & times drawer, which hides the page on a phone", async () => {
+    // arrange
+    stubScreen("phone");
+    storeDraft({ mealPlan: WEEK, refitFromCalories: 2160 });
+    const user = await renderBuilder({ hash: "#meal-plan" });
+    await user.click(refitButton());
+    await user.click(
+      await screen.findByRole("button", { name: "Refit all 7 days" }),
+    );
+    await waitFor(() => expect(undoButton()).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "Meals & times" }));
+    const drawer = await screen.findByRole("dialog", {
+      name: "Meals & times",
+    });
+
+    // act
+    await user.click(
+      within(drawer).getByRole("button", { name: "Remove Dinner" }),
+    );
+    await saves(1);
+
+    // assert
+    expect(
+      within(drawer).getByText("Refit can no longer be undone. Dinner removed"),
+    ).toHaveRole("status");
+    expect(
+      screen.queryByRole("group", { name: "Week refitted" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("gives way to the changed-elsewhere dialog when a save under way is refused while its dialog is open", async () => {
     // arrange
     answerSaves(refused("changed-elsewhere"));

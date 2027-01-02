@@ -62,12 +62,14 @@ type PanelStart = {
   meals?: Meal[];
   filledMeals?: FilledMeal[];
   presentation?: SidePanelPresentation;
+  changeNews?: string;
 };
 
 function renderPanel({
   meals = FOUR_MEALS,
   filledMeals,
   presentation = "pane",
+  changeNews,
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onClose = vi.fn();
@@ -82,6 +84,7 @@ function renderPanel({
 
     return (
       <MealsPanel
+        changeNews={changeNews}
         mealPlan={mealPlan}
         onChange={(update) => {
           const next = update(mealPlan);
@@ -720,6 +723,42 @@ describe("the panel as a drawer", () => {
       expect(
         within(screen.getByRole("dialog")).getByRole("status"),
       ).toHaveTextContent("Snack removed"),
+    );
+  });
+
+  it("says the news of a change before its own message", async () => {
+    // arrange
+    const { user } = renderPanel({
+      changeNews: "Refit can no longer be undone",
+    });
+
+    // act
+    await user.click(removeButton("Snack"));
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Refit can no longer be undone\. Snack removed$/,
+      ),
+    );
+  });
+
+  it("says the news of a change from inside the drawer, with a change that says nothing else too", async () => {
+    // arrange
+    const { user } = renderPanel({
+      presentation: "drawer",
+      changeNews: "Refit can no longer be undone",
+    });
+
+    // act
+    await user.type(nameField("Lunch"), "eon");
+    await user.tab();
+
+    // assert
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("dialog")).getByRole("status"),
+      ).toHaveTextContent(/^Refit can no longer be undone$/),
     );
   });
 });

@@ -97,6 +97,8 @@ type MealPanelProps = {
   presentation: SidePanelPresentation;
   /** Takes the focus when a meal or a copy is opened, or a meal's view changes. */
   titleRef: RefObject<HTMLDivElement | null>;
+  /** What her next change to the meal plan ends elsewhere, said where she hears it. */
+  changeNews?: string | null;
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onOpenMeal: (slot: MealSlot) => void;
   onOpenCopy: (source: CopySource) => void;
@@ -916,6 +918,7 @@ export function MealPanel({
   client,
   presentation,
   titleRef,
+  changeNews,
   onChange,
   onOpenMeal,
   onOpenCopy,
@@ -936,13 +939,14 @@ export function MealPanel({
   function copyTo(source: CopySource, days: readonly Weekday[]) {
     const copy = { days, newId: newBuilderId };
     const copied = new CopyWording(mealPlan, source).copied(days);
+    // The drawer is gone by the time these are heard, so the page says them.
+    if (changeNews) announceOnPage(changeNews);
     onChange((current) =>
       source.kind === "meal"
         ? MealFilling.withMealCopied(current, source.slot, copy)
         : MealFilling.withDayCopied(current, source.day, copy),
     );
     close();
-    // The drawer is gone by the time this is heard, so the page says it.
     announceOnPage(copied);
   }
 
@@ -987,7 +991,10 @@ export function MealPanel({
         meal={meal}
         mealPlan={mealPlan}
         nutritionLibrary={nutritionLibrary}
-        onChange={onChange}
+        onChange={(update) => {
+          if (changeNews) announce(changeNews);
+          onChange(update);
+        }}
         onOpenCopy={onOpenCopy}
         onOpenMeal={onOpenMeal}
         slot={slot}

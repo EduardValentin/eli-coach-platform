@@ -497,29 +497,25 @@ describe("the week refit", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it("announces that it can no longer be undone once the meal plan changes", async () => {
+  it("gives the meal panels the news that a change to the meal plan ends the Undo, for them to say where it is heard", async () => {
     // arrange
     await openWith(WEEK);
+    const beforeRefit = builder().mealPlanChangeNews;
     refitTo(2124);
     await announces(/^Refit the week offered$/);
 
     // act
-    act(() => builder().updateMealPlan((plan) => ({ ...plan })));
-
-    // assert
-    await announces(/^Refit can no longer be undone$/);
-  });
-
-  it("announces nothing when the meal plan changes with no refit to undo", async () => {
-    // arrange
-    await openWith(WEEK);
-
-    // act
+    const whileUndoStands = builder().mealPlanChangeNews;
     act(() => builder().updateMealPlan((plan) => ({ ...plan })));
     await lastSaved();
 
     // assert
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(beforeRefit).toBeNull();
+    expect(whileUndoStands).toBe("Refit can no longer be undone");
+    expect(builder().mealPlanChangeNews).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Refit the week offered$/,
+    );
   });
 
   it("is dismissed with the week as it was", async () => {

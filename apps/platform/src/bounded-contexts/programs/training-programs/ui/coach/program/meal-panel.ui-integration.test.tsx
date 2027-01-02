@@ -187,6 +187,7 @@ type PanelStart = {
   nutritionLibrary?: PlaceableNutrition;
   presentation?: SidePanelPresentation;
   startsOpen?: OpenMealPanel | null;
+  changeNews?: string;
 };
 
 function renderPanel({
@@ -194,6 +195,7 @@ function renderPanel({
   nutritionLibrary = LIBRARY,
   presentation = "pane",
   startsOpen = { kind: "meal", slot: MONDAY_LUNCH },
+  changeNews,
 }: PanelStart = {}) {
   const saved = vi.fn<(plan: MealPlan) => void>();
   const onOpenMeal = vi.fn<(slot: MealSlot) => void>();
@@ -234,6 +236,7 @@ function renderPanel({
         {openPanel && (
           <MealPanel
             arrival={null}
+            changeNews={changeNews}
             client={CLIENT}
             dailyTargets={undefined}
             mealPlan={mealPlan}
@@ -1219,6 +1222,68 @@ describe("the meal as a drawer", () => {
       expect(
         within(screen.getByRole("dialog")).getByRole("status"),
       ).toHaveTextContent("Chicken pilaf removed"),
+    );
+  });
+
+  it("says the news of a change before its own message", async () => {
+    // arrange
+    const { user } = renderPanel({
+      changeNews: "Refit can no longer be undone",
+    });
+
+    // act
+    await user.click(removeButton("Chicken pilaf"));
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Refit can no longer be undone\. Chicken pilaf removed$/,
+      ),
+    );
+  });
+
+  it("says the news of a change from inside the drawer", async () => {
+    // arrange
+    const { user } = renderPanel({
+      presentation: "drawer",
+      changeNews: "Refit can no longer be undone",
+    });
+
+    // act
+    await user.click(removeButton("Chicken pilaf"));
+
+    // assert
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("dialog")).getByRole("status"),
+      ).toHaveTextContent(
+        /^Refit can no longer be undone\. Chicken pilaf removed$/,
+      ),
+    );
+  });
+
+  it("says the news of a copy on the page, which the closed drawer no longer hides", async () => {
+    // arrange
+    const { user } = renderPanel({
+      presentation: "drawer",
+      startsOpen: {
+        kind: "copy",
+        source: { kind: "meal", slot: MONDAY_LUNCH },
+      },
+      changeNews: "Refit can no longer be undone",
+    });
+    await user.click(dayBox("Tuesday"));
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Copy lunch to 1 day" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Refit can no longer be undone\. Lunch copied to Tuesday$/,
+      ),
     );
   });
 });

@@ -770,6 +770,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             )}
             {mealsShow && (
               <MealsPanel
+                changeNews={builder.mealPlanChangeNews}
                 mealPlan={builder.mealPlan}
                 onChange={builder.updateMealPlan}
                 onClose={closeMeals}
@@ -779,6 +780,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             {shownMealPanel && (
               <MealPanel
                 arrival={arrival?.kind === "meal-item" ? arrival : null}
+                changeNews={builder.mealPlanChangeNews}
                 client={{
                   firstName: view.client.firstName,
                   allergens: view.clientAllergens,

@@ -375,7 +375,6 @@ export function useBuilderState(view: DraftView) {
   }
 
   function updateMealPlan(update: (current: MealPlan) => MealPlan) {
-    if (refitUndo) announce("Refit can no longer be undone");
     setRefitUndo(null);
     change((current) => ({
       ...current,
@@ -454,6 +453,7 @@ export function useBuilderState(view: DraftView) {
     dismissRefit,
     updateCyclePhases,
     mealPlan,
+    mealPlanChangeNews: refitUndo ? "Refit can no longer be undone" : null,
     updateMealPlan,
     nutritionLibrary: view.nutritionLibrary,
     clientAllergens: view.clientAllergens,
