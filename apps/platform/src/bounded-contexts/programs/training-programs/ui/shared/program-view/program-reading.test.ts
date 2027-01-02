@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { VersionNutritionView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { examplePublishedPage } from "~test-support/published-program-page";
 import { notesOnlyNutrition } from "~test-support/version-nutrition";
 
@@ -8,9 +9,14 @@ import { hasNutrition, nutritionOn, programReadingOf } from "./program-reading";
 
 const FIRST_NUTRITION = notesOnlyNutrition("Eat protein at every meal.");
 const SECOND_NUTRITION = notesOnlyNutrition("Eat more vegetables.");
+const SWAP = {
+  day: "2027-03-10",
+  placedRecipeId: "pilaf",
+  alternativeId: "curry",
+};
 
 function readingWith(
-  nutrition: { versionNumber: number; nutrition: typeof FIRST_NUTRITION }[],
+  nutrition: VersionNutritionView[],
   timeZone = "Pacific/Auckland",
 ) {
   const page = examplePublishedPage();
@@ -55,11 +61,11 @@ describe("the versions of a program reading", () => {
 });
 
 describe("the nutrition on a day", () => {
-  it("is the nutrition of the version in force that day, with its number", () => {
+  it("is the nutrition of the version in force that day, with its number and swaps", () => {
     // arrange
     const reading = readingWith([
-      { versionNumber: 1, nutrition: FIRST_NUTRITION },
-      { versionNumber: 2, nutrition: SECOND_NUTRITION },
+      { versionNumber: 1, nutrition: FIRST_NUTRITION, swaps: [] },
+      { versionNumber: 2, nutrition: SECOND_NUTRITION, swaps: [SWAP] },
     ]);
 
     // act
@@ -70,17 +76,19 @@ describe("the nutrition on a day", () => {
     expect(dayBefore).toEqual({
       versionNumber: 1,
       nutrition: FIRST_NUTRITION,
+      swaps: [],
     });
     expect(publishDay).toEqual({
       versionNumber: 2,
       nutrition: SECOND_NUTRITION,
+      swaps: [SWAP],
     });
   });
 
   it("is nothing when the version in force that day has none", () => {
     // arrange
     const reading = readingWith([
-      { versionNumber: 2, nutrition: SECOND_NUTRITION },
+      { versionNumber: 2, nutrition: SECOND_NUTRITION, swaps: [] },
     ]);
 
     // act
@@ -98,7 +106,7 @@ describe("a program reading has nutrition", () => {
   ])("%s", (_case, versionNumber, expected) => {
     // arrange
     const reading = readingWith([
-      { versionNumber, nutrition: FIRST_NUTRITION },
+      { versionNumber, nutrition: FIRST_NUTRITION, swaps: [] },
     ]);
 
     // act

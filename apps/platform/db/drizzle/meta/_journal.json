@@ -617,6 +617,13 @@
       "when": 1798671169173,
       "tag": "0091_create_nutrition_program_usages",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798890590161,
+      "tag": "0092_create_program_recipe_swaps",
+      "breakpoints": true
     }
   ]
 }

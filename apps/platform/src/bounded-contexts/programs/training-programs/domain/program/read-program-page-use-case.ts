@@ -16,6 +16,7 @@ import {
 import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import type { ProgramStorePort } from "./program-store-port";
+import type { RecipeSwap } from "./recipe-swap";
 import type { VersionNutrition } from "./version-nutrition";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 
@@ -47,7 +48,11 @@ export type ProgramPageReading =
       now: Date;
       versions: VersionListing[];
       draftVersionNumber: number | null;
-      nutrition: { versionNumber: number; nutrition: VersionNutrition }[];
+      nutrition: {
+        versionNumber: number;
+        nutrition: VersionNutrition;
+        swaps: RecipeSwap[];
+      }[];
     };
 
 type ReadProgramPageUseCaseOptions = {
@@ -126,7 +131,9 @@ export class ReadProgramPageUseCase {
         now: clockPort.now(),
         versions: program.versionListing(),
         draftVersionNumber: program.draft()?.versionNumber ?? null,
-        nutrition: program.nutritionByVersion(),
+        nutrition: program
+          .nutritionByVersion()
+          .map((version) => ({ ...version, swaps: [] })),
       };
     }
 

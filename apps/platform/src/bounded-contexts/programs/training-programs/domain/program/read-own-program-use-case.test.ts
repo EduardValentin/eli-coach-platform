@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+import { withSwappableLunches } from "~test-support/placed-nutrition";
+
+import { AllergenFactsReading } from "./allergen-facts-reading";
+import type { ClientAllergens } from "./client-allergens-port";
 import { DailyTargetsCalculation } from "./daily-targets";
 import type { LibraryExercise } from "./library-exercise";
+import type { FoodAllergens } from "./nutrition-warnings";
 import { Program } from "./program";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadOwnProgramUseCase } from "./read-own-program-use-case";
+import type { StoredRecipeSwap } from "./recipe-swaps-port";
 import type { VersionOfProgram } from "./what-changed-dismissals-port";
 
 const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
@@ -119,6 +125,9 @@ type Arrangement = {
   program?: Program | null;
   library?: LibraryExercise[];
   dismissed?: number[];
+  clientAllergens?: ClientAllergens;
+  foodAllergens?: FoodAllergens;
+  swaps?: StoredRecipeSwap[];
 };
 
 function readOwnProgram({
@@ -126,9 +135,14 @@ function readOwnProgram({
   program = null,
   library = [],
   dismissed = [],
+  clientAllergens = { status: "not-asked" },
+  foodAllergens = {},
+  swaps = [],
 }: Arrangement = {}) {
   const libraryAskedFor: (readonly string[])[] = [];
   const dismissalsAskedFor: VersionOfProgram[] = [];
+  const foodsAskedFor: (readonly string[])[] = [];
+  const swapsAskedFor: string[] = [];
   const readOwnProgramUseCase = new ReadOwnProgramUseCase({
     ownClientPort: { clientIdOf: async () => clientId },
     programStorePort: { findByClientId: async () => program },
@@ -146,12 +160,31 @@ function readOwnProgram({
         return dismissed.includes(version.versionNumber);
       },
     },
+    allergenFactsReading: new AllergenFactsReading({
+      clientAllergensPort: { allergensOf: async () => clientAllergens },
+      foodAllergensPort: {
+        allergensOfPlaced: async (foodIds) => {
+          foodsAskedFor.push(foodIds);
+
+          return foodAllergens;
+        },
+      },
+    }),
+    recipeSwapsPort: {
+      listOf: async (programId) => {
+        swapsAskedFor.push(programId);
+
+        return swaps;
+      },
+    },
     clockPort: { now: () => NOW },
   });
 
   return {
     libraryAskedFor,
     dismissalsAskedFor,
+    foodsAskedFor,
+    swapsAskedFor,
     reading: readOwnProgramUseCase.execute({ authSubjectId: AUTH_SUBJECT_ID }),
   };
 }
@@ -287,6 +320,7 @@ describe("ReadOwnProgramUseCase", () => {
         {
           versionNumber: 1,
           nutrition: { targets: null, notes: "Eat protein." },
+          swaps: [],
         },
         {
           versionNumber: 3,
@@ -297,9 +331,169 @@ describe("ReadOwnProgramUseCase", () => {
             },
             notes: "",
           },
+          swaps: [],
         },
       ],
     });
+  });
+
+  describe("the alternatives and swaps of her versions", () => {
+    const SWAPPABLE = withSwappableLunches(contentUsing("squat"));
+    const FISH_ALLERGY: ClientAllergens = {
+      status: "recorded",
+      known: ["fish"],
+      inOwnWords: [],
+    };
+    const CHECKED_FOODS: FoodAllergens = {
+      rice: [],
+      tuna: ["fish"],
+      wrap: ["gluten"],
+      turkey: [],
+      stock: [],
+    };
+
+    function swapOf(
+      versionNumber: number,
+      day: string,
+      alternativeId: string,
+    ): StoredRecipeSwap {
+      return {
+        programId: "program-1",
+        versionNumber,
+        day,
+        placedRecipeId: "pilaf",
+        alternativeId,
+        swappedAt: NOW,
+      };
+    }
+
+    function mondayAlternativesOf(
+      reading: Awaited<ReturnType<ReadOwnProgramUseCase["execute"]>>,
+    ) {
+      if (reading.status !== "published") {
+        throw new Error("expected a published program");
+      }
+
+      return reading.nutrition.map(({ versionNumber, nutrition }) => [
+        versionNumber,
+        nutrition.mealWeek.mon
+          .flatMap((meal) => meal.items)
+          .flatMap((item) => (item.kind === "recipe" ? item.alternatives : []))
+          .map(({ id }) => id),
+      ]);
+    }
+
+    it("lists every alternative of each version she was given for a client who was never asked about allergies", async () => {
+      // arrange
+      const program = programWith([
+        versionOf(1, "superseded", SWAPPABLE),
+        versionOf(2, "published", SWAPPABLE),
+        versionOf(3, "draft", SWAPPABLE),
+      ]);
+      const { reading } = readOwnProgram({ program });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(mondayAlternativesOf(result)).toEqual([
+        [1, ["tuna-bowl", "turkey-wrap"]],
+        [2, ["tuna-bowl", "turkey-wrap"]],
+      ]);
+    });
+
+    it("gives each version its own swaps as day, recipe and alternative only", async () => {
+      // arrange
+      const program = programWith([
+        versionOf(1, "superseded", SWAPPABLE),
+        versionOf(2, "published", SWAPPABLE),
+      ]);
+      const { reading, swapsAskedFor } = readOwnProgram({
+        program,
+        swaps: [
+          swapOf(2, "2026-12-14", "turkey-wrap"),
+          swapOf(1, "2026-12-07", "tuna-bowl"),
+          swapOf(2, "2026-12-21", "tuna-bowl"),
+        ],
+      });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(result).toMatchObject({
+        nutrition: [
+          {
+            versionNumber: 1,
+            swaps: [
+              {
+                day: "2026-12-07",
+                placedRecipeId: "pilaf",
+                alternativeId: "tuna-bowl",
+              },
+            ],
+          },
+          {
+            versionNumber: 2,
+            swaps: [
+              {
+                day: "2026-12-14",
+                placedRecipeId: "pilaf",
+                alternativeId: "turkey-wrap",
+              },
+              {
+                day: "2026-12-21",
+                placedRecipeId: "pilaf",
+                alternativeId: "tuna-bowl",
+              },
+            ],
+          },
+        ],
+      });
+      expect(swapsAskedFor).toEqual(["program-1"]);
+      expect(JSON.stringify(result)).not.toContain("swappedAt");
+      expect(JSON.stringify(result)).not.toContain("programId");
+    });
+
+    it("leaves out an alternative that holds one of her recorded allergens", async () => {
+      // arrange
+      const program = programWith([versionOf(1, "published", SWAPPABLE)]);
+      const { reading, foodsAskedFor } = readOwnProgram({
+        program,
+        clientAllergens: FISH_ALLERGY,
+        foodAllergens: CHECKED_FOODS,
+      });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(mondayAlternativesOf(result)).toEqual([[1, ["turkey-wrap"]]]);
+      expect(foodsAskedFor).toEqual([
+        ["rice", "tuna", "wrap", "turkey", "stock"],
+      ]);
+    });
+
+    it.each<ClientAllergens>([{ status: "not-asked" }, { status: "none" }])(
+      "never asks what the foods hold when her allergens are $status",
+      async (clientAllergens) => {
+        // arrange
+        const program = programWith([versionOf(1, "published", SWAPPABLE)]);
+        const { reading, foodsAskedFor } = readOwnProgram({
+          program,
+          clientAllergens,
+        });
+
+        // act
+        const result = await reading;
+
+        // assert
+        expect(mondayAlternativesOf(result)).toEqual([
+          [1, ["tuna-bowl", "turkey-wrap"]],
+        ]);
+        expect(foodsAskedFor).toEqual([]);
+      },
+    );
   });
 
   it("lists the versions she was given in ascending order and never the draft", async () => {

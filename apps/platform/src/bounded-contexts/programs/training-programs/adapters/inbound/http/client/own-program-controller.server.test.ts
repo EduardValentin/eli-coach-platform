@@ -19,6 +19,10 @@ import type {
   ReadOwnRecipeUseCase,
   RecipePhotoOpening,
   RecipeReading,
+  SwapRecipeResult,
+  SwapRecipeUseCase,
+  UndoRecipeSwapResult,
+  UndoRecipeSwapUseCase,
   VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
@@ -33,6 +37,7 @@ import { OwnProgramController } from "./own-program-controller.server";
 const EXERCISE_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
 const VIDEO_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 const PLACED_RECIPE_ID = "3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8";
+const ALTERNATIVE_ID = "8f0e4a52-6c1d-4b7e-9a35-2d7c1e5b9f04";
 const RECIPE_ID = "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d";
 const PHOTO_ID = "9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f";
 
@@ -142,7 +147,7 @@ const PUBLISHED: OwnProgramReading = {
     },
   ],
   whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
-  nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
+  nutrition: [{ versionNumber: 2, nutrition: NUTRITION, swaps: [] }],
 };
 
 const OPENED: ExerciseVideoOpening = {
@@ -222,7 +227,7 @@ describe("OwnProgramController.loadOwnProgram", () => {
         },
       ],
       whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
-      nutrition: [{ versionNumber: 2, nutrition: NUTRITION }],
+      nutrition: [{ versionNumber: 2, nutrition: NUTRITION, swaps: [] }],
     });
   });
 
@@ -759,6 +764,235 @@ describe("OwnProgramController.dismissWhatChanged", () => {
   });
 });
 
+describe("OwnProgramController.swapRecipe", () => {
+  const SWAP = {
+    day: "2026-12-14",
+    placedRecipeId: PLACED_RECIPE_ID,
+    alternativeId: ALTERNATIVE_ID,
+  };
+
+  it("answers a swap as swapped, asking for her subject, the version in the address and the swap she sent", async () => {
+    // arrange
+    const { ownProgramController, swapRecipe } = createController({
+      swap: "swapped",
+    });
+
+    // act
+    const response = await ownProgramController.swapRecipe(
+      recipeSwapArgs(CLIENT_SESSION, { method: "POST", body: SWAP }),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ outcome: "swapped" });
+    expect(swapRecipe).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      versionNumber: 2,
+      ...SWAP,
+    });
+  });
+
+  it.each<Exclude<SwapRecipeResult, "swapped">>([
+    "day-passed",
+    "plan-changed",
+    "not-offered",
+  ])("answers a swap refused as %s with 409 and the reason", async (reason) => {
+    // arrange
+    const { ownProgramController } = createController({ swap: reason });
+
+    // act
+    const response = await ownProgramController.swapRecipe(
+      recipeSwapArgs(CLIENT_SESSION, { method: "POST", body: SWAP }),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ outcome: "refused", reason });
+  });
+
+  it.each<[string, unknown]>([
+    ["no body", undefined],
+    ["a body that is not JSON", "day=2026-12-14"],
+    ["a day that is no calendar day", { ...SWAP, day: "2026-02-30" }],
+    ["a day with a time", { ...SWAP, day: "2026-12-14T08:00:00.000Z" }],
+    ["no day", { ...SWAP, day: undefined }],
+    ["an empty recipe id", { ...SWAP, placedRecipeId: "" }],
+    ["a recipe id that is no UUID", { ...SWAP, placedRecipeId: "pilaf" }],
+    ["no alternative", { ...SWAP, alternativeId: undefined }],
+    ["an alternative id that is no UUID", { ...SWAP, alternativeId: "tuna" }],
+    ["an alternative id that is no text", { ...SWAP, alternativeId: 7 }],
+    ["a body over 1 KiB", { ...SWAP, padding: "a".repeat(1024) }],
+  ])("answers 400 without asking for %s", async (_case, body) => {
+    // arrange
+    const { ownProgramController, swapRecipe } = createController({
+      swap: "swapped",
+    });
+
+    // act
+    const response = await ownProgramController.swapRecipe(
+      recipeSwapArgs(CLIENT_SESSION, { method: "POST", body }),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(400);
+    expect(swapRecipe).not.toHaveBeenCalled();
+  });
+
+  it.each(["abc", "0", "02", "1.5", undefined])(
+    "answers 404 without asking for the version %s",
+    async (version) => {
+      // arrange
+      const { ownProgramController, swapRecipe } = createController({
+        swap: "swapped",
+      });
+
+      // act
+      const response = await ownProgramController.swapRecipe(
+        recipeSwapArgs(CLIENT_SESSION, { method: "POST", body: SWAP }),
+        version,
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(swapRecipe).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a coach account", async () => {
+    // arrange
+    const { ownProgramController, swapRecipe } = createController({
+      swap: "swapped",
+    });
+
+    // act
+    const refusal = await ownProgramController
+      .swapRecipe(
+        recipeSwapArgs(COACH_SESSION, { method: "POST", body: SWAP }),
+        "2",
+      )
+      .catch((thrown: unknown) => thrown);
+
+    // assert
+    expect((refusal as Response).status).toBe(403);
+    expect(swapRecipe).not.toHaveBeenCalled();
+  });
+});
+
+describe("OwnProgramController.undoRecipeSwap", () => {
+  const UNDO = { day: "2026-12-14", placedRecipeId: PLACED_RECIPE_ID };
+
+  it("answers an undo as undone, asking for her subject, the version in the address and the swap she named", async () => {
+    // arrange
+    const { ownProgramController, undoRecipeSwap } = createController({
+      undo: "undone",
+    });
+
+    // act
+    const response = await ownProgramController.undoRecipeSwap(
+      recipeSwapArgs(CLIENT_SESSION, {
+        method: "DELETE",
+        body: { ...UNDO, alternativeId: ALTERNATIVE_ID },
+      }),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ outcome: "undone" });
+    expect(undoRecipeSwap).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      versionNumber: 2,
+      ...UNDO,
+    });
+  });
+
+  it.each<Exclude<UndoRecipeSwapResult, "undone">>([
+    "day-passed",
+    "plan-changed",
+  ])(
+    "answers an undo refused as %s with 409 and the reason",
+    async (reason) => {
+      // arrange
+      const { ownProgramController } = createController({ undo: reason });
+
+      // act
+      const response = await ownProgramController.undoRecipeSwap(
+        recipeSwapArgs(CLIENT_SESSION, { method: "DELETE", body: UNDO }),
+        "2",
+      );
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ outcome: "refused", reason });
+    },
+  );
+
+  it.each<[string, unknown]>([
+    ["no body", undefined],
+    ["a day that is no calendar day", { ...UNDO, day: "14/12/2026" }],
+    ["no recipe", { day: UNDO.day }],
+    ["a recipe id that is no UUID", { ...UNDO, placedRecipeId: "pilaf" }],
+    [
+      "a recipe id with a NUL character",
+      { ...UNDO, placedRecipeId: `${PLACED_RECIPE_ID}\u0000` },
+    ],
+  ])("answers 400 without asking for %s", async (_case, body) => {
+    // arrange
+    const { ownProgramController, undoRecipeSwap } = createController({
+      undo: "undone",
+    });
+
+    // act
+    const response = await ownProgramController.undoRecipeSwap(
+      recipeSwapArgs(CLIENT_SESSION, { method: "DELETE", body }),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(400);
+    expect(undoRecipeSwap).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 without asking for a version that is not a number", async () => {
+    // arrange
+    const { ownProgramController, undoRecipeSwap } = createController({
+      undo: "undone",
+    });
+
+    // act
+    const response = await ownProgramController.undoRecipeSwap(
+      recipeSwapArgs(CLIENT_SESSION, { method: "DELETE", body: UNDO }),
+      "abc",
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(undoRecipeSwap).not.toHaveBeenCalled();
+  });
+
+  it("refuses a coach account", async () => {
+    // arrange
+    const { ownProgramController, undoRecipeSwap } = createController({
+      undo: "undone",
+    });
+
+    // act
+    const refusal = await ownProgramController
+      .undoRecipeSwap(
+        recipeSwapArgs(COACH_SESSION, { method: "DELETE", body: UNDO }),
+        "2",
+      )
+      .catch((thrown: unknown) => thrown);
+
+    // assert
+    expect((refusal as Response).status).toBe(403);
+    expect(undoRecipeSwap).not.toHaveBeenCalled();
+  });
+});
+
 describe("OwnProgramController.openExerciseVideo", () => {
   it("plays the video the use case opened for her subject, with the bytes asked for", async () => {
     // arrange
@@ -997,6 +1231,8 @@ function createController(options: {
   recipe?: OwnRecipeReading;
   photo?: RecipePhotoOpening;
   dismissal?: DismissWhatChangedResult;
+  swap?: SwapRecipeResult;
+  undo?: UndoRecipeSwapResult;
 }) {
   const readOwnExercise = vi
     .fn()
@@ -1019,6 +1255,10 @@ function createController(options: {
   const dismissWhatChanged = vi
     .fn()
     .mockResolvedValue(options.dismissal ?? "unknown-version");
+  const swapRecipe = vi.fn().mockResolvedValue(options.swap ?? "plan-changed");
+  const undoRecipeSwap = vi
+    .fn()
+    .mockResolvedValue(options.undo ?? "plan-changed");
   const ownProgramController = new OwnProgramController({
     readOwnProgramUseCase: {
       execute: readOwnProgram,
@@ -1041,6 +1281,12 @@ function createController(options: {
     openOwnRecipePhotoUseCase: {
       execute: openOwnRecipePhoto,
     } as unknown as OpenOwnRecipePhotoUseCase,
+    swapRecipeUseCase: {
+      execute: swapRecipe,
+    } as unknown as SwapRecipeUseCase,
+    undoRecipeSwapUseCase: {
+      execute: undoRecipeSwap,
+    } as unknown as UndoRecipeSwapUseCase,
     publicAppUrl: "https://evoa.example",
     appBasePath: "/",
   });
@@ -1054,6 +1300,8 @@ function createController(options: {
     openOwnExerciseVideo,
     openOwnRecipePhoto,
     dismissWhatChanged,
+    swapRecipe,
+    undoRecipeSwap,
   };
 }
 
@@ -1098,6 +1346,25 @@ function dismissalArgs(session: ResolvedSession) {
     request: new Request(
       "https://evoa.fit/api/client/program/versions/2/what-changed-dismissal",
       { method: "POST" },
+    ),
+  });
+}
+
+function recipeSwapArgs(
+  session: ResolvedSession,
+  { method, body }: { method: string; body: unknown },
+) {
+  return createRequestArgs({
+    session,
+    request: new Request(
+      "https://evoa.fit/api/client/program/versions/2/recipe-swaps",
+      {
+        method,
+        ...(body !== undefined && {
+          body: typeof body === "string" ? body : JSON.stringify(body),
+          headers: { "Content-Type": "application/json" },
+        }),
+      },
     ),
   });
 }

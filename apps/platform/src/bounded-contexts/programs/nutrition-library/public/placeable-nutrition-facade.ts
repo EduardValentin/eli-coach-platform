@@ -62,5 +62,12 @@ export interface PlaceableNutritionFacade {
   allergensOfFoods(
     question: FoodAllergensQuestion,
   ): Promise<FoodAllergensDto[]>;
+  /**
+   * Answers for any food, whoever owns it and archived or not: the caller
+   * decides who may read before it asks.
+   */
+  allergensOfFoodsByIds(
+    foodIds: readonly string[],
+  ): Promise<FoodAllergensDto[]>;
   ownsAll(question: NutritionOwnershipQuestion): Promise<boolean>;
 }

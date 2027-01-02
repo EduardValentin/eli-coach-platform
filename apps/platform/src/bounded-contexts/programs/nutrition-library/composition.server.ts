@@ -19,6 +19,7 @@ import {
   OpenRecipePhotoUseCase,
   ReadPlacedRecipePhotoIdUseCase,
   RECIPE_PHOTO_RENDITION,
+  ReadFoodAllergensByIdsUseCase,
   ReadFoodAllergensUseCase,
   RecipeLibraryReading,
   RecipePhotoSaving,
@@ -203,6 +204,9 @@ export function composeNutritionLibraryFacades(handles: {
         }),
         nutritionOwnership,
         readFoodAllergensUseCase: new ReadFoodAllergensUseCase({
+          foodLibraryPort: postgresFoodLibraryRepository,
+        }),
+        readFoodAllergensByIdsUseCase: new ReadFoodAllergensByIdsUseCase({
           foodLibraryPort: postgresFoodLibraryRepository,
         }),
         unitOfWork,

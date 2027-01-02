@@ -389,6 +389,7 @@ function createHandles() {
         .fn()
         .mockResolvedValue({ foods: [], recipes: [], mealTimeTags: [] }),
       allergensOfFoods: vi.fn().mockResolvedValue([]),
+      allergensOfFoodsByIds: vi.fn().mockResolvedValue([]),
       ownsAll: vi.fn().mockResolvedValue(true),
     },
     nutritionUsageFacade: {

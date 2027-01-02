@@ -5,6 +5,7 @@ import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import {
   type FilledMeal,
   type PhaseExtra,
+  type PlacedAlternative,
   type PlacedFood,
   type PlacedRecipe,
 } from "./meal-filling";
@@ -209,6 +210,7 @@ describe("VersionNutritionReading meal week", () => {
               icon: "bowl",
               minutes: 35,
               calories: 355,
+              alternatives: [],
             },
             {
               kind: "food",
@@ -298,6 +300,7 @@ describe("VersionNutritionReading meal week", () => {
         icon: null,
         minutes: 0,
         calories: 355,
+        alternatives: [],
       },
     ]);
   });
@@ -314,6 +317,94 @@ describe("VersionNutritionReading meal week", () => {
 
     // assert
     expect(reading?.mealWeek.wed.map((meal) => meal.name)).toEqual(["Dinner"]);
+  });
+});
+
+describe("VersionNutritionReading alternatives", () => {
+  const { ingredients } = OATS;
+  const MILK_BOWL: PlacedAlternative = {
+    ...OATS,
+    id: "alternative-milk",
+    recipeId: "milk-bowl",
+    name: "Milk bowl",
+    icon: null,
+    prepMinutes: 5,
+    cookMinutes: 0,
+    ingredients: [ingredients[1]],
+  };
+  const DRY_OATS: PlacedAlternative = {
+    ...OATS,
+    id: "alternative-dry",
+    recipeId: "dry-oats",
+    name: "Dry oats",
+    icon: "grain",
+    prepMinutes: 2,
+    cookMinutes: 6,
+    ingredients: [ingredients[0]],
+  };
+  const TOASTED_OATS: PlacedAlternative = {
+    ...DRY_OATS,
+    id: "alternative-toasted",
+    recipeId: "toasted-oats",
+  };
+  const CONTENT = contentWith({
+    mealPlan: threeMealsHolding([
+      {
+        day: "mon",
+        mealId: "breakfast",
+        items: [
+          { ...OATS, alternatives: [MILK_BOWL, TOASTED_OATS, DRY_OATS] },
+          APPLE,
+        ],
+      },
+    ]),
+  });
+
+  it("lists none when nothing says which are offered", () => {
+    // act
+    const reading = VersionNutritionReading.of(CONTENT);
+
+    // assert
+    expect(reading?.mealWeek.mon[0].items[0]).toMatchObject({
+      id: "item-oats",
+      alternatives: [],
+    });
+  });
+
+  it("lists the offered ones in the coach's order, without counting them in the meal's calories", () => {
+    // arrange
+    const offered = new Set(["alternative-dry", "alternative-milk"]);
+
+    // act
+    const reading = VersionNutritionReading.of(CONTENT, offered);
+
+    // assert
+    const [breakfast] = reading?.mealWeek.mon ?? [];
+    expect(breakfast.calories).toBe(403);
+    expect(breakfast.items[0]).toEqual({
+      id: "item-oats",
+      kind: "recipe",
+      name: "Overnight oats",
+      icon: "bowl",
+      minutes: 35,
+      calories: 355,
+      alternatives: [
+        {
+          id: "alternative-milk",
+          name: "Milk bowl",
+          icon: null,
+          minutes: 5,
+          calories: 128,
+        },
+        {
+          id: "alternative-dry",
+          name: "Dry oats",
+          icon: "grain",
+          minutes: 8,
+          calories: 227,
+        },
+      ],
+    });
   });
 });
 
@@ -375,6 +466,31 @@ describe("VersionNutritionReading phase extras", () => {
           ],
         },
       ],
+    });
+  });
+
+  it("lists no alternatives under an extra's recipe, even when they are offered", () => {
+    // arrange
+    const alternative: PlacedAlternative = { ...OATS, id: "alternative-oats" };
+    const extra: PhaseExtra = {
+      ...SNACK,
+      items: [{ ...OATS, alternatives: [alternative] }],
+    };
+    const content = contentWith({
+      ...LUTEAL_UP_IN_A_KNOWN_CYCLE,
+      mealPlan: { ...threeMealsHolding([]), phaseExtras: [extra] },
+    });
+
+    // act
+    const reading = VersionNutritionReading.of(
+      content,
+      new Set([alternative.id]),
+    );
+
+    // assert
+    expect(reading?.phaseExtras.luteal[0].items[0]).toMatchObject({
+      id: "item-oats",
+      alternatives: [],
     });
   });
 

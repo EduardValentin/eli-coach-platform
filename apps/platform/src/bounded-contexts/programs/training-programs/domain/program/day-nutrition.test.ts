@@ -11,7 +11,13 @@ import {
   type PhaseCalorieChanges,
 } from "./cycle-phase-targets";
 import { DayNutritionReading } from "./day-nutrition";
-import { type NutritionMeal, type VersionNutrition } from "./version-nutrition";
+import { type RecipeSwap } from "./recipe-swap";
+import {
+  type NutritionAlternative,
+  type NutritionItem,
+  type NutritionMeal,
+  type VersionNutrition,
+} from "./version-nutrition";
 
 const CYCLE: CycleDetails = {
   lastPeriodStart: "2027-02-20",
@@ -75,7 +81,11 @@ describe("DayNutritionReading meals", () => {
     ["a Thursday before the plan began", CalendarDay.of(2026, 12, 31)],
   ])("reads Thursday's meals on %s", (_case, day) => {
     // act
-    const reading = DayNutritionReading.on(nutrition, day, portGiving(null));
+    const reading = DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      day,
+      portGiving(null),
+    );
 
     // assert
     expect(reading.meals.map((meal) => meal.name)).toEqual([
@@ -91,12 +101,12 @@ describe("DayNutritionReading meals", () => {
 
     // act
     const onMonday = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       monday,
       portGiving(null),
     );
     const onTuesday = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       tuesday,
       portGiving(null),
     );
@@ -104,6 +114,215 @@ describe("DayNutritionReading meals", () => {
     // assert
     expect(onMonday.meals).toEqual([mealNamed("Monday lunch")]);
     expect(onTuesday.meals).toEqual([]);
+  });
+});
+
+describe("DayNutritionReading recipe swaps", () => {
+  const SWAP_MONDAY = CalendarDay.of(2026, 12, 28);
+  const NEXT_MONDAY = CalendarDay.of(2027, 1, 4);
+  const CURRY: NutritionAlternative = {
+    id: "curry",
+    name: "Chickpea curry",
+    icon: "pot",
+    minutes: 40,
+    calories: 638,
+  };
+  const TOAST: NutritionAlternative = {
+    id: "toast",
+    name: "Avocado toast",
+    icon: null,
+    minutes: 10,
+    calories: 320,
+  };
+  const PILAF: NutritionItem = {
+    id: "pilaf",
+    kind: "recipe",
+    name: "Chicken pilaf",
+    icon: "rice",
+    minutes: 35,
+    calories: 596,
+    alternatives: [CURRY],
+  };
+  const OATS: NutritionItem = {
+    id: "oats",
+    kind: "recipe",
+    name: "Overnight oats",
+    icon: null,
+    minutes: 5,
+    calories: 400,
+    alternatives: [TOAST],
+  };
+  const APPLE: NutritionItem = {
+    kind: "food",
+    name: "Apple",
+    icon: "fruit",
+    grams: 92,
+    calories: 48,
+  };
+  const PILAF_AS_PLANNED = { ...PILAF, swappedFrom: null };
+  const CURRY_FOR_PILAF = {
+    ...CURRY,
+    kind: "recipe",
+    alternatives: [],
+    swappedFrom: {
+      placedRecipeId: "pilaf",
+      name: "Chicken pilaf",
+      calories: 596,
+    },
+  };
+  const PILAF_TO_CURRY: RecipeSwap = {
+    day: "2026-12-28",
+    placedRecipeId: "pilaf",
+    alternativeId: "curry",
+  };
+  const OATS_TO_TOAST: RecipeSwap = {
+    day: "2026-12-28",
+    placedRecipeId: "oats",
+    alternativeId: "toast",
+  };
+
+  function mondayLunchOf(...items: NutritionItem[]): VersionNutrition {
+    const planned = nutritionWith({});
+
+    return {
+      ...planned,
+      mealWeek: {
+        ...planned.mealWeek,
+        mon: [
+          {
+            id: "lunch",
+            name: "Lunch",
+            time: "12:30",
+            calories: items.reduce((sum, { calories }) => sum + calories, 0),
+            items,
+          },
+        ],
+      },
+    };
+  }
+
+  it("shows the alternative and the recipe it replaced on the swap's date, with the meal's calories from 644 to 686", () => {
+    // arrange
+    const version = {
+      nutrition: mondayLunchOf(PILAF, APPLE),
+      swaps: [PILAF_TO_CURRY],
+    };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      version,
+      SWAP_MONDAY,
+      portGiving(null),
+    );
+
+    // assert
+    expect(meals).toEqual([
+      {
+        id: "lunch",
+        name: "Lunch",
+        time: "12:30",
+        calories: 686,
+        items: [CURRY_FOR_PILAF, APPLE],
+      },
+    ]);
+  });
+
+  it("shows the plan on the Monday after the swap's date", () => {
+    // arrange
+    const version = {
+      nutrition: mondayLunchOf(PILAF, APPLE),
+      swaps: [PILAF_TO_CURRY],
+    };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      version,
+      NEXT_MONDAY,
+      portGiving(null),
+    );
+
+    // assert
+    expect(meals).toMatchObject([
+      { calories: 644, items: [PILAF_AS_PLANNED, APPLE] },
+    ]);
+  });
+
+  it("keeps the day's targets and phase the same with a swap as without it", () => {
+    // arrange
+    const nutrition = {
+      ...mondayLunchOf(PILAF, APPLE),
+      cycle: CYCLE,
+      phaseCalorieChanges: LUTEAL_UP_200,
+    };
+
+    // act
+    const swapped = DayNutritionReading.on(
+      { nutrition, swaps: [PILAF_TO_CURRY] },
+      SWAP_MONDAY,
+      portGiving("luteal"),
+    );
+    const planned = DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      SWAP_MONDAY,
+      portGiving("luteal"),
+    );
+
+    // assert
+    expect(swapped.targets).toEqual(planned.targets);
+    expect(swapped.targets?.calories).toBe(2340);
+    expect(swapped.phase).toBe("luteal");
+  });
+
+  it.each([
+    [
+      "an alternative the recipe does not offer",
+      { ...PILAF_TO_CURRY, alternativeId: "toast" },
+    ],
+    [
+      "a recipe the day does not hold",
+      { ...PILAF_TO_CURRY, placedRecipeId: "oats" },
+    ],
+  ])("ignores a swap naming %s", (_case, swap) => {
+    // arrange
+    const version = { nutrition: mondayLunchOf(PILAF, APPLE), swaps: [swap] };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      version,
+      SWAP_MONDAY,
+      portGiving(null),
+    );
+
+    // assert
+    expect(meals).toMatchObject([
+      { calories: 644, items: [PILAF_AS_PLANNED, APPLE] },
+    ]);
+  });
+
+  it("applies the swaps of two recipes on one date, each on its own", () => {
+    // arrange
+    const version = {
+      nutrition: mondayLunchOf(PILAF, OATS),
+      swaps: [OATS_TO_TOAST, PILAF_TO_CURRY],
+    };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      version,
+      SWAP_MONDAY,
+      portGiving(null),
+    );
+
+    // assert
+    expect(meals).toMatchObject([
+      {
+        calories: 958,
+        items: [
+          CURRY_FOR_PILAF,
+          { id: "toast", swappedFrom: { placedRecipeId: "oats" } },
+        ],
+      },
+    ]);
   });
 });
 
@@ -119,7 +338,7 @@ describe("DayNutritionReading targets", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving(null),
     );
@@ -144,7 +363,7 @@ describe("DayNutritionReading targets", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
@@ -164,7 +383,7 @@ describe("DayNutritionReading in a cycle phase", () => {
   it("raises 2,140 kcal by the luteal 200 to 2,340 and works the macros out again", () => {
     // act
     const reading = DayNutritionReading.on(
-      adapted,
+      { nutrition: adapted, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
@@ -180,7 +399,7 @@ describe("DayNutritionReading in a cycle phase", () => {
   it("lowers the calories by a phase's negative change", () => {
     // act
     const reading = DayNutritionReading.on(
-      adapted,
+      { nutrition: adapted, swaps: [] },
       THURSDAY,
       portGiving("menstrual"),
     );
@@ -198,7 +417,7 @@ describe("DayNutritionReading in a cycle phase", () => {
   it("names a phase whose own change is 0 and keeps the daily calories", () => {
     // act
     const reading = DayNutritionReading.on(
-      adapted,
+      { nutrition: adapted, swaps: [] },
       THURSDAY,
       portGiving("follicular"),
     );
@@ -225,7 +444,7 @@ describe("DayNutritionReading in a cycle phase", () => {
     };
 
     // act
-    DayNutritionReading.on(adapted, THURSDAY, port);
+    DayNutritionReading.on({ nutrition: adapted, swaps: [] }, THURSDAY, port);
 
     // assert
     expect(asked).toEqual([{ details: CYCLE, isoDay: "2027-03-11" }]);
@@ -247,7 +466,7 @@ describe("DayNutritionReading in a cycle phase", () => {
 
       // act
       const reading = DayNutritionReading.on(
-        nutrition,
+        { nutrition, swaps: [] },
         THURSDAY,
         portGiving("luteal"),
       );
@@ -275,7 +494,7 @@ describe("DayNutritionReading in a cycle phase", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
@@ -312,7 +531,7 @@ describe("DayNutritionReading phase extras", () => {
 
   function mealNamesIn(nutrition: VersionNutrition, phase: CyclePhase) {
     return DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving(phase),
     ).meals.map(({ name }) => name);
@@ -348,13 +567,52 @@ describe("DayNutritionReading phase extras", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
 
     // assert
     expect(reading.meals).toEqual([mealAt("21:00", "Extra")]);
+  });
+
+  it("plans an extra's recipe as it was placed, whatever swap names it", () => {
+    // arrange
+    const recipe: NutritionItem = {
+      id: "extra-oats",
+      kind: "recipe",
+      name: "Overnight oats",
+      icon: null,
+      minutes: 5,
+      calories: 400,
+      alternatives: [],
+    };
+    const extra = {
+      ...mealAt("21:00", "Extra"),
+      calories: 400,
+      items: [recipe],
+    };
+    const nutrition = withLutealExtra("21:00", {
+      phaseExtras: { ...base.phaseExtras, luteal: [extra] },
+    });
+    const swap: RecipeSwap = {
+      day: THURSDAY.toIso(),
+      placedRecipeId: "extra-oats",
+      alternativeId: "toast",
+    };
+
+    // act
+    const { meals } = DayNutritionReading.on(
+      { nutrition, swaps: [swap] },
+      THURSDAY,
+      portGiving("luteal"),
+    );
+
+    // assert
+    expect(meals.at(-1)).toEqual({
+      ...extra,
+      items: [{ ...recipe, swappedFrom: null }],
+    });
   });
 
   it.each<[string, CyclePhase, Partial<VersionNutrition>]>([
@@ -381,7 +639,7 @@ describe("DayNutritionReading phase extras", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
@@ -411,7 +669,11 @@ describe("DayNutritionReading when targets do not depend on the phase", () => {
     };
 
     // act
-    const reading = DayNutritionReading.on(nutrition, THURSDAY, port);
+    const reading = DayNutritionReading.on(
+      { nutrition, swaps: [] },
+      THURSDAY,
+      port,
+    );
 
     // assert
     expect(reading.targets).toEqual(unchanged);
@@ -427,7 +689,7 @@ describe("DayNutritionReading when targets do not depend on the phase", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving("luteal"),
     );
@@ -446,7 +708,7 @@ describe("DayNutritionReading when targets do not depend on the phase", () => {
 
     // act
     const reading = DayNutritionReading.on(
-      nutrition,
+      { nutrition, swaps: [] },
       THURSDAY,
       portGiving(null),
     );

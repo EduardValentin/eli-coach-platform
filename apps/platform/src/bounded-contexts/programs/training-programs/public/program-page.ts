@@ -8,6 +8,7 @@ import type {
   ProgramContent,
   ProgramLanguage,
   PublishedPlan,
+  RecipeSwap,
   VersionListing,
   VersionNutrition,
   VersionStatus,
@@ -50,6 +51,7 @@ export type ProgramVersionRow = {
 export type VersionNutritionView = {
   versionNumber: number;
   nutrition: VersionNutrition;
+  swaps: RecipeSwap[];
 };
 
 export type ProgramPageView =

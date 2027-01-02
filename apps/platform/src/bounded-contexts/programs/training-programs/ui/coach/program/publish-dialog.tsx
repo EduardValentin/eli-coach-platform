@@ -32,12 +32,15 @@ import {
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import {
+  AnnouncementRegion,
+  useAnnouncement,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
+import {
   DraftFindings,
   type FindingsClient,
   type FindingTarget,
   type ListedFindings,
 } from "./draft-findings";
-import { AnnouncementRegion, useAnnouncement } from "./editor-announcer";
 import type { ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 

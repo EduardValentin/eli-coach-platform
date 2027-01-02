@@ -237,7 +237,11 @@ function ProgramPage() {
   const page = {
     ...examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
     nutrition: [
-      { versionNumber: 1, nutrition: notesOnlyNutrition("Eat well.") },
+      {
+        versionNumber: 1,
+        nutrition: notesOnlyNutrition("Eat well."),
+        swaps: [],
+      },
     ],
   };
 

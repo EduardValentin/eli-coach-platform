@@ -20,7 +20,7 @@ type DraftWarning = PublishWarning | NutritionWarning;
 
 type ReportProgramPublicationUseCaseOptions = {
   clientAllergensPort: ClientAllergensPort;
-  foodAllergensPort: FoodAllergensPort;
+  foodAllergensPort: Pick<FoodAllergensPort, "allergensOf">;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listFor">;
   programIncidentsPort: Pick<
     ProgramIncidentsPort,

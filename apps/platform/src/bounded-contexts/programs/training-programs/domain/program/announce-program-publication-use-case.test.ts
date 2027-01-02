@@ -42,6 +42,8 @@ function announce({
         publicationWarningsNotCounted: vi.fn(),
         draftSaved: vi.fn(),
         draftSaveRefused: vi.fn(),
+        recipeSwapped: vi.fn(),
+        recipeSwapUndone: vi.fn(),
         ownFormulaSaved: vi.fn(),
         ownFormulaDeleted: vi.fn(),
         ownFormulaCreationFailed: vi.fn(),

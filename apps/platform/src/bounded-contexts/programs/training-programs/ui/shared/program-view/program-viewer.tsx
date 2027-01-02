@@ -23,7 +23,11 @@ import type {
 
 import { ArchivedMarkContext, type ArchivedMark } from "./archived-mark";
 import { CoachNotesCard } from "./coach-notes-card";
-import { DayNutritionCard, type RecipeAddress } from "./day-nutrition-card";
+import {
+  DayNutritionCard,
+  type RecipeActions,
+  type RecipeAddress,
+} from "./day-nutrition-card";
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { LifestyleTexts } from "./lifestyle-texts";
@@ -65,6 +69,7 @@ type ProgramViewerProps = {
   archivedMark: ArchivedMark;
   exerciseDetailFooter?: ExerciseDetailFooter;
   recipeAddress?: RecipeAddress;
+  recipeActions?: RecipeActions;
   unwrittenDescription: (block: UnwrittenBlock) => string;
   unwrittenAction?: ReactNode;
   versions: ReactNode;
@@ -110,6 +115,7 @@ export function ProgramViewer({
   archivedMark,
   exerciseDetailFooter,
   recipeAddress,
+  recipeActions,
   unwrittenDescription,
   unwrittenAction,
   versions,
@@ -229,6 +235,7 @@ export function ProgramViewer({
                       {shownView === "nutrition" ? (
                         <DayNutritionCard
                           day={shownDay}
+                          recipeActions={recipeActions}
                           recipeAddress={recipeAddress}
                           version={dayVersion}
                         />

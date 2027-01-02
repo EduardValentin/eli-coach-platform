@@ -1,6 +1,7 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  AllergenFactsReading,
   AnnounceProgramPublicationUseCase,
   CreateOwnFormulaUseCase,
   DeleteOwnFormulaUseCase,
@@ -26,6 +27,9 @@ import {
   SettlePaidCoachingUseCase,
   StartNextVersionUseCase,
   StartProgramUseCase,
+  SwapDayReading,
+  SwapRecipeUseCase,
+  UndoRecipeSwapUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ClockPort } from "~/bounded-contexts/programs/training-programs/domain/clock-port";
 import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-usage-facade";
@@ -73,6 +77,7 @@ import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/traini
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter";
 import { PostgresOwnFormulasRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/own-formulas/postgres-own-formulas-repository.server";
 import { RandomOwnFormulaIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/own-formulas/random-own-formula-ids-adapter.server";
+import { PostgresRecipeSwapsRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-recipe-swaps-repository.server";
 import { PostgresWhatChangedDismissalsRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-what-changed-dismissals-repository.server";
 import { PostgresProgramStoreRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-program-store-repository.server";
 import { RandomProgramIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/random-program-ids-adapter.server";
@@ -134,6 +139,9 @@ export function composeTrainingProgramsFeature(
   );
   const postgresWhatChangedDismissalsRepository =
     new PostgresWhatChangedDismissalsRepository(handles.database);
+  const postgresRecipeSwapsRepository = new PostgresRecipeSwapsRepository(
+    handles.database,
+  );
   const postgresOwnFormulasRepository = new PostgresOwnFormulasRepository(
     handles.database,
   );
@@ -191,6 +199,15 @@ export function composeTrainingProgramsFeature(
   const recipePhotosPort = new NutritionLibraryRecipePhotosAdapter(
     handles.recipePhotosFacade,
   );
+  const clientTimeZonePort = new ClientsClientTimeZoneAdapter(
+    handles.clientLookupFacade,
+  );
+  const allergenFactsReading = new AllergenFactsReading(allergenReads);
+  const swapDayReading = new SwapDayReading({
+    clientTimeZonePort,
+    zonedDaysPort,
+    clockPort: handles.clockPort,
+  });
 
   return {
     ownProgramController: new OwnProgramController({
@@ -200,6 +217,8 @@ export function composeTrainingProgramsFeature(
         programStorePort: postgresProgramStoreRepository,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         whatChangedDismissalsPort: postgresWhatChangedDismissalsRepository,
+        allergenFactsReading,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
       }),
       openOwnExerciseVideoUseCase: new OpenOwnExerciseVideoUseCase({
         ownClientPort,
@@ -231,12 +250,33 @@ export function composeTrainingProgramsFeature(
         ownClientPort,
         programStorePort: postgresProgramStoreRepository,
         recipePhotosPort,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        allergenFactsReading,
       }),
       openOwnRecipePhotoUseCase: new OpenOwnRecipePhotoUseCase({
         ownClientPort,
         coachingEndedPort: programReads.coachingEndedPort,
         programStorePort: postgresProgramStoreRepository,
         recipePhotosPort,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        allergenFactsReading,
+      }),
+      swapRecipeUseCase: new SwapRecipeUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        swapDayReading,
+        allergenFactsReading,
+        zonedDaysPort,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        programIncidentsPort,
+        clockPort: handles.clockPort,
+      }),
+      undoRecipeSwapUseCase: new UndoRecipeSwapUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        swapDayReading,
+        recipeSwapsPort: postgresRecipeSwapsRepository,
+        programIncidentsPort,
       }),
       publicAppUrl: handles.publicAppUrl,
       appBasePath: handles.appBasePath,
@@ -273,9 +313,7 @@ export function composeTrainingProgramsFeature(
         }),
         ...allergenReads,
         clientCyclePort,
-        clientTimeZonePort: new ClientsClientTimeZoneAdapter(
-          handles.clientLookupFacade,
-        ),
+        clientTimeZonePort,
         zonedDaysPort,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         placeableNutritionPort,

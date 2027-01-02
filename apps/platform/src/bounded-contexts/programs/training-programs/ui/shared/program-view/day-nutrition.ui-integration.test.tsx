@@ -14,11 +14,20 @@ import type {
   VersionNutrition,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { VersionNutritionView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { examplePublishedPage } from "~test-support/published-program-page";
-import { notesOnlyNutrition } from "~test-support/version-nutrition";
+import {
+  notesOnlyNutrition,
+  SWAPPABLE_PILAF,
+  TUNA_RICE_BOWL,
+} from "~test-support/version-nutrition";
 import { stubMatchMedia } from "~test-support/viewport";
 
-import type { RecipeAddress } from "./day-nutrition-card";
+import type {
+  RecipeActions,
+  RecipeAddress,
+  RecipeRowContext,
+} from "./day-nutrition-card";
 import { programReadingOf } from "./program-reading";
 import { ProgramViewer } from "./program-viewer";
 import type { WeekSelection } from "./week-selection";
@@ -37,6 +46,7 @@ const WRAP: NutritionItem = {
   icon: "sandwich",
   minutes: 10,
   calories: 480,
+  alternatives: [],
 };
 const APPLE: NutritionItem = {
   kind: "food",
@@ -104,6 +114,7 @@ function mealNamed(name: string): NutritionMeal {
 type PublishedVersion = {
   publishedAt: string;
   nutrition: VersionNutrition | null;
+  swaps?: VersionNutritionView["swaps"];
 };
 
 type Opening = Partial<Pick<WeekSelection, "week" | "day" | "view">>;
@@ -114,10 +125,12 @@ function Viewer({
   versions,
   opening,
   recipeAddress,
+  recipeActions,
 }: {
   versions: readonly PublishedVersion[];
   opening: Opening;
   recipeAddress?: RecipeAddress;
+  recipeActions?: RecipeActions;
 }) {
   const [choice, setChoice] = useState({
     week: null,
@@ -141,8 +154,10 @@ function Viewer({
         number: index + 1,
         publishedAt,
       })),
-      nutrition: versions.flatMap(({ nutrition }, index) =>
-        nutrition === null ? [] : [{ versionNumber: index + 1, nutrition }],
+      nutrition: versions.flatMap(({ nutrition, swaps = [] }, index) =>
+        nutrition === null
+          ? []
+          : [{ versionNumber: index + 1, nutrition, swaps }],
       ),
     },
     "Europe/Bucharest",
@@ -153,6 +168,7 @@ function Viewer({
       archivedMark="hidden"
       planVoice="client"
       reading={reading}
+      recipeActions={recipeActions}
       recipeAddress={recipeAddress}
       selection={{
         ...choice,
@@ -423,6 +439,254 @@ describe("the day's meals", () => {
     ).toHaveAttribute("aria-selected", "true");
     expect(dayCard("Monday's meals")).toHaveTextContent("Monday lunch");
     expect(dayPanel()).not.toHaveTextContent("Wednesday lunch");
+  });
+});
+
+const RECIPE_ADDRESS: RecipeAddress = ({ placedRecipeId, versionNumber }) =>
+  `/recipes/${placedRecipeId}/${versionNumber}`;
+
+const PILAF_LUNCH: NutritionMeal = {
+  id: "lunch",
+  name: "Lunch",
+  time: "12:30",
+  calories: 644,
+  items: [SWAPPABLE_PILAF, APPLE],
+};
+
+const SWAPPED_TO_TUNA_ON_16_DECEMBER = {
+  day: "2026-12-16",
+  placedRecipeId: SWAPPABLE_PILAF.id,
+  alternativeId: TUNA_RICE_BOWL.id,
+};
+
+function renderRecipes({
+  lunch = PILAF_LUNCH,
+  swaps = [],
+  opening = {},
+  recipeActions,
+  recipeAddress = RECIPE_ADDRESS,
+}: {
+  lunch?: NutritionMeal;
+  swaps?: VersionNutritionView["swaps"];
+  opening?: Opening;
+  recipeActions?: RecipeActions;
+  recipeAddress?: RecipeAddress | null;
+}) {
+  render(
+    <MemoryRouter>
+      <Viewer
+        opening={opening}
+        recipeActions={recipeActions}
+        recipeAddress={recipeAddress ?? undefined}
+        versions={[
+          {
+            publishedAt: DAY_ONE,
+            nutrition: withMealsOn(TARGETS, { tue: [lunch], wed: [lunch] }),
+            swaps,
+          },
+        ]}
+      />
+    </MemoryRouter>,
+  );
+}
+
+describe("what a reader may do to a recipe", () => {
+  const ACTIONS: RecipeActions = {
+    controlOf: ({ item }) => (
+      <button type="button">{`Act on ${item.name}`}</button>
+    ),
+    problemOf: ({ item }) => <p role="alert">{`${item.name} went wrong`}</p>,
+  };
+
+  it("stands at the end of the recipe's row, beside its link, with what went wrong under the row", () => {
+    renderRecipes({ recipeActions: ACTIONS });
+
+    const card = within(dayCard("Today's targets"));
+    const link = card.getByRole("link", { name: "Chicken pilaf 35 min" });
+    const control = card.getByRole("button", { name: "Act on Chicken pilaf" });
+    const problem = card.getByRole("alert");
+    expect(link.nextElementSibling).toBe(control);
+    expect(link.parentElement?.nextElementSibling).toBe(problem);
+    expect(link.closest("li")).toContainElement(problem);
+    expect(link).toHaveAttribute("href", "/recipes/pilaf/1");
+  });
+
+  it("is never offered on a food", () => {
+    renderRecipes({ recipeActions: ACTIONS });
+
+    const card = within(dayCard("Today's targets"));
+    expect(card.getAllByRole("button")).toHaveLength(1);
+    expect(card.getByText("Apple").closest("li")).not.toHaveTextContent(
+      /Act on|went wrong/,
+    );
+  });
+
+  it("is never offered on a recipe of her phase's extra", () => {
+    render(
+      <MemoryRouter>
+        <Viewer
+          opening={{}}
+          recipeActions={ACTIONS}
+          recipeAddress={RECIPE_ADDRESS}
+          versions={[
+            {
+              publishedAt: DAY_ONE,
+              nutrition: withMealsOn(
+                {
+                  ...TARGETS_BY_PHASE,
+                  phaseExtras: {
+                    ...TARGETS_BY_PHASE.phaseExtras,
+                    luteal: [
+                      {
+                        ...EXTRA_SNACK,
+                        items: [{ ...SWAPPABLE_PILAF, id: "extra-pilaf" }],
+                      },
+                    ],
+                  },
+                },
+                { wed: [PILAF_LUNCH] },
+              ),
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const [lunch, extra] = mealsShown();
+    expect(within(lunch).getByRole("button")).toBeVisible();
+    expect(extra).toHaveTextContent("Chicken pilaf35 min");
+    expect(within(extra).queryByRole("button")).toBeNull();
+    expect(within(extra).queryByRole("link")).toBeNull();
+    expect(within(extra).queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves the link alone in a row that has neither a control nor a problem", () => {
+    renderRecipes({
+      recipeActions: {
+        ...ACTIONS,
+        controlOf: () => null,
+        problemOf: () => null,
+      },
+    });
+
+    const link = within(dayCard("Today's targets")).getByRole("link", {
+      name: "Chicken pilaf 35 min",
+    });
+    expect(link.parentElement?.children).toHaveLength(1);
+    expect(link.closest("li")?.children).toHaveLength(1);
+  });
+
+  it("is told the recipe, its day and the version the day is read from", () => {
+    const rows: RecipeRowContext[] = [];
+    renderRecipes({
+      opening: { day: "tue" },
+      recipeActions: {
+        ...ACTIONS,
+        controlOf: (row) => {
+          rows.push(row);
+          return null;
+        },
+      },
+    });
+
+    const [{ item, day, versionNumber }] = rows;
+    expect(item).toMatchObject({ id: "pilaf", swappedFrom: null });
+    expect(day.date.toIso()).toBe("2026-12-15");
+    expect(versionNumber).toBe(1);
+  });
+
+  it("makes the day's heading a place focus can be sent to", () => {
+    renderRecipes({ recipeActions: ACTIONS });
+
+    const heading = screen.getByRole("heading", { name: "Today's targets" });
+    heading.focus();
+
+    expect(heading).toHaveFocus();
+  });
+});
+
+describe("a recipe she swapped", () => {
+  it("shows the alternative with its time and Swapped, counts it in the meal and opens its recipe", () => {
+    renderRecipes({ swaps: [SWAPPED_TO_TUNA_ON_16_DECEMBER] });
+
+    const [lunch] = mealsShown();
+    const link = within(lunch).getByRole("link", {
+      name: "Tuna rice bowl 20 min · Swapped",
+    });
+    expect(link).toHaveAttribute("href", "/recipes/tuna-bowl/1");
+    expect(within(lunch).getByText("686 kcal")).toBeVisible();
+    expect(lunch).not.toHaveTextContent("Chicken pilaf");
+    expect(targetFigures()[0]).toEqual(["kcal", "2,140"]);
+  });
+
+  it("reads Swapped alone when the alternative has no time", () => {
+    const quickTuna = { ...TUNA_RICE_BOWL, minutes: 0 };
+    renderRecipes({
+      lunch: {
+        ...PILAF_LUNCH,
+        items: [{ ...SWAPPABLE_PILAF, alternatives: [quickTuna] }],
+      },
+      swaps: [SWAPPED_TO_TUNA_ON_16_DECEMBER],
+    });
+
+    expect(
+      within(dayPanel()).getByRole("link", { name: "Tuna rice bowl Swapped" }),
+    ).toBeVisible();
+  });
+
+  it("is marked Swapped for a reader who cannot open recipes", () => {
+    renderRecipes({
+      recipeAddress: null,
+      swaps: [SWAPPED_TO_TUNA_ON_16_DECEMBER],
+    });
+
+    expect(
+      within(mealsShown()[0])
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Tuna rice bowl20 min · Swapped", "Apple92 g"]);
+  });
+
+  it("is the plan again on another day", () => {
+    renderRecipes({
+      opening: { day: "tue" },
+      swaps: [SWAPPED_TO_TUNA_ON_16_DECEMBER],
+    });
+
+    expect(
+      within(dayPanel()).getByRole("link", { name: "Chicken pilaf 35 min" }),
+    ).toBeVisible();
+    expect(dayPanel()).not.toHaveTextContent("Swapped");
+  });
+
+  it("keeps its row when it is swapped, so what stands in the row stays where it was", () => {
+    const { rerender } = render(<div />);
+    const shown = (swaps: VersionNutritionView["swaps"]) => (
+      <MemoryRouter>
+        <Viewer
+          opening={{}}
+          recipeAddress={RECIPE_ADDRESS}
+          versions={[
+            {
+              publishedAt: DAY_ONE,
+              nutrition: withMealsOn(TARGETS, { wed: [PILAF_LUNCH] }),
+              swaps,
+            },
+          ]}
+        />
+      </MemoryRouter>
+    );
+    rerender(shown([]));
+    const row = within(dayPanel()).getByRole("link", {
+      name: "Chicken pilaf 35 min",
+    }).parentElement;
+
+    rerender(shown([SWAPPED_TO_TUNA_ON_16_DECEMBER]));
+
+    expect(
+      within(dayPanel()).getByRole("link", { name: /^Tuna rice bowl/ })
+        .parentElement,
+    ).toBe(row);
   });
 });
 

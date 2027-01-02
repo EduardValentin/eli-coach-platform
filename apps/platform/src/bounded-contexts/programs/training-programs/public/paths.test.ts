@@ -17,6 +17,7 @@ import {
   ownExerciseVideoPath,
   ownRecipePath,
   ownRecipePhotoPath,
+  ownRecipeSwapPath,
   ownWhatChangedDismissalPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
@@ -325,6 +326,21 @@ describe("training program paths", () => {
     expect(
       matchPath(TRAINING_PROGRAMS_API_PATHS.ownWhatChangedDismissal, address)
         ?.params.version,
+    ).toBe("2");
+  });
+
+  it("addresses her recipe swaps on one of her versions by its number", () => {
+    // arrange
+    const versionNumber = 2;
+
+    // act
+    const address = ownRecipeSwapPath(versionNumber);
+
+    // assert
+    expect(address).toBe("/api/client/program/versions/2/recipe-swaps");
+    expect(
+      matchPath(TRAINING_PROGRAMS_API_PATHS.ownRecipeSwap, address)?.params
+        .version,
     ).toBe("2");
   });
 

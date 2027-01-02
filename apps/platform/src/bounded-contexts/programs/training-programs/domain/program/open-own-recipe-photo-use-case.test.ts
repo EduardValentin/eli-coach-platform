@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { withSwappableLunches } from "~test-support/placed-nutrition";
 import {
   CREATED_AT,
   FIRST_PUBLISHED_AT,
@@ -7,6 +8,8 @@ import {
   snapshotOf,
 } from "~test-support/version-documents";
 
+import { AllergenFactsReading } from "./allergen-facts-reading";
+import type { ClientAllergens } from "./client-allergens-port";
 import type { PlacedAlternative, PlacedRecipe } from "./meal-filling";
 import { OpenOwnRecipePhotoUseCase } from "./open-own-recipe-photo-use-case";
 import { Program } from "./program";
@@ -15,6 +18,7 @@ import type {
   RecipePhotoOpening,
   RecipePhotoRequest,
 } from "./recipe-photos-port";
+import type { StoredRecipeSwap } from "./recipe-swaps-port";
 
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
@@ -74,11 +78,32 @@ const PORRIDGE_PUBLISHED = programWith(
   snapshotOf(1, "published", contentPlacing(placedRecipeOf("porridge"))),
 );
 
+const SWAPPABLE_PUBLISHED = programWith(
+  snapshotOf(1, "published", withSwappableLunches(contentOf("Plan", []))),
+);
+
+const FISH_ALLERGY: ClientAllergens = {
+  status: "recorded",
+  known: ["fish"],
+  inOwnWords: [],
+};
+
+const TUNA_BOWL_SWAP: StoredRecipeSwap = {
+  programId: "program-1",
+  versionNumber: 1,
+  day: "2026-12-14",
+  placedRecipeId: "pilaf",
+  alternativeId: "tuna-bowl",
+  swappedAt: FIRST_PUBLISHED_AT,
+};
+
 type Arrangement = {
   clientId?: string | null;
   coachingEnded?: boolean;
   program?: Program | null;
   answer?: RecipePhotoOpening;
+  swaps?: StoredRecipeSwap[];
+  clientAllergens?: ClientAllergens;
 };
 
 function openPhoto(
@@ -87,6 +112,8 @@ function openPhoto(
     coachingEnded = false,
     program = null,
     answer = OPENED,
+    swaps = [],
+    clientAllergens = { status: "none" },
   }: Arrangement,
   recipeId: string,
 ) {
@@ -95,6 +122,22 @@ function openPhoto(
     ownClientPort: { clientIdOf: async () => clientId },
     coachingEndedPort: { hasEnded: async () => coachingEnded },
     programStorePort: { findByClientId: async () => program },
+    recipeSwapsPort: {
+      listOf: async (programId) =>
+        swaps.filter((swap) => swap.programId === programId),
+    },
+    allergenFactsReading: new AllergenFactsReading({
+      clientAllergensPort: { allergensOf: async () => clientAllergens },
+      foodAllergensPort: {
+        allergensOfPlaced: async () => ({
+          rice: [],
+          tuna: ["fish"],
+          wrap: [],
+          turkey: [],
+          stock: [],
+        }),
+      },
+    }),
     recipePhotosPort: {
       open: async (request) => {
         opened.push(request);
@@ -145,7 +188,47 @@ describe("OpenOwnRecipePhotoUseCase", () => {
     expect(result).toBe(OPENED);
   });
 
+  it.each([
+    ["the alternative her swap chose", "library-tuna-bowl"],
+    ["the planned recipe while it is swapped", "library-pilaf"],
+  ])("opens the photo of %s", async (_case, recipeId) => {
+    // arrange
+    const { opening } = openPhoto(
+      { program: SWAPPABLE_PUBLISHED, swaps: [TUNA_BOWL_SWAP] },
+      recipeId,
+    );
+
+    // act
+    const result = await opening;
+
+    // assert
+    expect(result).toBe(OPENED);
+  });
+
   it.each<[string, Arrangement, string]>([
+    [
+      "her swap chose another alternative",
+      { program: SWAPPABLE_PUBLISHED, swaps: [TUNA_BOWL_SWAP] },
+      "library-turkey-wrap",
+    ],
+    [
+      "the alternative her swap chose is no longer offered to her",
+      {
+        program: SWAPPABLE_PUBLISHED,
+        swaps: [TUNA_BOWL_SWAP],
+        clientAllergens: FISH_ALLERGY,
+      },
+      "library-tuna-bowl",
+    ],
+    [
+      "her coaching has ended after her swap chose the alternative",
+      {
+        coachingEnded: true,
+        program: SWAPPABLE_PUBLISHED,
+        swaps: [TUNA_BOWL_SWAP],
+      },
+      "library-tuna-bowl",
+    ],
     ["the subject has no client", { clientId: null }, "porridge"],
     ["she has no program", { program: null }, "porridge"],
     [

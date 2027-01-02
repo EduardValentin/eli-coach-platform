@@ -15,7 +15,10 @@ describe("NutritionLibraryFoodAllergensAdapter.allergensOf", () => {
       { foodId: "banana", allergens: null },
     ]);
     const nutritionLibraryFoodAllergensAdapter =
-      new NutritionLibraryFoodAllergensAdapter({ allergensOfFoods });
+      new NutritionLibraryFoodAllergensAdapter({
+        allergensOfFoods,
+        allergensOfFoodsByIds: vi.fn(),
+      });
     const question = {
       coachAccountId: "coach-1",
       foodIds: ["oats", "rice", "banana", "someone-elses"],
@@ -32,5 +35,34 @@ describe("NutritionLibraryFoodAllergensAdapter.allergensOf", () => {
       banana: null,
     });
     expect(allergensOfFoods).toHaveBeenCalledExactlyOnceWith(question);
+  });
+});
+
+describe("NutritionLibraryFoodAllergensAdapter.allergensOfPlaced", () => {
+  it("answers the allergens of the named foods by food id, asking without a coach", async () => {
+    // arrange
+    const allergensOfFoods =
+      vi.fn<PlaceableNutritionFacade["allergensOfFoods"]>();
+    const allergensOfFoodsByIds = vi.fn<
+      PlaceableNutritionFacade["allergensOfFoodsByIds"]
+    >(async () => [
+      { foodId: "oats", allergens: ["gluten"] },
+      { foodId: "banana", allergens: null },
+    ]);
+    const nutritionLibraryFoodAllergensAdapter =
+      new NutritionLibraryFoodAllergensAdapter({
+        allergensOfFoods,
+        allergensOfFoodsByIds,
+      });
+    const foodIds = ["oats", "banana", "deleted"];
+
+    // act
+    const foodAllergens =
+      await nutritionLibraryFoodAllergensAdapter.allergensOfPlaced(foodIds);
+
+    // assert
+    expect(foodAllergens).toEqual({ oats: ["gluten"], banana: null });
+    expect(allergensOfFoodsByIds).toHaveBeenCalledExactlyOnceWith(foodIds);
+    expect(allergensOfFoods).not.toHaveBeenCalled();
   });
 });

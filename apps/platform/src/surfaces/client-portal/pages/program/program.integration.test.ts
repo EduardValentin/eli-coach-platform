@@ -563,6 +563,7 @@ describe("her Program page", () => {
                       icon: "pot",
                       minutes: 15,
                       calories: 156,
+                      alternatives: [],
                     },
                   ],
                 },
@@ -598,6 +599,7 @@ describe("her Program page", () => {
             },
             notes: "Eat protein at every meal.",
           },
+          swaps: [],
         },
       ]);
     });

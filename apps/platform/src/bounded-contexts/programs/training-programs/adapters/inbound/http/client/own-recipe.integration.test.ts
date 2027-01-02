@@ -83,6 +83,16 @@ const NOT_FOUND_BODY = "Not Found";
 const UNKNOWN_ID = "9e8d7c6b-5a49-4382-9716-a5b4c3d2e1f0";
 const UTC = "UTC";
 
+/** The first Monday after her version 1 is published. */
+const MONDAY = "2026-10-26";
+const MONDAY_NOON = new Date("2026-10-26T12:00:00.000Z");
+
+const PLACED = {
+  porridge: "3c1f6b52-7a0e-4b3d-8f21-6d9a5e4c7b01",
+  curry: "3c1f6b52-7a0e-4b3d-8f21-6d9a5e4c7b02",
+  soup: "3c1f6b52-7a0e-4b3d-8f21-6d9a5e4c7b03",
+} as const;
+
 type PhotographedRecipe = {
   recipe: RecipeRow;
   fields: RecipeFields;
@@ -187,6 +197,61 @@ describe("a client opening the photo of a recipe in her program", () => {
       // assert
       expect(superseded.status).toBe(200);
       expect(published.status).toBe(200);
+    });
+  });
+
+  describe("an alternative she swapped a recipe for", () => {
+    it("serves its recipe page and photo after her swap, beside the planned recipe's, and neither of an alternative she did not choose", async () => {
+      // arrange
+      const { curry, soup, porridge } =
+        await clientWithPorridgeOfferingCurryAndSoup();
+      await rig.holdClock(MONDAY_NOON);
+      const pageBefore = await programs.openOwnRecipe(ANA_CLIENT, {
+        placedRecipeId: PLACED.curry,
+        version: "1",
+      });
+      await expectStatus(
+        programs.swapRecipe(ANA_CLIENT, "1", {
+          day: MONDAY,
+          placedRecipeId: PLACED.porridge,
+          alternativeId: PLACED.curry,
+        }),
+        200,
+      );
+
+      // act
+      const open = (placedRecipeId: string) =>
+        programs.openOwnRecipe(ANA_CLIENT, { placedRecipeId, version: "1" });
+      const chosenPage = await open(PLACED.curry);
+      const plannedPage = await open(PLACED.porridge);
+      const otherPage = await open(PLACED.soup);
+      const chosenPhoto = await programs.openOwnRecipePhoto(
+        ANA_CLIENT,
+        curry.photo,
+      );
+      const plannedPhoto = await programs.openOwnRecipePhoto(
+        ANA_CLIENT,
+        porridge.photo,
+      );
+      const otherPhoto = await programs.openOwnRecipePhoto(
+        ANA_CLIENT,
+        soup.photo,
+      );
+
+      // assert
+      expect(pageBefore.status).toBe(404);
+      expect(chosenPage.status).toBe(200);
+      const page = await chosenPage.text();
+      expect(page).toContain("<title>Curry | Evoa</title>");
+      expect(page).toContain(
+        `/api/client/program/recipes/${curry.recipe.id}/photo/${curry.photo.photoId}`,
+      );
+      expect(plannedPage.status).toBe(200);
+      expect(otherPage.status).toBe(404);
+      expect(chosenPhoto.status).toBe(200);
+      expect(chosenPhoto.headers.get("Content-Type")).toBe("image/webp");
+      expect(plannedPhoto.status).toBe(200);
+      expect(otherPhoto.status).toBe(404);
     });
   });
 
@@ -460,10 +525,39 @@ async function clientWithPublishedPorridge() {
   return { clientId, kitchen, porridge };
 }
 
-/** What every plan and recipe here is made of: one exercise and one food in the coach's libraries. */
+/** Ana's version 1 published with a porridge in Monday's breakfast that offers a curry and a soup, each stored with a photo. */
+async function clientWithPorridgeOfferingCurryAndSoup() {
+  const kitchen = await stockedKitchen();
+  const porridge = await recipeWithPhoto(kitchen, "Porridge");
+  const curry = await recipeWithPhoto(kitchen, "Curry");
+  const soup = await recipeWithPhoto(kitchen, "Soup");
+  const placedAs = (id: string, { recipe }: PhotographedRecipe) => ({
+    ...placedRecipeOf(recipe, [kitchen.oats]),
+    id,
+  });
+  await programs.publishedReadingClient(
+    ANA_CLIENT,
+    contentPlacing(kitchen, [
+      {
+        ...placedAs(PLACED.porridge, porridge),
+        alternatives: [
+          placedAs(PLACED.curry, curry),
+          placedAs(PLACED.soup, soup),
+        ],
+      },
+    ]),
+  );
+
+  return { porridge, curry, soup };
+}
+
+/** What every plan and recipe here is made of: one exercise and one food in the coach's libraries, the food checked and free of allergens. */
 async function stockedKitchen(): Promise<Kitchen> {
   const squat = await exercises.createAccepted(COACH_SESSION, BACK_SQUAT);
-  const oats = await foods.createAccepted(COACH_SESSION, OATS);
+  const oats = await foods.createAccepted(COACH_SESSION, {
+    ...OATS,
+    allergens: [],
+  });
 
   return { squatId: squat.id, oats };
 }

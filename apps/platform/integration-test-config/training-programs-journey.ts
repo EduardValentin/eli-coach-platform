@@ -242,6 +242,11 @@ export function placedRecipeOf(recipe: RecipeRow, foods: readonly FoodRow[]) {
   };
 }
 
+/** As the builder names it: each placed recipe has a UUID of its own. */
+function placedRecipeUnderOwnId(recipe: RecipeRow, foods: readonly FoodRow[]) {
+  return { ...placedRecipeOf(recipe, foods), id: randomUUID() };
+}
+
 function valuesPer100gOf({ kcal, protein, carb, fat }: FoodRow) {
   return { kcal, protein, carb, fat };
 }
@@ -291,6 +296,14 @@ export function beginnerPlanWith(exerciseId: string, words: VersionWords) {
 export type DraftRow = {
   content: unknown;
   updatedAt: Date;
+};
+
+export type RecipeSwapRow = {
+  versionNumber: number;
+  day: string;
+  placedRecipeId: string;
+  alternativeId: string;
+  swappedAt: Date;
 };
 
 export type PublicationRow = {
@@ -757,6 +770,44 @@ export class TrainingProgramsJourney {
     };
   }
 
+  /**
+   * Monday's breakfast placing a pilaf that offers a tuna bowl and a turkey
+   * wrap, and a porridge that offers a rice pudding, all stored in the coach's
+   * library. Only the tuna bowl holds an allergen, fish, unless the turkey of
+   * the wrap is given others, or null for a food nobody checked.
+   */
+  async mealPlanWithSwappableRecipes(
+    turkeyAllergens: FoodFields["allergens"] = [],
+  ) {
+    const rice = await this.storedFood("Rice", []);
+    const tuna = await this.storedFood("Tuna", ["fish"]);
+    const turkey = await this.storedFood("Turkey", turkeyAllergens);
+    const pilaf = await this.storedRecipe("Pilaf", [rice]);
+    const tunaBowl = await this.storedRecipe("Tuna bowl", [rice, tuna]);
+    const turkeyWrap = await this.storedRecipe("Turkey wrap", [rice, turkey]);
+    const porridge = await this.storedRecipe("Rice porridge", [rice]);
+    const ricePudding = await this.storedRecipe("Rice pudding", [rice]);
+    const placedTunaBowl = placedRecipeUnderOwnId(tunaBowl, [rice, tuna]);
+    const placedTurkeyWrap = placedRecipeUnderOwnId(turkeyWrap, [rice, turkey]);
+    const placedRicePudding = placedRecipeUnderOwnId(ricePudding, [rice]);
+    const placedPilaf = {
+      ...placedRecipeUnderOwnId(pilaf, [rice]),
+      alternatives: [placedTunaBowl, placedTurkeyWrap],
+    };
+    const placedPorridge = {
+      ...placedRecipeUnderOwnId(porridge, [rice]),
+      alternatives: [placedRicePudding],
+    };
+
+    return {
+      pilafId: placedPilaf.id,
+      tunaBowlId: placedTunaBowl.id,
+      turkeyWrapId: placedTurkeyWrap.id,
+      ricePuddingId: placedRicePudding.id,
+      mealPlan: mealPlanFilledWith([placedPilaf, placedPorridge]),
+    };
+  }
+
   /** The coach's publish request for her stored draft, at the server's clock, whatever it answers. */
   async publishStoredDraft(
     clientId: string,
@@ -920,6 +971,40 @@ export class TrainingProgramsJourney {
       requester,
       `${OWN_VERSIONS_ADDRESS}/${version}/what-changed-dismissal`,
       { method: "POST" },
+    );
+  }
+
+  /** The request her choice of an alternative sends for one day, at the version as the address writes it. */
+  swapRecipe(
+    requester: Requester,
+    version: string,
+    swap: unknown,
+  ): Promise<Response> {
+    return this.send(
+      requester,
+      `${OWN_VERSIONS_ADDRESS}/${version}/recipe-swaps`,
+      {
+        body: JSON.stringify(swap),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      },
+    );
+  }
+
+  /** The request that takes her swap of one day's recipe back, at the version as the address writes it. */
+  undoRecipeSwap(
+    requester: Requester,
+    version: string,
+    swap: unknown,
+  ): Promise<Response> {
+    return this.send(
+      requester,
+      `${OWN_VERSIONS_ADDRESS}/${version}/recipe-swaps`,
+      {
+        body: JSON.stringify(swap),
+        headers: { "content-type": "application/json" },
+        method: "DELETE",
+      },
     );
   }
 
@@ -1185,6 +1270,21 @@ export class TrainingProgramsJourney {
     });
   }
 
+  recipeSwapRowsOf(clientId: string): Promise<RecipeSwapRow[]> {
+    return this.rig.suite.postgres.queryRows<RecipeSwapRow>({
+      sql: `select swaps.version_number as "versionNumber",
+          swaps.day::text as day,
+          swaps.placed_recipe_id as "placedRecipeId",
+          swaps.alternative_id as "alternativeId",
+          swaps.swapped_at as "swappedAt"
+        from app.program_recipe_swaps swaps
+        join app.programs programs on programs.id = swaps.program_id
+        where programs.client_id = $1
+        order by swaps.version_number, swaps.day, swaps.placed_recipe_id`,
+      values: [clientId],
+    });
+  }
+
   /** Each version's status and moments, to show a request left the versions as they were. */
   versionStampsOf(clientId: string): Promise<
     {
@@ -1226,6 +1326,32 @@ export class TrainingProgramsJourney {
         where programs.client_id = $1
         order by versions.number`,
       values: [clientId],
+    });
+  }
+
+  private storedFood(
+    name: string,
+    allergens: FoodFields["allergens"],
+  ): Promise<FoodRow> {
+    return this.foods.createAccepted(COACH_SESSION, {
+      ...OATS,
+      name,
+      allergens,
+    });
+  }
+
+  private storedRecipe(
+    name: string,
+    foods: readonly FoodRow[],
+  ): Promise<RecipeRow> {
+    return this.recipes.createAccepted(COACH_SESSION, {
+      ...porridgeOf(""),
+      name,
+      ingredients: foods.map(({ id }) => ({
+        foodId: id,
+        grams: 40,
+        method: "boiled",
+      })),
     });
   }
 

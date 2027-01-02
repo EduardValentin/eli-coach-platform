@@ -1,4 +1,9 @@
-import { MealFilling, type Meal, type PlacedRecipe } from "./meal-filling";
+import {
+  MealFilling,
+  type Meal,
+  type PlacedAlternative,
+  type PlacedRecipe,
+} from "./meal-filling";
 import { MealTotals, type Macros } from "./meal-totals";
 import { MethodSteps } from "./method-steps";
 import type { ProgramContent } from "./program-content";
@@ -25,8 +30,11 @@ export type RecipeReading = {
 };
 
 type RecipeInMeal = { recipe: PlacedRecipe; weekday: Weekday; meal: Meal };
+type AlternativeInMeal = Omit<RecipeInMeal, "recipe"> & {
+  recipe: PlacedAlternative;
+};
 
-/** What a version gives its reader to cook a recipe placed in one of its meals. Alternatives are not read. */
+/** What a version gives its reader to cook a recipe placed in one of its meals, or an alternative of one. */
 export class PlacedRecipeReading {
   static of(
     content: ProgramContent,
@@ -37,6 +45,18 @@ export class PlacedRecipeReading {
     );
 
     return placed ? PlacedRecipeReading.readingOf(placed) : null;
+  }
+
+  /** The alternative as it is stored, at one serving, under the weekday and meal of the recipe it is an alternative of. */
+  static ofAlternative(
+    content: ProgramContent,
+    alternativeId: string,
+  ): RecipeReading | null {
+    const alternative = PlacedRecipeReading.alternativesIn(content).find(
+      ({ recipe }) => recipe.id === alternativeId,
+    );
+
+    return alternative ? PlacedRecipeReading.readingOf(alternative) : null;
   }
 
   static libraryRecipeIdsIn(content: ProgramContent): string[] {
@@ -56,6 +76,16 @@ export class PlacedRecipeReading {
         item.kind === "recipe" ? [{ recipe: item, weekday: day, meal }] : [],
       );
     });
+  }
+
+  private static alternativesIn(content: ProgramContent): AlternativeInMeal[] {
+    return PlacedRecipeReading.recipesIn(content).flatMap(
+      ({ recipe, ...place }) =>
+        MealFilling.alternativesOf(recipe).map((alternative) => ({
+          ...place,
+          recipe: alternative,
+        })),
+    );
   }
 
   private static readingOf({

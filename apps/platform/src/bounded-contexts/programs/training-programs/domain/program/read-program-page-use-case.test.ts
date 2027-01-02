@@ -472,6 +472,7 @@ describe("ReadProgramPageUseCase", () => {
       nutrition: [
         {
           versionNumber: 1,
+          swaps: [],
           nutrition: {
             targets: null,
             phaseCalorieChanges: NO_CALORIE_CHANGES,
@@ -529,8 +530,12 @@ describe("ReadProgramPageUseCase", () => {
     expect(reading).toMatchObject({
       status: "published",
       nutrition: [
-        { versionNumber: 1, nutrition: { notes: "Eat protein." } },
-        { versionNumber: 2, nutrition: { notes: "Eat more protein." } },
+        { versionNumber: 1, nutrition: { notes: "Eat protein." }, swaps: [] },
+        {
+          versionNumber: 2,
+          nutrition: { notes: "Eat more protein." },
+          swaps: [],
+        },
       ],
     });
   });

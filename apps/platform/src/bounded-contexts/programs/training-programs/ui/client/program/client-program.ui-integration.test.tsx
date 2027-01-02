@@ -2,10 +2,32 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createBrowserRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type {
   Block,
@@ -14,25 +36,42 @@ import type {
   ProgramContent,
   VersionNutrition,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { clientAction as writeRecipeSwap } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/client/own-recipe-swap";
 import type { OwnProgramView } from "~/bounded-contexts/programs/training-programs/public/own-program";
-import { ownExerciseVideoPath } from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  ownExerciseVideoPath,
+  TRAINING_PROGRAMS_API_PATHS,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import type { VersionNutritionView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import {
   examplePublishedPage,
   type PublishedProgramPage,
 } from "~test-support/published-program-page";
 import {
   openedVersions,
+  spokenText,
   timelineWeek,
   viewerIsIn,
   weekHeading,
   weekSection,
 } from "~test-support/program-reader";
-import { notesOnlyNutrition } from "~test-support/version-nutrition";
-import { stubMatchMedia } from "~test-support/viewport";
+import {
+  everyDayLunchNutrition,
+  notesOnlyNutrition,
+  SWAPPABLE_PILAF,
+  TUNA_RICE_BOWL,
+  TURKEY_WRAP,
+} from "~test-support/version-nutrition";
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
 
 import { ClientProgram } from "./client-program";
 
 type PublishedOwnProgram = Extract<OwnProgramView, { state: "published" }>;
+
+type RecipeSwap = VersionNutritionView["swaps"][number];
+
+const server = setupServer();
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const NUTRITION_OF_VERSION_ONE = {
@@ -44,6 +83,7 @@ const NUTRITION_OF_VERSION_ONE = {
       macroShares: { protein: 30, carbs: 40, fat: 30 },
     },
   },
+  swaps: [],
 };
 const SQUAT_VIDEO = ownExerciseVideoPath("squat", "video-1");
 
@@ -541,6 +581,7 @@ const PILAF = {
   icon: null,
   minutes: 35,
   calories: 596,
+  alternatives: [],
 } satisfies NutritionItem;
 const APPLE: NutritionItem = {
   kind: "food",
@@ -589,8 +630,13 @@ function withMealsInTwoVersions(
       {
         versionNumber: 1,
         nutrition: everyDayLunchOf([{ ...PILAF, id: "pilaf-1" }]),
+        swaps: [],
       },
-      { versionNumber: 2, nutrition: everyDayLunchOf(itemsOfVersionTwo) },
+      {
+        versionNumber: 2,
+        nutrition: everyDayLunchOf(itemsOfVersionTwo),
+        swaps: [],
+      },
     ],
   };
 }
@@ -606,6 +652,1068 @@ async function renderWithNutrition(address: string) {
     address,
   );
 }
+
+const MONDAY_28_DECEMBER = "2026-12-28T10:00:00.000Z";
+const TUESDAY_29_DECEMBER = "2026-12-29T10:00:00.000Z";
+const SWAP_ROUTE = `*${TRAINING_PROGRAMS_API_PATHS.ownRecipeSwap}`;
+const SOUP: NutritionItem = {
+  ...SWAPPABLE_PILAF,
+  id: "soup",
+  name: "Tomato soup",
+  alternatives: [],
+};
+const SWAPPED_TO_TUNA = {
+  day: "2026-12-28",
+  placedRecipeId: "pilaf",
+  alternativeId: "tuna-bowl",
+};
+const OMELETTE: NutritionItem = {
+  ...SWAPPABLE_PILAF,
+  id: "omelette",
+  name: "Veggie omelette",
+  alternatives: [TURKEY_WRAP],
+};
+const SWAPPED_TO_WRAP = {
+  day: "2026-12-28",
+  placedRecipeId: "omelette",
+  alternativeId: "turkey-wrap",
+};
+const DAY_PASSED = "This day has passed, so it can no longer be changed.";
+const PLAN_CHANGED =
+  "Your plan has changed. Close this and look at the day again.";
+const NOT_OFFERED = "That recipe is no longer available. Choose another.";
+const SWAP_FAILED = "We could not save your swap. Try again.";
+const UNDO_FAILED = "We could not undo your swap. Try again.";
+
+type SwapRequest = { method: string; version: string; body: unknown };
+
+type ServedNutrition = {
+  now?: string;
+  items?: NutritionItem[];
+  swaps?: RecipeSwap[];
+};
+
+/** What her program loader answers; a swap route changes it as the server would. */
+let served: PublishedOwnProgram;
+let swapRequests: SwapRequest[];
+
+/** Her plan on Monday 28 December, with the swappable Chicken pilaf and an Apple for lunch every day. */
+function programWithLunch({
+  now = MONDAY_28_DECEMBER,
+  items,
+  swaps = [],
+}: ServedNutrition = {}): PublishedOwnProgram {
+  return {
+    ...ownProgramOf(examplePublishedPage({ now })),
+    nutrition: [
+      { versionNumber: 1, nutrition: everyDayLunchNutrition(items), swaps },
+    ],
+  };
+}
+
+/** Version 2, published that Monday morning, whose lunch is Tomato soup alone unless its nutrition is given. */
+function programWithNewVersion(
+  nutrition = everyDayLunchNutrition([SOUP]),
+): PublishedOwnProgram {
+  const program = programWithLunch();
+
+  return {
+    ...program,
+    plan: { ...program.plan, versionNumber: 2 },
+    versions: [
+      ...program.versions,
+      { number: 2, publishedAt: "2026-12-28T07:00:00.000Z", changeNote: "" },
+    ],
+    nutrition: [
+      ...program.nutrition,
+      {
+        versionNumber: 2,
+        nutrition,
+        swaps: [],
+      },
+    ],
+  };
+}
+
+function answerSwaps(
+  method: "post" | "delete",
+  answer: (request: SwapRequest) => Response | Promise<Response>,
+) {
+  server.use(
+    http[method](SWAP_ROUTE, async ({ request, params }) => {
+      const swapRequest = {
+        method: request.method,
+        version: String(params.version),
+        body: await request.json(),
+      };
+      swapRequests.push(swapRequest);
+
+      return answer(swapRequest);
+    }),
+  );
+}
+
+function keepSwaps() {
+  answerSwaps("post", ({ body }) => {
+    served = programWithLunch({ swaps: [body as RecipeSwap] });
+
+    return HttpResponse.json({ outcome: "swapped" });
+  });
+  answerSwaps("delete", () => {
+    served = programWithLunch();
+
+    return HttpResponse.json({ outcome: "undone" });
+  });
+}
+
+function refuseSwaps(
+  method: "post" | "delete",
+  refusal: { reason: string; leaving: PublishedOwnProgram },
+) {
+  answerSwaps(method, () => {
+    served = refusal.leaving;
+
+    return HttpResponse.json(
+      { outcome: "refused", reason: refusal.reason },
+      { status: 409 },
+    );
+  });
+}
+
+function ServedProgram() {
+  return <ClientProgram view={useLoaderData<PublishedOwnProgram>()} />;
+}
+
+async function renderServed(
+  program: PublishedOwnProgram,
+  address = "/?day=mon&view=nutrition",
+) {
+  served = program;
+  window.history.replaceState(null, "", address);
+  const router = createBrowserRouter([
+    { Component: ServedProgram, loader: () => served, path: "/" },
+    {
+      action: frameworkModeAction(writeRecipeSwap),
+      path: TRAINING_PROGRAMS_API_PATHS.ownRecipeSwap,
+    },
+  ]);
+  renderedRouter = router;
+
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", {
+    level: 2,
+    name: /^Plan week \d+ of 11$/,
+  });
+
+  return userEvent.setup();
+}
+
+function shownDay() {
+  return within(screen.getByRole("tabpanel"));
+}
+
+function swapButton(): HTMLElement {
+  return shownDay().getByRole("button", { name: "Swap Chicken pilaf" });
+}
+
+function undoOf(alternativeName: string): HTMLElement {
+  return shownDay().getByRole("button", {
+    name: `Undo swap to ${alternativeName}`,
+  });
+}
+
+function undoButton(): HTMLElement {
+  return undoOf("Tuna rice bowl");
+}
+
+type MomentSaid = { chooserShown: boolean; focused: Element | null };
+
+/** What the page was like at the moment a status was said. */
+function momentSaid(message: string): Promise<MomentSaid> {
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      const statuses = screen.queryAllByRole("status", { hidden: true });
+      if (!statuses.some((status) => status.textContent === message)) return;
+
+      observer.disconnect();
+      resolve({
+        chooserShown: screen.queryByRole("dialog", { hidden: true }) !== null,
+        focused: document.activeElement,
+      });
+    });
+    observer.observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+}
+
+async function openChooser(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(swapButton());
+
+  return screen.findByRole("dialog", { name: "Swap Chicken pilaf" });
+}
+
+function choice(dialog: HTMLElement, name: string): HTMLElement {
+  return within(dialog).getByRole("radio", { name: new RegExp(`^${name}`) });
+}
+
+function useButton(dialog: HTMLElement): HTMLElement {
+  return within(dialog).getByRole("button", { name: /^(Use |Saving…)/ });
+}
+
+/** What a sighted reader sees of an element: its text without what only a screen reader is given. */
+function shownText(element: HTMLElement): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".sr-only").forEach((spoken) => {
+    spoken.remove();
+  });
+
+  return copy.textContent.trim();
+}
+
+function announcements(): (string | null)[] {
+  return screen.getAllByRole("status").map((status) => status.textContent);
+}
+
+async function chooserClosed() {
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+function lunchCalories(): string | null | undefined {
+  return shownDay().getByText("Lunch").nextElementSibling?.textContent;
+}
+
+function targetCalories(): string | null | undefined {
+  return shownDay().getAllByRole("term")[0].nextElementSibling?.textContent;
+}
+
+describe("swapping a recipe on her Nutrition day", () => {
+  beforeAll(() => {
+    server.listen({ onUnhandledRequest: "error" });
+  });
+
+  beforeEach(() => {
+    swapRequests = [];
+    keepSwaps();
+  });
+
+  afterEach(() => {
+    server.resetHandlers();
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  describe("the swap button", () => {
+    it("stands on a recipe of today that has alternatives, and on no other recipe or food", async () => {
+      // arrange, act
+      await renderServed(
+        programWithLunch({ items: [SWAPPABLE_PILAF, SOUP, APPLE] }),
+        "/?view=nutrition",
+      );
+
+      // assert
+      expect(shownDay().getAllByRole("button")).toEqual([swapButton()]);
+      expect(
+        shownDay().getByRole("link", { name: "Chicken pilaf 35 min" })
+          .nextElementSibling,
+      ).toBe(swapButton());
+    });
+
+    it("stands on a later day too", async () => {
+      // arrange, act
+      await renderServed(programWithLunch(), "/?day=wed&view=nutrition");
+
+      // assert
+      expect(swapButton()).toBeVisible();
+    });
+
+    it("is gone from a day that has passed", async () => {
+      // arrange, act
+      await renderServed(programWithLunch(), "/?day=sun&view=nutrition");
+
+      // assert
+      expect(
+        shownDay().getByRole("link", { name: "Chicken pilaf 35 min" }),
+      ).toBeVisible();
+      expect(shownDay().queryByRole("button")).toBeNull();
+    });
+  });
+
+  describe("the chooser", () => {
+    it("opens as a dialog named after the recipe, on the date alone, with the first alternative chosen and focused", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+
+      // act
+      const dialog = await openChooser(user);
+
+      // assert
+      expect(dialog).toHaveAccessibleDescription(
+        "Monday 28 Dec only · 596 kcal",
+      );
+      const choices = within(dialog).getAllByRole("radio");
+      expect(choices).toEqual([
+        choice(dialog, "Tuna rice bowl"),
+        choice(dialog, "Turkey wrap"),
+      ]);
+      expect(
+        choices.map((radio) => radio.closest("label")?.textContent),
+      ).toEqual([
+        "Tuna rice bowl638 kcal · 20 min",
+        "Turkey wrap644 kcal · 15 min",
+      ]);
+      expect(choice(dialog, "Tuna rice bowl")).toBeChecked();
+      expect(choice(dialog, "Tuna rice bowl")).toHaveFocus();
+      expect(choice(dialog, "Turkey wrap")).not.toBeChecked();
+      expect(
+        within(dialog).getByText("Your coach can see your swaps."),
+      ).toBeVisible();
+      expect(useButton(dialog)).toHaveTextContent(/^Use Tuna rice bowl$/);
+      expect(within(dialog).queryByRole("alert")).toBeNull();
+      expect(
+        within(dialog).queryByRole("button", { name: "Cancel" }),
+      ).toBeNull();
+    });
+
+    it("leaves the time out for an alternative that has none", async () => {
+      // arrange
+      const user = await renderServed(
+        programWithLunch({
+          items: [
+            {
+              ...SWAPPABLE_PILAF,
+              alternatives: [{ ...TUNA_RICE_BOWL, minutes: 0 }],
+            },
+          ],
+        }),
+      );
+
+      // act
+      const dialog = await openChooser(user);
+
+      // assert
+      expect(
+        choice(dialog, "Tuna rice bowl").closest("label"),
+      ).toHaveTextContent(/^Tuna rice bowl638 kcal$/);
+    });
+
+    it("names its button after the alternative she chooses", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(within(dialog).getByText("Turkey wrap"));
+
+      // assert
+      expect(choice(dialog, "Turkey wrap")).toBeChecked();
+      expect(useButton(dialog)).toHaveTextContent(/^Use Turkey wrap$/);
+    });
+
+    it("moves the choice with the arrow keys", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.keyboard("{ArrowDown>}");
+      await waitFor(() => expect(choice(dialog, "Turkey wrap")).toHaveFocus());
+      const afterDown = useButton(dialog).textContent;
+      await user.keyboard("{/ArrowDown}{ArrowUp>}");
+
+      // assert
+      await waitFor(() =>
+        expect(choice(dialog, "Tuna rice bowl")).toHaveFocus(),
+      );
+      expect(afterDown).toBe("Use Turkey wrap");
+      expect(useButton(dialog)).toHaveTextContent(/^Use Tuna rice bowl$/);
+    });
+
+    it("closes without a swap and hands focus back to the swap button", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+      // assert
+      await chooserClosed();
+      await waitFor(() => expect(swapButton()).toHaveFocus());
+      expect(swapRequests).toEqual([]);
+    });
+
+    it("is a sheet with its own Close on a phone, and still lands focus on Undo", async () => {
+      // arrange
+      stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      const sheetHandle = within(dialog).queryByTestId("sheet-handle");
+      const closes = within(dialog).getAllByRole("button", { name: "Close" });
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      expect(sheetHandle).not.toBeNull();
+      expect(closes).toHaveLength(1);
+      await chooserClosed();
+      await waitFor(() => expect(undoButton()).toHaveFocus());
+    });
+  });
+
+  describe("confirming the swap", () => {
+    it("sends the date, the recipe and the alternative for the version of that day", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(swapRequests).toEqual([
+        {
+          method: "POST",
+          version: "1",
+          body: {
+            day: "2026-12-28",
+            placedRecipeId: "pilaf",
+            alternativeId: "tuna-bowl",
+          },
+        },
+      ]);
+    });
+
+    it("shows the alternative in the row, marked Swapped, and opens its recipe", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(
+        shownDay().getByRole("link", {
+          name: "Tuna rice bowl 20 min · Swapped",
+        }),
+      ).toHaveAttribute("href", "/client/recipes/tuna-bowl?version=1");
+      expect(shownDay().queryByText("Chicken pilaf")).toBeNull();
+      expect(shownDay().queryByRole("button", { name: /^Swap / })).toBeNull();
+    });
+
+    it("counts the alternative in the meal and leaves the day's targets as they were", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const before = { lunch: lunchCalories(), targets: targetCalories() };
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(before).toEqual({ lunch: "644 kcal", targets: "2,140" });
+      expect(lunchCalories()).toBe("686 kcal");
+      expect(targetCalories()).toBe("2,140");
+    });
+
+    it("lands focus on the row's Undo, which reads Undo, and says what she swapped to", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      await waitFor(() => expect(undoButton()).toHaveFocus());
+      expect(spokenText(undoButton())).toBe("Undo swap to Tuna rice bowl");
+      expect(shownText(undoButton())).toBe("Undo");
+      await waitFor(() =>
+        expect(announcements()).toContain("Swapped to Tuna rice bowl"),
+      );
+    });
+
+    it("says what she swapped to only once the sheet has gone and focus is on the row's Undo", async () => {
+      // arrange
+      stubMatchMedia((query) => matchesNarrowerThan(query, 390));
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      const said = momentSaid("Swapped to Tuna rice bowl");
+
+      // act
+      await user.click(useButton(dialog));
+      const moment = await said;
+
+      // assert
+      expect(moment.chooserShown).toBe(false);
+      expect(moment.focused).toBe(undoButton());
+    });
+
+    it("sends the alternative she chose", async () => {
+      // arrange
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(choice(dialog, "Turkey wrap"));
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(swapRequests[0].body).toMatchObject({
+        alternativeId: "turkey-wrap",
+      });
+      await waitFor(() =>
+        expect(announcements()).toContain("Swapped to Turkey wrap"),
+      );
+    });
+
+    it("says Saving, locks the choices and hides Close until the answer arrives, and sends once", async () => {
+      // arrange
+      let answer!: () => void;
+      const held = new Promise<void>((release) => {
+        answer = release;
+      });
+      answerSwaps("post", async ({ body }) => {
+        await held;
+        served = programWithLunch({ swaps: [body as RecipeSwap] });
+
+        return HttpResponse.json({ outcome: "swapped" });
+      });
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+      await user.click(useButton(dialog));
+
+      // assert
+      const saving = useButton(dialog);
+      expect(saving).toHaveTextContent(/^Saving…$/);
+      expect(saving).toHaveAttribute("aria-busy", "true");
+      expect(saving).toHaveAttribute("aria-disabled", "true");
+      expect(saving).toBeEnabled();
+      expect(saving).toHaveFocus();
+      for (const radio of within(dialog).getAllByRole("radio")) {
+        expect(radio).toBeDisabled();
+      }
+      expect(
+        within(dialog).queryByRole("button", { name: "Close" }),
+      ).toBeNull();
+      await user.keyboard("{Escape}");
+      expect(dialog).toBeVisible();
+
+      answer();
+      await chooserClosed();
+      expect(swapRequests).toHaveLength(1);
+    });
+  });
+
+  describe("a swap that is refused or fails", () => {
+    it.each([
+      {
+        reason: "day-passed",
+        line: DAY_PASSED,
+        leaving: () => programWithLunch({ now: TUESDAY_29_DECEMBER }),
+      },
+      {
+        reason: "plan-changed",
+        line: PLAN_CHANGED,
+        leaving: () => programWithNewVersion(),
+      },
+      {
+        reason: "not-offered",
+        line: NOT_OFFERED,
+        leaving: () =>
+          programWithLunch({
+            items: [{ ...SWAPPABLE_PILAF, alternatives: [] }, APPLE],
+          }),
+      },
+    ])(
+      "says why in the open chooser when the answer is $reason and nothing can be chosen any more, keeping the last choices locked",
+      async ({ reason, line, leaving }) => {
+        // arrange
+        refuseSwaps("post", { reason, leaving: leaving() });
+        const user = await renderServed(programWithLunch());
+        const dialog = await openChooser(user);
+
+        // act
+        await user.click(useButton(dialog));
+
+        // assert
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          line,
+        );
+        const radios = within(dialog).getAllByRole("radio");
+        expect(radios).toEqual([
+          choice(dialog, "Tuna rice bowl"),
+          choice(dialog, "Turkey wrap"),
+        ]);
+        for (const radio of radios) {
+          expect(radio).toBeDisabled();
+        }
+        expect(useButton(dialog)).toHaveTextContent(/^Use Tuna rice bowl$/);
+        expect(useButton(dialog)).toHaveAttribute("aria-disabled", "true");
+        expect(useButton(dialog)).toHaveFocus();
+        await user.click(useButton(dialog));
+        expect(swapRequests).toHaveLength(1);
+        expect(
+          within(dialog).getByRole("button", { name: "Close" }),
+        ).toBeVisible();
+      },
+    );
+
+    it("shows the choices that are left when the one she chose is no longer offered", async () => {
+      // arrange
+      refuseSwaps("post", {
+        reason: "not-offered",
+        leaving: programWithLunch({
+          items: [{ ...SWAPPABLE_PILAF, alternatives: [TURKEY_WRAP] }, APPLE],
+        }),
+      });
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        NOT_OFFERED,
+      );
+      expect(within(dialog).getAllByRole("radio")).toEqual([
+        choice(dialog, "Turkey wrap"),
+      ]);
+      expect(choice(dialog, "Turkey wrap")).toBeChecked();
+      expect(choice(dialog, "Turkey wrap")).toBeEnabled();
+      expect(useButton(dialog)).toHaveTextContent(/^Use Turkey wrap$/);
+      expect(useButton(dialog)).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("swaps to a choice that is left", async () => {
+      // arrange
+      refuseSwaps("post", {
+        reason: "not-offered",
+        leaving: programWithLunch({
+          items: [{ ...SWAPPABLE_PILAF, alternatives: [TURKEY_WRAP] }, APPLE],
+        }),
+      });
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(useButton(dialog));
+      await within(dialog).findByRole("alert");
+      keepSwaps();
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(swapRequests[1].body).toMatchObject({
+        alternativeId: "turkey-wrap",
+      });
+    });
+
+    it("keeps her choice and lets her try again when the swap could not be sent", async () => {
+      // arrange
+      answerSwaps("post", () => HttpResponse.error());
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(choice(dialog, "Turkey wrap"));
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        SWAP_FAILED,
+      );
+      expect(choice(dialog, "Turkey wrap")).toBeChecked();
+      expect(choice(dialog, "Turkey wrap")).toBeEnabled();
+      expect(useButton(dialog)).toHaveTextContent(/^Use Turkey wrap$/);
+      expect(useButton(dialog)).not.toHaveAttribute("aria-disabled");
+      expect(useButton(dialog)).toHaveFocus();
+    });
+
+    it("drops the line when she tries again", async () => {
+      // arrange
+      answerSwaps("post", () => HttpResponse.error());
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(useButton(dialog));
+      await within(dialog).findByRole("alert");
+      keepSwaps();
+
+      // act
+      await user.click(useButton(dialog));
+
+      // assert
+      await chooserClosed();
+      expect(swapRequests).toHaveLength(2);
+      expect(undoButton()).toBeVisible();
+    });
+
+    it("drops the line when she closes the chooser and opens it again", async () => {
+      // arrange
+      answerSwaps("post", () => HttpResponse.error());
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(useButton(dialog));
+      await within(dialog).findByRole("alert");
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await chooserClosed();
+
+      // act
+      const reopened = await openChooser(user);
+
+      // assert
+      expect(within(reopened).queryByRole("alert")).toBeNull();
+    });
+
+    it("hands focus to the recipe's link on closing when its swap button is gone", async () => {
+      // arrange
+      refuseSwaps("post", {
+        reason: "day-passed",
+        leaving: programWithLunch({ now: TUESDAY_29_DECEMBER }),
+      });
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(useButton(dialog));
+      await within(dialog).findByRole("alert");
+
+      // act
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+      // assert
+      await chooserClosed();
+      expect(shownDay().queryByRole("button")).toBeNull();
+      await waitFor(() =>
+        expect(
+          shownDay().getByRole("link", { name: "Chicken pilaf 35 min" }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it("hands focus to the day's heading on closing when the recipe is gone", async () => {
+      // arrange
+      refuseSwaps("post", {
+        reason: "plan-changed",
+        leaving: programWithNewVersion(),
+      });
+      const user = await renderServed(programWithLunch());
+      const dialog = await openChooser(user);
+      await user.click(useButton(dialog));
+      await within(dialog).findByRole("alert");
+
+      // act
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+      // assert
+      await chooserClosed();
+      expect(shownDay().queryByText("Chicken pilaf")).toBeNull();
+      await waitFor(() =>
+        expect(
+          shownDay().getByRole("heading", { name: "Today's targets" }),
+        ).toHaveFocus(),
+      );
+    });
+  });
+
+  it("keeps the chooser and its problem when the new version has only notes, and hands focus to the day's tab on closing", async () => {
+    // arrange
+    refuseSwaps("post", {
+      reason: "plan-changed",
+      leaving: programWithNewVersion(notesOnlyNutrition("Eat slowly.")),
+    });
+    const user = await renderServed(programWithLunch());
+    const dialog = await openChooser(user);
+
+    // act
+    await user.click(useButton(dialog));
+
+    // assert
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      PLAN_CHANGED,
+    );
+    expect(screen.queryByText("Chicken pilaf")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await chooserClosed();
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /^Monday 28/ })).toHaveFocus(),
+    );
+  });
+
+  describe("undoing a swap", () => {
+    it("sends the date and the recipe to the same route", async () => {
+      // arrange
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+
+      // act
+      await user.click(undoButton());
+
+      // assert
+      await waitFor(() => expect(swapButton()).toBeVisible());
+      expect(swapRequests).toEqual([
+        {
+          method: "DELETE",
+          version: "1",
+          body: { day: "2026-12-28", placedRecipeId: "pilaf" },
+        },
+      ]);
+    });
+
+    it("shows the planned recipe again, lands focus on its swap button and says the swap is undone", async () => {
+      // arrange
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+
+      // act
+      await user.click(undoButton());
+
+      // assert
+      await waitFor(() => expect(swapButton()).toHaveFocus());
+      expect(
+        shownDay().getByRole("link", { name: "Chicken pilaf 35 min" }),
+      ).toBeVisible();
+      expect(shownDay().queryByText(/Swapped|Tuna rice bowl/)).toBeNull();
+      expect(lunchCalories()).toBe("644 kcal");
+      await waitFor(() => expect(announcements()).toContain("Swap undone"));
+    });
+
+    it("keeps the row as it is and ignores more presses while the undo is being saved", async () => {
+      // arrange
+      let answer!: () => void;
+      const held = new Promise<void>((release) => {
+        answer = release;
+      });
+      answerSwaps("delete", async () => {
+        await held;
+        served = programWithLunch();
+
+        return HttpResponse.json({ outcome: "undone" });
+      });
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+
+      // act
+      await user.click(undoButton());
+      await user.click(undoButton());
+
+      // assert
+      expect(undoButton()).toHaveAttribute("aria-busy", "true");
+      expect(undoButton()).toHaveAttribute("aria-disabled", "true");
+      expect(undoButton()).toBeEnabled();
+      expect(undoButton()).toHaveFocus();
+      expect(shownText(undoButton())).toBe("Undo");
+      expect(shownDay().getByText("Tuna rice bowl")).toBeVisible();
+
+      answer();
+      await waitFor(() => expect(swapButton()).toBeVisible());
+      expect(swapRequests).toHaveLength(1);
+    });
+
+    it("ignores Undo on another recipe while one undo is being saved, and reports that undo under its own row", async () => {
+      // arrange
+      let answer!: () => void;
+      const held = new Promise<void>((release) => {
+        answer = release;
+      });
+      answerSwaps("delete", async () => {
+        await held;
+
+        return HttpResponse.error();
+      });
+      const user = await renderServed(
+        programWithLunch({
+          items: [SWAPPABLE_PILAF, OMELETTE],
+          swaps: [SWAPPED_TO_TUNA, SWAPPED_TO_WRAP],
+        }),
+      );
+
+      // act
+      await user.click(undoOf("Tuna rice bowl"));
+      await user.click(undoOf("Turkey wrap"));
+
+      // assert
+      expect(undoOf("Tuna rice bowl")).toHaveAttribute("aria-busy", "true");
+      expect(undoOf("Turkey wrap")).not.toHaveAttribute("aria-busy");
+      expect(undoOf("Turkey wrap")).toHaveAttribute("aria-disabled", "true");
+      expect(undoOf("Turkey wrap")).toBeEnabled();
+
+      answer();
+      const problem = await shownDay().findByRole("alert");
+      expect(problem).toHaveTextContent(UNDO_FAILED);
+      expect(undoOf("Tuna rice bowl").closest("li")).toContainElement(problem);
+      expect(undoOf("Turkey wrap").closest("li")).not.toContainElement(problem);
+      await waitFor(() => expect(undoOf("Tuna rice bowl")).toHaveFocus());
+      expect(undoOf("Turkey wrap")).not.toHaveAttribute("aria-disabled");
+      expect(swapRequests).toEqual([
+        {
+          method: "DELETE",
+          version: "1",
+          body: { day: "2026-12-28", placedRecipeId: "pilaf" },
+        },
+      ]);
+    });
+
+    it("says under the row that it could not be undone, and keeps Undo", async () => {
+      // arrange
+      answerSwaps("delete", () => HttpResponse.error());
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+
+      // act
+      await user.click(undoButton());
+
+      // assert
+      const problem = await shownDay().findByRole("alert");
+      expect(problem).toHaveTextContent(UNDO_FAILED);
+      expect(undoButton().closest("li")).toContainElement(problem);
+      expect(undoButton().parentElement?.nextElementSibling).toBe(problem);
+      expect(undoButton()).not.toHaveAttribute("aria-disabled");
+      expect(undoButton()).toHaveFocus();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("drops the line on the next undo", async () => {
+      // arrange
+      answerSwaps("delete", () => HttpResponse.error());
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+      await user.click(undoButton());
+      await shownDay().findByRole("alert");
+      keepSwaps();
+
+      // act
+      await user.click(undoButton());
+
+      // assert
+      await waitFor(() => expect(swapButton()).toHaveFocus());
+      expect(shownDay().queryByRole("alert")).toBeNull();
+    });
+
+    it("drops the line when she opens another day", async () => {
+      // arrange
+      answerSwaps("delete", () => HttpResponse.error());
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+      await user.click(undoButton());
+      await shownDay().findByRole("alert");
+
+      // act
+      await user.click(screen.getByRole("tab", { name: /^Tuesday 29/ }));
+      await user.click(screen.getByRole("tab", { name: /^Monday 28/ }));
+
+      // assert
+      expect(undoButton()).toBeVisible();
+      expect(shownDay().queryByRole("alert")).toBeNull();
+    });
+
+    it.each<[string, () => Response]>([
+      ["is saved", () => HttpResponse.json({ outcome: "undone" })],
+      ["fails", () => HttpResponse.error()],
+    ])(
+      "leaves focus on the day she opened meanwhile when the undo %s",
+      async (_case, answerOf) => {
+        // arrange
+        let answer!: () => void;
+        const held = new Promise<void>((release) => {
+          answer = release;
+        });
+        answerSwaps("delete", async () => {
+          await held;
+
+          return answerOf();
+        });
+        const user = await renderServed(
+          programWithLunch({
+            swaps: [SWAPPED_TO_TUNA, { ...SWAPPED_TO_TUNA, day: "2026-12-29" }],
+          }),
+        );
+        await user.click(undoButton());
+        const tuesday = screen.getByRole("tab", { name: /^Tuesday 29/ });
+        await user.click(tuesday);
+        expect(undoButton()).toHaveAttribute("aria-disabled", "true");
+
+        // act
+        answer();
+
+        // assert
+        await waitFor(() =>
+          expect(undoButton()).not.toHaveAttribute("aria-disabled"),
+        );
+        expect(tuesday).toHaveFocus();
+      },
+    );
+
+    it("says under the row that the day has passed, and hands focus to the recipe's link once Undo is gone", async () => {
+      // arrange
+      refuseSwaps("delete", {
+        reason: "day-passed",
+        leaving: programWithLunch({
+          now: TUESDAY_29_DECEMBER,
+          swaps: [SWAPPED_TO_TUNA],
+        }),
+      });
+      const user = await renderServed(
+        programWithLunch({ swaps: [SWAPPED_TO_TUNA] }),
+      );
+
+      // act
+      await user.click(undoButton());
+
+      // assert
+      expect(await shownDay().findByRole("alert")).toHaveTextContent(
+        DAY_PASSED,
+      );
+      expect(shownDay().queryByRole("button")).toBeNull();
+      await waitFor(() =>
+        expect(
+          shownDay().getByRole("link", {
+            name: "Tuna rice bowl 20 min · Swapped",
+          }),
+        ).toHaveFocus(),
+      );
+    });
+  });
+
+  describe("a swap on a day that has passed", () => {
+    it("shows what she chose, marked Swapped, with nothing to press", async () => {
+      // arrange, act
+      await renderServed(
+        programWithLunch({
+          swaps: [{ ...SWAPPED_TO_TUNA, day: "2026-12-27" }],
+        }),
+        "/?day=sun&view=nutrition",
+      );
+
+      // assert
+      expect(
+        shownDay().getByRole("link", {
+          name: "Tuna rice bowl 20 min · Swapped",
+        }),
+      ).toHaveAttribute("href", "/client/recipes/tuna-bowl?version=1");
+      expect(shownDay().queryByRole("button")).toBeNull();
+    });
+  });
+});
 
 describe("the client's program reading", () => {
   it("shows the week card, the day, Lifestyle, the plan and the versions in that order, without nutrition", async () => {

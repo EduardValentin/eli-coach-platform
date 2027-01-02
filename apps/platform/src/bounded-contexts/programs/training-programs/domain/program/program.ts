@@ -1,3 +1,4 @@
+import { AlternativeOffer, type AllergenFacts } from "./alternative-offer";
 import { BlockFilling } from "./block-filling";
 import type { CalendarDay } from "./calendar-day";
 import type {
@@ -26,6 +27,7 @@ import {
   type ProgramVersionSnapshot,
 } from "./program-version";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+import type { StoredRecipeSwap } from "./recipe-swaps-port";
 import {
   VersionNutritionReading,
   type VersionNutrition,
@@ -35,6 +37,7 @@ import type {
   ClientLevel,
   ProgramLanguage,
   VersionStatus,
+  Weekday,
 } from "./vocabulary";
 
 export type ProgramSnapshot = {
@@ -103,7 +106,23 @@ export type VersionReading = {
   changeNote: string;
 };
 
-type RecipeRequest = { placedRecipeId: string; versionNumber: number | null };
+export type RecipeRequest = {
+  placedRecipeId: string;
+  versionNumber: number | null;
+};
+
+/** Her stored swaps, and what decides which alternatives she is offered now. */
+type ChosenAlternatives = {
+  swaps: readonly Pick<StoredRecipeSwap, "versionNumber" | "alternativeId">[];
+  facts: AllergenFacts;
+};
+
+type AlternativeChoice = {
+  versionNumber: number;
+  weekday: Weekday;
+  placedRecipeId: string;
+  alternativeId: string;
+};
 
 export type WhatChanged = { versionNumber: number; changeNote: string };
 
@@ -314,29 +333,46 @@ export class Program {
     placedRecipeId,
     versionNumber,
   }: RecipeRequest): RecipeReading | null {
-    const [newest] = this.versions
-      .map((version) => version.toSnapshot())
-      .filter(
-        ({ number, status }) =>
-          status !== "draft" &&
-          (versionNumber === null || number === versionNumber),
-      )
-      .sort((first, second) => second.number - first.number)
-      .flatMap(
-        ({ content }) => PlacedRecipeReading.of(content, placedRecipeId) ?? [],
-      );
+    const [newest] = this.versionsToOpen(versionNumber).flatMap(
+      ({ content }) => PlacedRecipeReading.of(content, placedRecipeId) ?? [],
+    );
 
     return newest ?? null;
   }
 
+  /** An alternative in a published or superseded version, found as a placed recipe is, when a swap on that version chose it and it is still offered to her. */
+  chosenAlternative(
+    { placedRecipeId, versionNumber }: RecipeRequest,
+    chosen: ChosenAlternatives,
+  ): RecipeReading | null {
+    const newest = this.versionsToOpen(versionNumber).find(
+      ({ content }) =>
+        PlacedRecipeReading.ofAlternative(content, placedRecipeId) !== null,
+    );
+
+    return (
+      (newest &&
+        this.chosenAlternativesIn(newest, chosen).find(
+          (alternative) => alternative.placedRecipeId === placedRecipeId,
+        )) ??
+      null
+    );
+  }
+
   /** The library recipes placed in published and superseded versions, without alternatives. */
   publishedRecipeIds(): ReadonlySet<string> {
-    const ids = this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status !== "draft")
-      .flatMap((version) =>
-        PlacedRecipeReading.libraryRecipeIdsIn(version.content),
-      );
+    const ids = this.versionsToOpen(null).flatMap(({ content }) =>
+      PlacedRecipeReading.libraryRecipeIdsIn(content),
+    );
+
+    return new Set(ids);
+  }
+
+  /** The library recipes of the alternatives `chosenAlternative` opens. */
+  chosenAlternativeRecipeIds(chosen: ChosenAlternatives): ReadonlySet<string> {
+    const ids = this.versionsToOpen(null)
+      .flatMap((version) => this.chosenAlternativesIn(version, chosen))
+      .map(({ libraryRecipeId }) => libraryRecipeId);
 
     return new Set(ids);
   }
@@ -371,20 +407,85 @@ export class Program {
       .sort((first, second) => first.number - second.number);
   }
 
-  /** The nutrition of each published or superseded version that has any, by ascending number. Never a draft's. */
-  nutritionByVersion(): {
+  /** Published and superseded versions with nutrition, by ascending number. Alternatives are listed only when facts are given. */
+  nutritionByVersion(facts?: AllergenFacts): {
     versionNumber: number;
     nutrition: VersionNutrition;
   }[] {
-    return this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status !== "draft")
+    return this.versionsToOpen(null)
       .sort((first, second) => first.number - second.number)
       .flatMap(({ number, content }) => {
-        const nutrition = VersionNutritionReading.of(content);
+        const nutrition = VersionNutritionReading.of(
+          content,
+          facts && AlternativeOffer.offeredIn(content, facts),
+        );
 
         return nutrition ? [{ versionNumber: number, nutrition }] : [];
       });
+  }
+
+  /** Whether a published or superseded version shows the client this alternative under the recipe, placed in a meal of the weekday. */
+  offersAlternative(
+    {
+      versionNumber,
+      weekday,
+      placedRecipeId,
+      alternativeId,
+    }: AlternativeChoice,
+    facts: AllergenFacts,
+  ): boolean {
+    const shown = this.nutritionByVersion(facts).find(
+      (version) => version.versionNumber === versionNumber,
+    );
+
+    return (shown?.nutrition.mealWeek[weekday] ?? [])
+      .flatMap((meal) => meal.items)
+      .some(
+        (item) =>
+          item.kind === "recipe" &&
+          item.id === placedRecipeId &&
+          item.alternatives.some(({ id }) => id === alternativeId),
+      );
+  }
+
+  /** The foods of the alternatives in published and superseded versions, each once. Never a draft's. */
+  alternativeFoodIds(): string[] {
+    const foodIds = this.versionsToOpen(null).flatMap(({ content }) =>
+      AlternativeOffer.foodIdsIn(content),
+    );
+
+    return [...new Set(foodIds)];
+  }
+
+  /** The published and superseded versions, newest first: the one asked for, or all when none is. */
+  private versionsToOpen(
+    versionNumber: number | null,
+  ): ProgramVersionSnapshot[] {
+    return this.versions
+      .map((version) => version.toSnapshot())
+      .filter(
+        ({ number, status }) =>
+          status !== "draft" &&
+          (versionNumber === null || number === versionNumber),
+      )
+      .sort((first, second) => second.number - first.number);
+  }
+
+  private chosenAlternativesIn(
+    { number, content }: ProgramVersionSnapshot,
+    { swaps, facts }: ChosenAlternatives,
+  ): RecipeReading[] {
+    const offered = AlternativeOffer.offeredIn(content, facts);
+
+    return swaps
+      .filter(
+        ({ versionNumber, alternativeId }) =>
+          versionNumber === number && offered.has(alternativeId),
+      )
+      .flatMap(
+        ({ alternativeId }) =>
+          PlacedRecipeReading.ofAlternative(content, alternativeId) ?? [],
+      );
   }
 
   private readingOf(

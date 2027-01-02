@@ -19,6 +19,10 @@ import {
   type PlacedRecipe,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
+  AnnouncementRegion,
+  useAnnouncement,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/announcer";
+import {
   CYCLE_PHASE_LABELS,
   formatCalories,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/nutrition-wording";
@@ -33,11 +37,7 @@ import {
   type MealPanelClient,
 } from "./alternatives";
 import { newBuilderId } from "./builder-editing";
-import {
-  AnnouncementRegion,
-  useAnnouncement,
-  useEditorAnnouncer,
-} from "./editor-announcer";
+import { useEditorAnnouncer } from "./editor-announcer";
 import { MealAlternatives } from "./meal-alternatives";
 import {
   MealTiles,
