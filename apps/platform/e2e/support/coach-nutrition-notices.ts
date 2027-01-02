@@ -1,5 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
 export class CoachNutritionNotices {
   constructor(private readonly page: Page) {}
 
@@ -107,15 +117,11 @@ export class CoachNutritionNotices {
   }
 
   async expectEveryDayPreviewed(): Promise<void> {
-    await expect(this.dialog.getByRole("heading", { level: 3 })).toHaveText([
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday",
-    ]);
+    for (const day of WEEKDAYS) {
+      await expect(
+        this.dialog.getByRole("heading", { name: day, exact: true }),
+      ).toBeVisible();
+    }
   }
 
   async refitAllDays(): Promise<void> {

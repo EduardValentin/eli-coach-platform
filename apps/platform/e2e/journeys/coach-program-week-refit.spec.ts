@@ -10,13 +10,14 @@ import {
 } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 180_000;
+const NEW_WEIGHT_KG = 61;
 const MONDAY_LUNCH = { day: "Monday", name: "Lunch" };
 
 let clientId: string;
 
-async function weighIn(pool: pg.Pool, weightKg: number): Promise<void> {
+async function weighIn(pool: pg.Pool, recordedAt: Date): Promise<void> {
   await insertMeasurementEntries(pool, clientId, [
-    { recordedAt: new Date(), values: { weightKg, waistCm: 74 } },
+    { recordedAt, values: { weightKg: NEW_WEIGHT_KG, waistCm: 74 } },
   ]);
 }
 
@@ -75,10 +76,11 @@ test(
     databasePool,
     page,
     programBuilder,
+    wallClock,
   }) => {
     // arrange
     const notices = new CoachNutritionNotices(page);
-    await weighIn(databasePool, 61);
+    await weighIn(databasePool, wallClock.read());
     await page.reload();
     await coachDailyTargets.openFromSections();
     await notices.expectNewWeight("66.1 to 61 kg");
@@ -123,10 +125,16 @@ test(
 test(
   "a dismissed weight stays dismissed across a reload until the client weighs in again",
   { tag: "@completeness" },
-  async ({ coachDailyTargets, databasePool, page, programBuilder }) => {
+  async ({
+    coachDailyTargets,
+    databasePool,
+    page,
+    programBuilder,
+    wallClock,
+  }) => {
     // arrange
     const notices = new CoachNutritionNotices(page);
-    await weighIn(databasePool, 61);
+    await weighIn(databasePool, wallClock.read());
     await page.reload();
     await coachDailyTargets.openFromSections();
     await notices.openSuggestedTargets();
@@ -147,7 +155,7 @@ test(
     await notices.expectNoNewWeight();
 
     // act
-    await weighIn(databasePool, 61);
+    await weighIn(databasePool, wallClock.read());
     await page.reload();
     await coachDailyTargets.openFromSections();
 
@@ -165,10 +173,11 @@ test(
     databasePool,
     page,
     programBuilder,
+    wallClock,
   }) => {
     // arrange
     const notices = new CoachNutritionNotices(page);
-    await weighIn(databasePool, 61);
+    await weighIn(databasePool, wallClock.read());
     await page.reload();
     await coachMealPlan.openFromSections();
     await setPhoneViewport(page);
